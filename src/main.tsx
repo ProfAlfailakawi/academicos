@@ -18,6 +18,7 @@ import { installAppUpdate } from './lib/app-update';
 import { installDuoMarkers } from './lib/duo-markers';
 import { installDockMotion } from './lib/dockMotion';
 import './styles/dock-motion.css';
+import './styles/hero-refresh.css';
 
 declare global {
   interface Window { __acosBootReady?: () => void }

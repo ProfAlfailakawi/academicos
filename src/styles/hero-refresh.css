@@ -97,3 +97,19 @@
   .hero-viva { animation: hr-rise .7s .25s both cubic-bezier(.2,.8,.2,1); }
 }
 @keyframes hr-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* Book / laptop Duo widths (880–1023px): two columns with a gutter wider than the hinge (centre ±14px). */
+@media (min-width: 880px) and (max-width: 1023.98px) {
+  .hero-refresh > div { grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 48px; }
+  .hero-refresh__title { font-size: 46px; }
+  .hero-refresh__proofs { display: none; }
+  .hero-refresh__visual { min-height: 560px; }
+  .hero-xray { width: min(340px, 96%); top: 130px; }
+  .hero-viva { width: min(300px, 92%); bottom: 40px; }
+}
+/* Dark mode: readable flagged lines and findings. */
+.dark .hero-doc__line.is-flagged { background: rgba(240,138,116,.22); box-shadow: 0 0 0 1.5px rgba(240,138,116,.55); }
+.dark .hero-xray__finding.is-ok { background: rgba(84,190,135,.16); color: #9fe0bd; }
+.dark .hero-xray__finding.is-fix { background: rgba(240,138,116,.16); color: #ffb9a6; }
+.dark .hero-xray__ready { background: rgba(84,190,135,.18); color: #9fe0bd; }
+.dark .hero-xray, .dark .hero-viva { box-shadow: 0 24px 60px -28px rgba(0,0,0,.6); }

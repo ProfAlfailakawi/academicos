@@ -1,0 +1,40 @@
+BEFORE 382x580-light-en ok  
+BEFORE 382x580-light-ar ok  
+BEFORE 382x580-dark-en ok  
+BEFORE 382x580-dark-ar ok  
+BEFORE 367x740-light-en ok  
+BEFORE 367x740-light-ar ok  
+BEFORE 367x740-dark-en ok  
+BEFORE 367x740-dark-ar ok  
+BEFORE 594x368-light-en ok  
+BEFORE 594x368-light-ar ok  
+BEFORE 594x368-dark-en ok  
+BEFORE 594x368-dark-ar ok  
+BEFORE 669x867-light-en ok  
+BEFORE 669x867-light-ar ok  
+BEFORE 669x867-dark-en ok  
+BEFORE 669x867-dark-ar ok  
+BEFORE 951x585-light-en ok  
+BEFORE 951x585-light-ar ok  
+BEFORE 951x585-dark-en ok  
+BEFORE 951x585-dark-ar ok  
+BEFORE 669x520-light-en ok  
+BEFORE 669x520-light-ar ok  
+BEFORE 669x520-dark-en ok  
+BEFORE 669x520-dark-ar ok  
+BEFORE 951x350-light-en ok hinge:text-[43px] sm:text-[58px] xl: hinge:text-base md:text-lg leading-8 
+BEFORE 951x350-light-ar ok hinge:text-[43px] sm:text-[58px] xl: hinge:text-base md:text-lg leading-8 
+BEFORE 951x350-dark-en ok hinge:text-[43px] sm:text-[58px] xl: hinge:text-base md:text-lg leading-8 
+BEFORE 951x350-dark-ar ok hinge:text-[43px] sm:text-[58px] xl: hinge:text-base md:text-lg leading-8 
+BEFORE 900x800-light-en ok  
+BEFORE 900x800-light-ar ok  
+BEFORE 900x800-dark-en ok  
+BEFORE 900x800-dark-ar ok  
+BEFORE 1000x800-light-en ok  
+BEFORE 1000x800-light-ar ok  
+BEFORE 1000x800-dark-en ok  
+BEFORE 1000x800-dark-ar ok  
+BEFORE 1100x800-light-en ok  
+BEFORE 1100x800-light-ar ok  
+BEFORE 1100x800-dark-en ok  
+BEFORE 1100x800-dark-ar ok  

@@ -1,14 +1,13 @@
 import React from "react";
 import { Link } from "react-router";
 import {
-  ArrowRight, BookOpenCheck, Check, FileCheck2, FilePenLine, FileSearch,
+  ArrowRight, BookOpenCheck, Check, FilePenLine, FileSearch,
   GraduationCap, Languages, MessageCircleQuestion, ScanSearch, ShieldCheck,
   Sparkles, UploadCloud, Users,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Logo } from "../components/brand/Logo";
-import { HeroJourney } from "../components/brand/HeroJourney";
-import { HeroConstellation, useHeroEntrance } from "../components/brand/HeroEntrance";
+import { useHeroEntrance } from "../components/brand/HeroEntrance";
 import { Overture, useOverture } from "../components/brand/Overture";
 import { JourneyFlow } from "../components/dna/JourneyFlow";
 import { DnaDraw } from "../components/dna/DnaKit";
@@ -44,20 +43,37 @@ export function PublicHome() {
       </header>
 
       <main>
-        <section className={`public-student-hero border-y hairline overflow-hidden${heroEntering ? " is-entering" : ""}`}>
-          <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-20 grid lg:grid-cols-[.95fr_1.05fr] gap-10 items-center">
-            <div>
-              <div className="student-proof-chip"><Sparkles size={15} /> {t("landing.globalChip")}</div>
-              <h1 className="text-[43px] sm:text-[58px] xl:text-[72px] font-black tracking-[-.055em] leading-[1.03] mt-6">{t("landing.heroLine1")}<br /><span className="brand-text">{t("landing.heroLine2")}</span></h1>
-              <p className="text-base md:text-lg leading-8 muted mt-6 max-w-2xl">{t("landing.heroBody")}</p>
-              <div className="flex flex-wrap gap-3 mt-8"><Button size="lg" asChild><Link to="/login">{t("landing.startProject")} <ArrowRight size={17} className="directional-icon" /></Link></Button><Button size="lg" variant="outline" asChild><a href="#how">{t("landing.seeJourney")}</a></Button></div>
-              <div className="grid grid-cols-3 gap-2 mt-8 max-w-xl"><Proof icon={Languages} label={t("landing.proofLanguage")} /><Proof icon={ShieldCheck} label={t("landing.proofSources")} /><Proof icon={Users} label={t("landing.proofPersonal")}/></div>
+        <section className={`public-student-hero hero-refresh overflow-hidden${heroEntering ? " is-entering" : ""}`}>
+          <div className="max-w-7xl mx-auto px-4 md:px-8 pt-8 pb-12 md:pt-16 md:pb-20 grid lg:grid-cols-[1fr_1fr] gap-10 lg:gap-6 items-center">
+            <div className="hero-refresh__copy">
+              <div className="hero-refresh__eyebrow">{t("landing.globalChip")}</div>
+              <h1 className="hero-refresh__title">{t("landing.heroLine1")}<br /><em>{t("landing.heroLine2")}</em></h1>
+              <p className="hero-refresh__body">{t("landing.heroBody")}</p>
+              <div className="flex flex-wrap gap-3 mt-8"><Button size="lg" asChild className="hero-refresh__primary"><Link to="/login">{t("landing.startProject")} <ArrowRight size={17} className="directional-icon" /></Link></Button><Button size="lg" variant="outline" asChild><a href="#how">{t("landing.seeJourney")}</a></Button></div>
+              {!appleShell && <div className="hero-refresh__price"><b>{projectPrice}</b> {t("landing.perProject")}</div>}
+              <div className="hero-refresh__proofs grid grid-cols-3 gap-2 mt-7 max-w-xl"><Proof icon={Languages} label={t("landing.proofLanguage")} /><Proof icon={ShieldCheck} label={t("landing.proofSources")} /><Proof icon={Users} label={t("landing.proofPersonal")}/></div>
             </div>
-            <div className="student-hero-visual" role="img" aria-label={t("landing.heroImageAlt")}>
-              <HeroJourney />
-              <HeroConstellation />
-              <div className="hero-result-card"><FileCheck2 size={18} /><span><strong>92%</strong> {t("landing.vivaReady")}</span><span className="example-chip" title={t("ui.exampleChipHint")}>{t("ui.exampleChip")}</span></div>
-            </div>
+            <figure className="hero-refresh__visual" aria-label={`${t("landing.heroImageAlt")} — ${t("ui.exampleChipHint")}`}>
+              <div className="hero-doc" aria-hidden="true">
+                <div className="hero-doc__title">{t("landing.flowBuild")} · {t("landing.flowCheck")}</div>
+                {[92, 100, 80, 88, 100, 60, 94, 70, 100, 85, 75, 90, 100, 55].map((w, i) => <div key={i} className={`hero-doc__line${i === 2 || i === 7 ? " is-flagged" : ""}${i === 6 || i === 11 ? " is-gap" : ""}`} style={{ width: `${w}%` }} />)}
+              </div>
+              <div className="hero-xray" aria-hidden="true">
+                <div className="hero-xray__head"><span>{t("ui.projectXray")} <span className="example-chip">{t("ui.exampleChip")}</span></span><span className="hero-xray__ready">{t("landing.readyLabel")} 86%</span></div>
+                <div className="hero-xray__rings">
+                  <HeroRing value={91} label={t("landing.structure")} color="#3d4f9c" />
+                  <HeroRing value={78} label={t("landing.sources")} color="#d2553f" />
+                  <HeroRing value={88} label={t("landing.coherence")} color="#2f8a5f" />
+                </div>
+                <div className="hero-xray__finding is-ok"><Check size={14} /> {t("landing.findingGood")}</div>
+                <div className="hero-xray__finding is-fix"><FileSearch size={14} /> {t("landing.findingWarn")}</div>
+              </div>
+              <div className="hero-viva" aria-hidden="true">
+                <HeroRing value={7} max={12} display="12" color="#1e2a5a" size={78} />
+                <div><strong>{t("landing.flowDefend")} <span className="example-chip">{t("ui.exampleChip")}</span></strong><span>{t("landing.flowDefendText")}</span></div>
+              </div>
+              <figcaption className="hero-refresh__note">{t("ui.exampleChipHint")}</figcaption>
+            </figure>
           </div>
         </section>
 
@@ -113,3 +129,28 @@ export function PublicHome() {
 function Proof({ icon: Icon, label }: { icon: React.ElementType; label: string }) { return <div className="proof-mini"><Icon size={17} /><span>{label}</span></div>; }
 function Journey({ icon: Icon, title, text, to, tone }: { icon: React.ElementType; title: string; text: string; to: string; tone: string }) { return <Link to={to} className={`journey-card journey-card--${tone} focus-ring`}><span className="journey-card__icon"><Icon size={32} /></span><div><h3>{title}</h3><p>{text}</p></div><ArrowRight size={20} className="journey-card__arrow directional-icon" /></Link>; }
 function Score({ value, label }: { value: string; label: string }) { return <div className="xray-score" style={{ ["--xray-score" as string]: value } as React.CSSProperties}><strong>{value}</strong><span>{label}</span></div>; }
+
+/** Decorative example gauge for the landing preview (illustrative values only). */
+function HeroRing({ value, max = 100, label, color, size = 92, display }: { value: number; max?: number; label?: string; color: string; size?: number; display?: string }) {
+  const c = size / 2, r = size * 0.36, sweep = 270, a0 = 135;
+  const pt = (a: number, rad: number) => [c + rad * Math.cos(a * Math.PI / 180), c + rad * Math.sin(a * Math.PI / 180)];
+  const arc = (a1: number, a2: number) => { const [x0, y0] = pt(a1, r), [x1, y1] = pt(a2, r); return `M${x0} ${y0}A${r} ${r} 0 ${a2 - a1 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
+  const end = a0 + sweep * Math.min(value / max, 1);
+  const [hx, hy] = pt(end, r);
+  const id = `hr-${label ?? "v"}-${value}`.replace(/[^a-z0-9-]/gi, "");
+  return (
+    <div className="hero-ring">
+      <div className="hero-ring__dial" style={{ width: size, height: size }}>
+        <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size}>
+          <defs><linearGradient id={id} x1="0" x2="1"><stop offset="0" stopColor={color} stopOpacity=".25" /><stop offset="1" stopColor={color} /></linearGradient></defs>
+          <path d={arc(a0, a0 + sweep)} fill="none" className="hero-ring__track" strokeWidth={3} strokeLinecap="round" />
+          <path d={arc(a0, end)} fill="none" stroke={`url(#${id})`} strokeWidth={3} strokeLinecap="round" />
+          {Array.from({ length: 41 }, (_, i) => { const a = a0 + sweep * i / 40, big = i % 10 === 0; const [x0, y0] = pt(a, r + size * .06), [x1, y1] = pt(a, r + size * (big ? .095 : .08)); return <line key={i} x1={x0} y1={y0} x2={x1} y2={y1} className="hero-ring__tick" strokeWidth={big ? 1.6 : .8} opacity={big ? .9 : .55} />; })}
+          <circle cx={hx} cy={hy} r={size * .045} fill={color} opacity=".18" /><circle cx={hx} cy={hy} r={size * .02} fill={color} />
+        </svg>
+        <b>{display ?? value}</b>
+      </div>
+      {label && <small>{label}</small>}
+    </div>
+  );
+}

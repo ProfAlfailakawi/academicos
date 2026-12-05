@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { publishNativeNav } from "../native/nativeNav";
 import { onNativePushOpened } from "../lib/native-push";
 import {
   Command,
@@ -396,6 +397,23 @@ export function Layout() {
     () => [...sharedUtilityNav, ...(studentMode ? studentUtilityNav : [])],
     [studentMode],
   );
+  // تطبيق Apple (NativeShell.swift): وجهات الحساب نفسها شريطَ تبويبات أصليًّا وشريطًا جانبيًّا؛ الاختيار ينادي navigate نفسها.
+  useEffect(() => {
+    const SYM: Record<string, string> = { "/app": "house", "/app/projects": "folder", "/app/learn": "sparkles", "/app/plans": "creditcard", "/app/settings": "gearshape", "/app/notifications": "bell", "/app/calendar": "calendar", "/app/invitations": "envelope.open", "/app/jobs": "server.rack", "/app/skills": "rosette", "/app/passport": "checkmark.shield", "/app/archive": "archivebox", "/app/control": "building.2", "/app/curriculum-twin": "point.3.connected.trianglepath.dotted", "/app/platform": "square.stack.3d.up", "/app/integrations": "powerplug", "/app/users": "person.2", "/app/teacher-requests": "graduationcap", "/app/support-console": "headphones", "/app/search": "magnifyingglass" };
+    const en = String(locale).startsWith("en");
+    const main = nav.filter((item) => item.to !== "/app/search");
+    const tabs = new Set(main.slice(0, 4).map((item) => item.to));
+    const seen = new Set<string>();
+    const items = [...main, ...utilityNav].filter((item) => !seen.has(item.to) && seen.add(item.to)).map((item) => ({
+      id: item.to, label: t(item.short), symbol: SYM[item.to] ?? "circle", tab: tabs.has(item.to),
+      group: tabs.has(item.to) ? undefined : main.includes(item) ? (en ? "Workspace" : "مساحة العمل") : (en ? "Tools" : "أدوات"),
+    }));
+    const active = [...items].sort((a, b) => b.id.length - a.id.length).find((i) => location.pathname === i.id || (i.id !== "/app" && location.pathname.startsWith(i.id + "/")))?.id ?? (location.pathname === "/app" ? "/app" : null);
+    publishNativeNav({ items, active, themePref: null, search: true }, { open: (id) => navigate(id), search: () => setPaletteOpen(true) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav, utilityNav, location.pathname, locale]);
+  useEffect(() => () => publishNativeNav(null), []);
+
   const normalizeSearch = (value: string) =>
     value.trim().toLocaleLowerCase(locale);
   const filtered = useMemo(() => {

@@ -19,6 +19,7 @@ import { installDuoMarkers } from './lib/duo-markers';
 import { installDockMotion } from './lib/dockMotion';
 import './styles/dock-motion.css';
 import './styles/hero-refresh.css';
+import './styles/apple-calm.css';
 
 declare global {
   interface Window { __acosBootReady?: () => void }

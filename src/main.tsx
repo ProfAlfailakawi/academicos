@@ -20,6 +20,7 @@ import { installDockMotion } from './lib/dockMotion';
 import './styles/dock-motion.css';
 import './styles/hero-refresh.css';
 import './styles/apple-calm.css';
+import './design/signature.css'; // «توقيع أكاديمك»: keep last
 
 declare global {
   interface Window { __acosBootReady?: () => void }

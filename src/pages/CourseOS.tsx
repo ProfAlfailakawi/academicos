@@ -753,8 +753,8 @@ export function CourseOS() {
           onClose={() => setBuilder(false)}
           labelledBy="course-builder-title"
           busy={saving}
-          overlayClassName="fixed inset-0 z-[80] flex items-center justify-center p-3 md:p-5"
-          className="relative panel rounded-2xl w-full max-w-4xl max-h-[94vh] overflow-hidden"
+          overlayClassName="course-builder-overlay fixed inset-0 z-[80] flex items-center justify-center p-3 md:p-5"
+          className="course-builder-sheet relative panel rounded-2xl w-full max-w-4xl max-h-[94vh] overflow-hidden"
         >
             <div className="h-14 px-5 flex items-center justify-between border-b hairline">
               <div>
@@ -772,7 +772,7 @@ export function CourseOS() {
                 <X size={18} />
               </Button>
             </div>
-            <div className="p-5 overflow-auto max-h-[calc(94vh-56px)] space-y-5">
+            <div className="course-builder-body p-5 overflow-auto max-h-[calc(94vh-56px)] space-y-5">
               <div className="grid md:grid-cols-2 gap-4">
                 <Field label={t("course.assignmentTitle")}>
                   <input

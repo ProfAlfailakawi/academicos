@@ -1,0 +1,101 @@
+/* ==========================================================================
+   AcademicOS — "Apple calm" layer (Phase 1 visual audit, 2026-12-05).
+   Loaded last. Presentation only: no feature, route or data change.
+   1) No ruled-paper backgrounds  2) slimmer dock that never covers dialogs
+   3) assignment builder as a full sheet on phones  4) native fields themed
+   5) primary actions stay legible when waiting for input.
+   ========================================================================== */
+
+/* 1 — Plain calm surfaces: drop the ruled lines and margin rule everywhere. */
+body {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--brand-soft) 45%, transparent), transparent 320px) !important;
+  background-repeat: no-repeat !important;
+}
+.app-surface,
+.app-shell .app-surface,
+.paper-grid,
+html[dir="ltr"] .paper-grid { background-image: none !important; }
+@media screen and (max-width: 767.98px) {
+  /* the margin rule is gone, so public pages no longer need the extra indent */
+  main.paper-grid > .max-w-5xl.mx-auto { padding-inline-start: 1rem; }
+}
+
+/* 2 — Bottom dock: thinner glass bar on regular phones (Duo keeps its own rules). */
+@media screen and (max-width: 1023.98px) {
+  html:not([data-device="duo"]) .mobile-dock {
+    padding-top: 4px !important;
+    background: color-mix(in srgb, var(--panel) 78%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    box-shadow: 0 -0.5px 0 var(--line);
+  }
+  html:not([data-device="duo"]) .mobile-dock .mobile-nav-link { min-height: 48px; padding-top: 4px; }
+  html:not([data-device="duo"]) .mobile-dock .-mt-5 { margin-top: -0.5rem; }
+  html:not([data-device="duo"]) .mobile-dock .mobile-add-button { height: 42px; width: 42px; border-radius: 14px; }
+  html:not([data-device="duo"]) .mobile-dock .-mt-5 > .text-meta { margin-top: 2px; }
+}
+/* The dock never floats over an open dialog or sheet. */
+body:has([role="dialog"][aria-modal="true"]) .mobile-dock,
+body:has([role="dialog"][aria-modal="true"]) .mobile-add-button { visibility: hidden; }
+
+/* 3 — Assignment builder: a full-height sheet on phones, scrolling inside. */
+@media screen and (max-width: 767.98px) {
+  .course-builder-overlay { padding: 0 !important; align-items: flex-end !important; }
+  .course-builder-sheet {
+    max-width: none !important;
+    height: calc(100dvh - env(safe-area-inset-top) - 8px);
+    max-height: none !important;
+    border-radius: 18px 18px 0 0 !important;
+    display: flex; flex-direction: column;
+  }
+  .course-builder-body {
+    flex: 1 1 auto;
+    max-height: none !important;
+    min-height: 0;
+    padding: 1rem 1rem calc(1.25rem + env(safe-area-inset-bottom)) !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+}
+
+/* 4 — Native date/time fields and menus follow the app's theme and type. */
+:root { color-scheme: light; accent-color: var(--brand); }
+:root.dark { color-scheme: dark; }
+.app-main select,
+[role="dialog"] select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 44px;
+  padding-block: 0.5rem;
+  padding-inline: 0.85rem 2.25rem;
+  font: inherit;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 0.85rem center;
+  background-size: 12px;
+}
+html[dir="ltr"] .app-main select,
+html[dir="ltr"] [role="dialog"] select { background-position: right 0.85rem center; }
+.app-main input:is([type="date"], [type="time"], [type="datetime-local"]),
+[role="dialog"] input:is([type="date"], [type="time"], [type="datetime-local"]) {
+  min-height: 44px;
+  border-radius: 12px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background-color: var(--panel);
+}
+input::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
+
+/* 5 — Primary buttons waiting for input stay readable (not a washed-out ghost). */
+.ui-button.brand-bg:disabled,
+.ui-button[class*="brand"]:disabled { opacity: 0.62; filter: saturate(0.7); }
+
+/* Error screen: calm, on-brand card. */
+.error-screen { min-height: 100dvh; padding: 24px; background: var(--bg); color: var(--ink); }
+.error-screen .error-scene { margin: 0 auto 16px; display: block; }
+.error-screen button { background: var(--brand); color: #fff; border-color: transparent !important; font-weight: 600; min-height: 44px; }

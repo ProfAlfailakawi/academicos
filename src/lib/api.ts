@@ -196,6 +196,54 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /**
+ * طلبٌ تنفّذه الشاشات الأصلية في تطبيق Apple (src/native/nativeData.ts): يمرّ من هنا لتصله ترويسات الصفحة
+ * نفسها (رمز Firebase وApp Check وثقة الجهاز) دون أن يخرج شيء منها إلى Swift. القائمة المسموحة تُفحص قبل هذا.
+ */
+export async function nativeApiRequest(input: {
+  method: string;
+  path: string;
+  body?: string | null;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+}): Promise<{ status: number; type: string; text: string }> {
+  const method = input.method.toUpperCase();
+  const baseHeaders = new Headers();
+  baseHeaders.set("Accept", "application/json");
+  if (input.body) baseHeaders.set("Content-Type", "application/json");
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method))
+    baseHeaders.set("X-Idempotency-Key", input.headers?.["Idempotency-Key"] || input.headers?.["idempotency-key"] || crypto.randomUUID());
+  const perform = async (forceRefresh: boolean) => {
+    const headers = await authHeaders(baseHeaders, forceRefresh);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(5000, input.timeoutMs || 25000));
+    try {
+      const response = await fetch(input.path, {
+        method,
+        headers,
+        cache: "no-store",
+        signal: controller.signal,
+        ...(input.body && method !== "GET" ? { body: input.body } : {}),
+      });
+      const text = await response.text();
+      return { response, text };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  let result = await perform(false);
+  if (result.response.status === 401) {
+    let code = "";
+    try { code = JSON.parse(result.text)?.code; } catch { /* */ }
+    if (shouldRetryWithFreshIdToken(401, code)) result = await perform(true);
+  }
+  return {
+    status: result.response.status,
+    type: result.response.headers.get("content-type") || "application/json",
+    text: result.text,
+  };
+}
+
+/**
  * Replay a queued offline write. The stored idempotency key is reused so a
  * write that reached the server before the connection dropped is not applied
  * twice when the queue is flushed.

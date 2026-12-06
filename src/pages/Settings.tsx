@@ -204,6 +204,7 @@ export function Settings() {
               <Sun size={17} className="brand-text" />
               <h2 className="section-title">{t("settings.appearance")}</h2>
             </div>
+            <p className="body-copy mt-2">{t("settings.themeHint")}</p>
             <div className="grid grid-cols-3 gap-2 mt-4" role="radiogroup" aria-label={t("settings.appearance")}>
               {THEME_OPTIONS.map(({ value, label, Icon }) => (
                 <button

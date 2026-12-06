@@ -36,6 +36,14 @@ test('purchase surfaces are gated on isAppleNativeShell', () => {
   assert.match(read('src/components/Layout.tsx'), /isAppleNativeShell\(\)[\s\S]*item\.to !== "\/app\/plans"/);
   assert.match(read('src/pages/Settings.tsx'), /!isAppleNativeShell\(\) && \(\s*<Card/);
   assert.match(read('src/pages/PublicPage.tsx'), /slug === "pricing" && isAppleNativeShell\(\)/);
+  // terms line about per-project payment is dropped inside the app
+  assert.match(read('src/pages/PublicPage.tsx'), /pub\.terms\.point3" && isAppleNativeShell\(\)/);
+  // the Settings billing tab is renamed to service status inside the app
+  assert.match(read('src/pages/Settings.tsx'), /key === "billing" && isAppleNativeShell\(\) \? "settings\.servicesStatus"/);
+  // locked writer actions show a neutral notice instead of navigating to /app/plans
+  const writer = read('src/components/project/ProjectWriterStudio.tsx');
+  assert.match(writer, /function openPlans\(\) \{\s*if \(isAppleNativeShell\(\)\) \{ setNotice\(t\("plans\.nativeManaged"\)\); return; \}/);
+  assert.equal((writer.match(/window\.location\.assign\(`\/app\/plans/g) || []).length, 1); // only the helper navigates, and only outside the iOS shell
 });
 
 test('native shell: account action, upload destination and split-view CSS cover every role', () => {

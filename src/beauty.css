@@ -493,3 +493,10 @@ html:is([data-locale="ar"], [data-locale="ur"]) :is(.eyebrow, .uppercase) { text
   .landing-head-actions .language-switcher select option { color: var(--ink); background: var(--panel); }
   .landing-head-actions .ui-button { white-space: nowrap; }
 }
+/* Public bar with «المظهر» + language + CTA: tighter gaps and CTA padding keep it
+   on one row down to 375px (it wraps to a second row below that, as before at 320). */
+@media (max-width: 419.98px) {
+  .public-bar { gap: 8px; }
+  .public-bar__aside { gap: 6px; }
+  .public-bar__aside .ui-button { padding-inline: .7rem; }
+}

@@ -28,6 +28,7 @@ import { Button } from "../components/ui/button";
 import { Logo } from "../components/brand/Logo";
 import { Card, CardContent } from "../components/ui/card";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { InlineLoader } from "../components/ui/AcademicLoader";
 
 function factorLabel(factor: MultiFactorInfo, t: (key: string) => string) {
@@ -247,7 +248,7 @@ export function Login() {
         <div className="text-xs muted">{t("login.privateNote")}</div>
       </aside>
       <main className="relative flex flex-col md:flex-row items-center justify-center gap-3 p-4 md:p-8 md:pt-16">
-        <div className="self-end md:absolute md:top-4 md:end-4"><LanguageSwitcher compact /></div>
+        <div className="self-end md:absolute md:top-4 md:end-4 flex items-center gap-2 public-bar__aside"><ThemeSwitcher compact /><LanguageSwitcher compact /></div>
         <Card className="auth-card w-full max-w-md">
           <CardContent className="p-6 md:p-8">
             <Button variant="ghost" asChild size="sm" className="-ms-2 mb-6">

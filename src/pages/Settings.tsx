@@ -25,6 +25,7 @@ import { Card, CardContent } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { useI18n } from "../lib/i18n";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { THEME_OPTIONS } from "../components/ThemeSwitcher";
 import { isAppleNativeShell } from "../lib/platform";
 
 type SettingsTab = "look" | "profile" | "billing" | "security";
@@ -203,18 +204,18 @@ export function Settings() {
               <Sun size={17} className="brand-text" />
               <h2 className="section-title">{t("settings.appearance")}</h2>
             </div>
-            <div className="grid grid-cols-3 gap-2 mt-4">
-              {(["light", "dark", "system"] as const).map((v) => (
+            <div className="grid grid-cols-3 gap-2 mt-4" role="radiogroup" aria-label={t("settings.appearance")}>
+              {THEME_OPTIONS.map(({ value, label, Icon }) => (
                 <button
-                  key={v}
-                  onClick={() => setTheme(v)}
-                  className={`focus-ring rounded-xl border hairline p-3 text-xs font-semibold ${theme === v ? "brand-soft-bg" : ""}`}
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === value}
+                  onClick={() => setTheme(value)}
+                  className={`focus-ring theme-option rounded-xl border hairline p-3 text-xs font-semibold inline-flex flex-col items-center gap-1.5 ${theme === value ? "brand-soft-bg brand-text" : ""}`}
                 >
-                  {v === "light"
-                    ? t("settings.themeLight")
-                    : v === "dark"
-                      ? t("settings.themeDark")
-                      : t("settings.themeSystem")}
+                  <Icon size={18} aria-hidden="true" />
+                  {t(label)}
                 </button>
               ))}
             </div>

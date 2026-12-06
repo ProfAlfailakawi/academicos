@@ -476,3 +476,20 @@ html:is([data-locale="ar"], [data-locale="ur"]) :is(.eyebrow, .uppercase) { text
 @media screen and (max-width: 767.98px) {
   main.paper-grid > .max-w-5xl.mx-auto { padding-inline-start: 3.25rem; }
 }
+
+/* «المظهر» (ThemeSwitcher) on phones outside the app drawer: the same icon-only
+   44px capsule as the language switcher, the native picker filling it. The
+   current choice stays readable from the icon (SunMoon = تلقائي, Sun = نهاري,
+   Moon = ليلي), the title and the select's accessible name. Landing header:
+   the language capsule goes icon-only too so the CTA keeps one line at 390px. */
+@media (max-width: 639.98px) {
+  :is(.landing-head-actions, .public-bar__aside) .theme-switcher,
+  .landing-head-actions .language-switcher { position: relative; min-width: 44px; min-height: 44px; justify-content: center; padding-inline: .4rem; }
+  :is(.landing-head-actions, .public-bar__aside) .theme-switcher svg,
+  .landing-head-actions .language-switcher svg { display: inline-block !important; }
+  :is(.landing-head-actions, .public-bar__aside) .theme-switcher select,
+  .landing-head-actions .language-switcher select { position: absolute; inset: 0; width: 100%; max-width: none; opacity: 1; color: transparent; appearance: none; -webkit-appearance: none; font-size: 16px; }
+  :is(.landing-head-actions, .public-bar__aside) .theme-switcher select option,
+  .landing-head-actions .language-switcher select option { color: var(--ink); background: var(--panel); }
+  .landing-head-actions .ui-button { white-space: nowrap; }
+}

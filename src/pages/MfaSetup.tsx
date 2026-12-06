@@ -12,6 +12,7 @@ import { useI18n } from "../lib/i18n";
 import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { InlineLoader } from "../components/ui/AcademicLoader";
 
 export function MfaSetup() {
@@ -117,7 +118,7 @@ export function MfaSetup() {
 
   return (
     <div className="duo-card-page min-h-screen bg-[var(--bg)] grid place-items-center p-4 pt-20 md:p-8">
-      <div className="absolute top-4 end-4"><LanguageSwitcher compact /></div>
+      <div className="absolute top-4 end-4 flex items-center gap-2 public-bar__aside"><ThemeSwitcher compact /><LanguageSwitcher compact /></div>
       <Card className="w-full max-w-xl">
         <CardContent className="p-6 md:p-8">
           <div className="h-12 w-12 rounded-2xl tone-tile">

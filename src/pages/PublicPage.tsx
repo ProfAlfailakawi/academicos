@@ -243,7 +243,7 @@ export function PublicPage() {
             {t(c.intro)}
           </p>
           <div className="grid md:grid-cols-2 gap-3 mt-10">
-            {c.points.map((x) => (
+            {c.points.filter((x) => !(x === "pub.terms.point3" && isAppleNativeShell())).map((x) => (
               <div key={x} className="panel-flat rounded-2xl p-5 flex gap-3">
                 <CheckCircle2
                   size={18}

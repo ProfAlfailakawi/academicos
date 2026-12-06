@@ -193,7 +193,8 @@ export function Settings() {
       <div className="segmented responsive-scroll" role="group" aria-label={t("settings.title")}>
         {SETTINGS_TABS.map(([key, label]) => (
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className="focus-ring">
-            {t(label)}
+            {/* iOS app (App Store 3.1.1): the billing tab only holds service status there, so it is not named after plans. */}
+            {t(key === "billing" && isAppleNativeShell() ? "settings.servicesStatus" : label)}
           </button>
         ))}
       </div>

@@ -250,10 +250,16 @@ export function ProjectWriterStudio({
     );
   }
 
+  // iOS app (App Store 3.1.1): a locked action never routes toward buying; it shows a neutral notice instead.
+  function openPlans() {
+    if (isAppleNativeShell()) { setNotice(t("plans.nativeManaged")); return; }
+    window.location.assign(`/app/plans?project=${encodeURIComponent(project.id)}`);
+  }
+
   async function runAction(action: SectionAction, apply = false) {
     if (!section?.artifactId) return;
     if (!access?.canWriteFull) {
-      window.location.assign(`/app/plans?project=${encodeURIComponent(project.id)}`);
+      openPlans();
       return;
     }
     if (draft !== section.content) await saveSection();
@@ -308,7 +314,7 @@ export function ProjectWriterStudio({
   async function applyFeedback() {
     if (!document || !feedback.trim()) return;
     if (!access?.canWriteFull) {
-      window.location.assign(`/app/plans?project=${encodeURIComponent(project.id)}`);
+      openPlans();
       return;
     }
     setActionBusy("feedback");
@@ -338,7 +344,7 @@ export function ProjectWriterStudio({
 
   async function exportWord() {
     if (!access?.canExport) {
-      window.location.assign(`/app/plans?project=${encodeURIComponent(project.id)}`);
+      openPlans();
       return;
     }
     setActionBusy("export");
@@ -419,7 +425,7 @@ export function ProjectWriterStudio({
               <span className="h-12 w-12 rounded-2xl bg-[var(--panel)] grid place-items-center shrink-0"><LockKeyhole size={20} /></span>
               <div><div className="eyebrow">{t("writer.previewEyebrow")}</div><h2 className="section-title mt-1">{t("writer.previewTitle")}</h2><div className="mt-2"><FoldText text={t("writer.previewDesc")} limit={90} className="text-xs leading-6 muted" /></div></div>
             </div>
-            {access?.unlocked ? <Button onClick={completePaidProject} disabled={busy}><Sparkles size={15} /> {t("writer.completePages").replace("{count}", String(document.targetPages || 12))}</Button> : <Button onClick={() => window.location.assign(`/app/plans?project=${encodeURIComponent(project.id)}`)}><CreditCard size={15} /> {t("writer.unlockFull")}</Button>}
+            {access?.unlocked ? <Button onClick={completePaidProject} disabled={busy}><Sparkles size={15} /> {t("writer.completePages").replace("{count}", String(document.targetPages || 12))}</Button> : <Button onClick={() => openPlans()}><CreditCard size={15} /> {t("writer.unlockFull")}</Button>}
           </div>
         </section>
       )}
@@ -508,11 +514,11 @@ export function ProjectWriterStudio({
           </Card>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" onClick={exportWord} disabled={actionBusy === "export"}>{actionBusy === "export" ? <InlineLoader size={15}/> : access?.canExport ? <Download size={15} /> : <LockKeyhole size={15} />} {t("writer.exportWordBtn")}</Button>
-            <Button onClick={() => access?.canViva ? onOpenViva?.() : window.location.assign(`/app/plans?project=${encodeURIComponent(project.id)}`)}>{access?.canViva ? <Mic2 size={15} /> : <LockKeyhole size={15} />} {t("writer.viva")}</Button>
+            <Button onClick={() => access?.canViva ? onOpenViva?.() : openPlans()}>{access?.canViva ? <Mic2 size={15} /> : <LockKeyhole size={15} />} {t("writer.viva")}</Button>
           </div>
         </aside>
       </div>
-      {xray && <XRayPanel report={xray} onClose={() => setXray(null)} onOpenViva={() => access?.canViva ? onOpenViva?.() : window.location.assign(`/app/plans?project=${encodeURIComponent(project.id)}`)} />}
+      {xray && <XRayPanel report={xray} onClose={() => setXray(null)} onOpenViva={() => access?.canViva ? onOpenViva?.() : openPlans()} />}
     </div>
   );
 }

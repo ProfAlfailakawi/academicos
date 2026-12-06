@@ -234,6 +234,7 @@ struct CalendarScreen: View {
                                             "When the Assignment Compiler detects deadlines or milestones, they will appear here automatically."))
                 } else {
                     if let next = APCalendar.next(events) { nextUp(next).kitReveal() }
+                    MonthHeat(heat: APCalendar.heat(events)).kitReveal(delay: 0.03)
                     ForEach(Array(months.enumerated()), id: \.element.id) { i, m in
                         MonthCard(month: m, open: open.contains(m.key)) { toggle(m.key) }
                             .kitReveal(delay: min(Double(i), 6) * 0.05)
@@ -276,6 +277,54 @@ struct CalendarScreen: View {
         }
         .onTapGesture { if let p = AcademicIDs.projectPath(e.projectId) { native.openInPage(p) } }
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// The page's day-density strip: one row per month, one cell per day, darker where more things fall due.
+struct MonthHeat: View {
+    let heat: APCalendar.Heat
+    @Environment(\.apEnglish) private var en
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: KitTheme.Space.m) {
+            ForEach(heat.months) { m in
+                let label = AcademicLocale.monthTitle(key: m.key, english: en)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Text(verbatim: label).font(.footnote.weight(.semibold)).foregroundStyle(KitTheme.textPrimary)
+                        Text(verbatim: APText.number(m.total)).font(.footnote.monospacedDigit()).foregroundStyle(KitTheme.textSecondary)
+                    }
+                    HStack(spacing: 2) {
+                        ForEach(Array(m.days.enumerated()), id: \.offset) { _, n in cell(n) }
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                    .accessibilityHidden(true)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(label): \(m.total)")
+            }
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+                Text(en ? "Less" : "أقل").font(.caption2).foregroundStyle(KitTheme.textSecondary)
+                HStack(spacing: 3) { ForEach([0, 30, 55, 80, 100], id: \.self) { v in legendCell(v) } }.environment(\.layoutDirection, .leftToRight)
+                Text(en ? "More" : "أكثر").font(.caption2).foregroundStyle(KitTheme.textSecondary)
+            }
+            .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kitCard()
+    }
+
+    private func cell(_ n: Int) -> some View {
+        RoundedRectangle(cornerRadius: 3, style: .continuous)
+            .fill(APCalendar.heatStrength(n, busiest: heat.busiest).map { KitTheme.accent.opacity($0) } ?? KitTheme.separator.opacity(0.45))
+            .frame(maxWidth: .infinity).frame(height: 24)
+    }
+
+    private func legendCell(_ v: Int) -> some View {
+        RoundedRectangle(cornerRadius: 3, style: .continuous)
+            .fill(v == 0 ? KitTheme.separator.opacity(0.45) : KitTheme.accent.opacity(Double(25 + Int((Double(v) * 0.65).rounded())) / 100))
+            .frame(width: 18, height: 12)
     }
 }
 

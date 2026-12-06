@@ -22,6 +22,10 @@ test('native requests: only the closed list of reads and writes passes', () => {
   assert.equal(isNativeApiRequest('GET', '/api/projects'), true);
   assert.equal(isNativeApiRequest('GET', '/api/notifications?x=1'), true);
   assert.equal(isNativeApiRequest('PATCH', '/api/notifications/abc_1/state'), true);
+  // announcements are listed as notifications with an `announcement:` id, and the page can mark them read
+  assert.equal(isNativeApiRequest('PATCH', '/api/notifications/announcement:3f2a-9b/read'), true);
+  assert.equal(isNativeApiRequest('PATCH', '/api/notifications/other:3f2a/read'), false);
+  assert.equal(isNativeApiRequest('PATCH', '/api/notifications/announcement:/read'), false);
   assert.equal(isNativeApiRequest('POST', '/api/courses/c-1/join-codes'), true);
   assert.equal(isNativeApiRequest('POST', '/api/faculty/copilot'), true);
   // not on the list: billing, admin, deletions, other methods, other hosts, traversal

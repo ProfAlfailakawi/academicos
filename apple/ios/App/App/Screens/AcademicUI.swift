@@ -452,8 +452,10 @@ struct APGlyph: View {
     let symbol: String
     var tint: Color = KitTheme.accent
     var size: CGFloat = 40
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
+        // At night the tints are the light ones (periwinkle, gold, rose): a white glyph on them is about 2:1, so it goes dark.
+        Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(scheme == .dark ? Color(kitHex: "#0F1220") : Color.white)
             .frame(width: size, height: size)
             .background(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous).fill(LinearGradient(colors: [tint, tint.opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing)))
             .shadow(color: tint.opacity(0.28), radius: 5, y: 2)

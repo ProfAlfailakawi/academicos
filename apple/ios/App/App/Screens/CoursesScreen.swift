@@ -73,11 +73,13 @@ struct CoursesScreen: View {
                 Text(t("لوحة المعلم", "Teacher desk")).font(.caption.weight(.semibold)).foregroundStyle(Color.white.opacity(0.72))
                 Text(courses.isEmpty ? t("ابدأ بأول مقرر", "Start with your first course") : t("مقرراتك وسياساتها في مكان واحد", "Your courses and their policies, in one place"))
                     .font(.headline).fixedSize(horizontal: false, vertical: true)
-                APAdaptiveRow {
+                // The page's four figures (courses, assignments, published, confirmed policies in %), two by two.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
                     APStatTile(symbol: "books.vertical.fill", value: APText.number(active), caption: t("مقررات نشطة", "Active courses"), onHero: true)
                     if let b = data.brief.value {
                         APStatTile(symbol: "doc.text.fill", value: APText.number(b.assignments), caption: t("تكليفات", "Assignments"), onHero: true)
-                        APStatTile(symbol: "checkmark.shield.fill", value: APText.number(b.policyConfirmed), caption: t("سياسات مؤكدة", "Confirmed policies"), onHero: true)
+                        APStatTile(symbol: "paperplane.fill", value: APText.number(b.published), caption: t("منشورة", "Published"), onHero: true)
+                        APStatTile(symbol: "checkmark.shield.fill", value: APText.percent(b.policyConfirmed, english: en), caption: t("سياسات مؤكدة", "Confirmed policies"), onHero: true)
                     }
                 }
             }
@@ -215,8 +217,13 @@ struct CopilotCard: View {
                 }
             }
             HStack(spacing: 8) {
-                TextField(t("اسأل عن مقرراتك", "Ask about your courses"), text: $query, axis: .vertical)
-                    .lineLimit(1...3).focused($focused).textFieldStyle(.roundedBorder).submitLabel(.send)
+                // Not the system's rounded field: at night it is pure black with a placeholder at about 2:1.
+                TextField("", text: $query, prompt: Text(t("اسأل عن مقرراتك", "Ask about your courses")).foregroundColor(KitTheme.textSecondary), axis: .vertical)
+                    .lineLimit(1...3).focused($focused).textFieldStyle(.plain).foregroundStyle(KitTheme.textPrimary).submitLabel(.send)
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(KitTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: KitTheme.Radius.s + 2, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: KitTheme.Radius.s + 2, style: .continuous).strokeBorder(KitTheme.separator, lineWidth: 0.7))
+                    .accessibilityLabel(t("اسأل عن مقرراتك", "Ask about your courses"))
                     .onSubmit { Task { await data.ask(query) } }
                 Button { focused = false; Task { await data.ask(query) } } label: {
                     if data.copilotBusy { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.up.circle.fill").font(.title2) }
@@ -273,7 +280,7 @@ struct CreateCourseSheet: View {
                     ForEach(presets) { p in
                         Button { withAnimation(KitMotion.quick) { level = p.level }; KitHaptics.select() } label: {
                             HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: level == p.level ? "largecircle.fill.circle" : "circle").foregroundStyle(level == p.level ? KitTheme.brand : KitTheme.textSecondary)
+                                Image(systemName: level == p.level ? "largecircle.fill.circle" : "circle").foregroundStyle(level == p.level ? KitTheme.accent : KitTheme.textSecondary)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(p.title).font(.subheadline.weight(.semibold)).foregroundStyle(KitTheme.textPrimary)
                                     Text(p.summary).font(.footnote).foregroundStyle(KitTheme.textSecondary).multilineTextAlignment(.leading)

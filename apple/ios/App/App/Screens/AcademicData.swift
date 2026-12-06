@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 // MARK: - What each screen reads: one copy each, shared by every tab and every window
 
@@ -35,7 +36,12 @@ final class NoticesData: ObservableObject {
     @Published var actionError: String?
     private var native: AcademicNative { AcademicNative.shared }
 
-    func reset() { feed = KitResource<APNoticeFeed>(); prefs = .defaults; prefsLoaded = false; busy = []; actionError = nil }
+    /// The bar above the list (read all) reads `feed` through this object: it must hear when the feed changes.
+    private var bag: [AnyCancellable] = []
+    init() { forward() }
+    private func forward() { bag = [feed.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }] }
+
+    func reset() { feed = KitResource<APNoticeFeed>(); prefs = .defaults; prefsLoaded = false; busy = []; actionError = nil; forward() }
 
     func notices(english: Bool) -> [APNotice] {
         guard let v = feed.value else { return [] }
@@ -144,7 +150,16 @@ final class CoursesData: ObservableObject {
     @Published private(set) var copilotBusy = false
     private var native: AcademicNative { AcademicNative.shared }
 
-    func reset() { courses = KitResource<APCourseList>(); brief = KitResource<APBrief>(); notice = nil; latestLink = nil; copilot = nil }
+    /// The screen reads `brief` and `courses` through this object, which republishes only its own properties:
+    /// without this, a pulse that answers after the course list never reached the screen until something else changed it.
+    private var bag: [AnyCancellable] = []
+    init() { forward() }
+    private func forward() {
+        bag = [courses.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+               brief.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }]
+    }
+
+    func reset() { courses = KitResource<APCourseList>(); brief = KitResource<APBrief>(); notice = nil; latestLink = nil; copilot = nil; forward() }
 
     func load(force: Bool = false) async {
         guard native.isSignedIn, APRole.isFaculty(native.role) else { return }

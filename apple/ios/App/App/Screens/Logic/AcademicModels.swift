@@ -30,7 +30,8 @@ enum APText {
 
     /// Western digits everywhere, whatever the language of the screen.
     static func number(_ n: Int) -> String { String(n) }
-    static func percent(_ n: Int, english: Bool) -> String { english ? "\(n)%" : "\(n)٪" }
+    /// The page writes «58%» in both languages (a template string, Western digits), so the app does too.
+    static func percent(_ n: Int, english: Bool) -> String { "\(n)%" }
 
     /// The first line of a message, without markdown noise the server may leave in.
     static func clean(_ s: String) -> String {
@@ -426,6 +427,36 @@ enum APCalendar {
             map[k, default: []].append(e)
         }
         return order.map { APMonth(key: $0, events: map[$0] ?? []) }
+    }
+
+    /// The page's «MonthHeat»: for each month that has events (oldest first), how many events fall on each day,
+    /// and the busiest day over all months (at least 1), which sets the darkest cell.
+    struct Heat: Equatable {
+        struct Month: Identifiable, Equatable { var key: String; var total: Int; var days: [Int]; var id: String { key } }
+        var months: [Month]
+        var busiest: Int
+    }
+
+    static func heat(_ events: [APEvent]) -> Heat {
+        var perDay: [String: Int] = [:]
+        for e in events { perDay[String(e.date.prefix(10)), default: 0] += 1 }
+        let keys = Set(perDay.keys.map { String($0.prefix(7)) }).sorted()
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        var months: [Heat.Month] = []
+        for key in keys {
+            let p = key.split(separator: "-")
+            guard p.count == 2, let y = Int(p[0]), let m = Int(p[1]), (1...12).contains(m),
+                  let first = cal.date(from: DateComponents(year: y, month: m, day: 1)), let n = cal.range(of: .day, in: .month, for: first)?.count else { continue }
+            let days = (1...n).map { perDay[key + "-" + (($0 < 10 ? "0" : "") + String($0))] ?? 0 }
+            months.append(Heat.Month(key: key, total: perDay.filter { $0.key.hasPrefix(key) }.values.reduce(0, +), days: days))
+        }
+        return Heat(months: months, busiest: max(1, perDay.values.max() ?? 1))
+    }
+
+    /// How dark a heat cell is, 0...1 of the brand mix: empty days stay at the track colour (nil), the rest run from
+    /// 25% to 90% like the page's `color-mix(... 25 + round(n / max * 65)%)`.
+    static func heatStrength(_ n: Int, busiest: Int) -> Double? {
+        n > 0 ? Double(25 + Int((Double(n) / Double(max(1, busiest)) * 65).rounded())) / 100 : nil
     }
 
     /// The month holding the next upcoming event opens first; if none is ahead, the last one.

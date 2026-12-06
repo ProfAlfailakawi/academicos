@@ -78,7 +78,8 @@ const ALLOWED: Record<string, RegExp[]> = {
     /^\/api\/faculty\/copilot$/,
   ],
   PATCH: [
-    new RegExp(`^/api/notifications/${ID}/(read|state)$`),
+    // Announcements reach the list as `announcement:<uuid>` (listNotifications), and the page marks them like any other.
+    new RegExp(`^/api/notifications/(announcement:)?${ID}/(read|state)$`),
     /^\/api\/notification-preferences$/,
   ],
 };

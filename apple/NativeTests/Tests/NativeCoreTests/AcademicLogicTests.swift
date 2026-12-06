@@ -66,7 +66,7 @@ final class AcademicLogicTests: XCTestCase {
 
     func testNumbersAreWesternDigitsInBothLanguages() {
         XCTAssertEqual(APText.number(1234), "1234")
-        XCTAssertEqual(APText.percent(58, english: false), "58٪")
+        XCTAssertEqual(APText.percent(58, english: false), "58%")
         XCTAssertEqual(APText.percent(58, english: true), "58%")
     }
 
@@ -128,6 +128,21 @@ final class AcademicLogicTests: XCTestCase {
         XCTAssertEqual(APProjects.urgency(for: d(30), now: now), .later(30))
         XCTAssertEqual(APProjects.urgencyText(.soon(1), english: false), "غدًا")
         XCTAssertEqual(APProjects.urgencyText(.later(30), english: true), "30 days left")
+    }
+
+    /// The page's `MonthHeat`: a cell per day of each month that has events, busiest day sets the darkest cell.
+    func testCalendarHeatCountsEventsPerDayLikeThePage() {
+        func ev(_ id: String, _ date: String) -> APEvent { APEvent(id: id, title: id, subtitle: "", date: date, projectId: "p", isFinal: false) }
+        let heat = APCalendar.heat([ev("a", "2026-12-01T10:00:00.000Z"), ev("b", "2026-12-01T21:50:00.000Z"), ev("c", "2026-12-01"), ev("d", "2026-12-31T00:00:00.000Z"), ev("e", "2028-02-10T00:00:00.000Z")])
+        XCTAssertEqual(heat.months.map(\.key), ["2026-12", "2028-02"])
+        XCTAssertEqual(heat.months.map(\.total), [4, 1])
+        XCTAssertEqual(heat.months[0].days.count, 31); XCTAssertEqual(heat.months[1].days.count, 29)   // 2028 is a leap year
+        XCTAssertEqual(heat.months[0].days[0], 3); XCTAssertEqual(heat.months[0].days[30], 1); XCTAssertEqual(heat.months[0].days[1], 0)
+        XCTAssertEqual(heat.busiest, 3)
+        XCTAssertEqual(APCalendar.heatStrength(3, busiest: 3), 0.90)   // 25 + round(3/3*65)
+        XCTAssertEqual(APCalendar.heatStrength(1, busiest: 3), 0.47)   // 25 + round(21.67)
+        XCTAssertNil(APCalendar.heatStrength(0, busiest: 3))
+        XCTAssertEqual(APCalendar.heat([]).busiest, 1)
     }
 
     func testStatusLabelsCoverEveryStatusInBothLanguages() {
@@ -197,6 +212,62 @@ final class AcademicLogicTests: XCTestCase {
         let f = APNoticeFeed(upcoming: [APUpcoming(id: "x", title: "فات", date: "2026-12-05T00:00:00.000Z")])
         XCTAssertEqual(APNotices.merge(f, english: false, now: now).first?.detail, "موعده اليوم أو متأخر")
         XCTAssertEqual(APNotices.merge(f, english: true, now: now).first?.detail, "Due today or overdue")
+    }
+
+    /// The expected rows were produced by running the page's own merge (the `useMemo` in src/pages/Notifications.tsx,
+    /// `sort` by rank then `localeCompare` on the date, with Date.now fixed at 2026-12-06T12:00Z) over this same feed.
+    /// It pins the order of ties (same priority and same date keep their arrival order; undated rows come last in
+    /// their priority), the day arithmetic around the 2 / 7 day lines and the three counters.
+    func testNoticeMergeOrderIsTheWebsOrderExactly() {
+        let notes = json("""
+        {"notifications":[
+          {"id":"a","priority":"normal","title":"A","body":"ba","createdAt":"2026-12-05T10:00:00.000Z"},
+          {"id":"b","priority":"important","title":"B","body":"bb","requiresAction":true,"createdAt":"2026-12-06T09:00:00.000Z"},
+          {"id":"c","priority":"critical","title":"C","body":"bc","readAt":"2026-12-06T10:00:00.000Z","createdAt":"2026-12-04T09:00:00.000Z"},
+          {"id":"d","priority":"normal","title":"D","body":"bd","requiresAction":true,"createdAt":"2026-12-05T10:00:00.000Z"},
+          {"id":"e","priority":"important","title":"E","body":"be","createdAt":"2026-12-06T09:00:00.000Z"},
+          {"id":"f","priority":"normal","title":"F","body":"bf","createdAt":""}
+        ]}
+        """)
+        let dash = json("""
+        {"summary":{"risks":[{"projectId":"p9","projectTitle":"R1","message":"m1"},{"projectId":"p8","projectTitle":"R2","message":"m2"}],
+          "upcoming":[{"id":"u1","title":"U1","date":"2026-12-07T08:00:00.000Z","projectId":"p1"},
+                      {"id":"u2","title":"U2","date":"2026-12-30T08:00:00.000Z"},
+                      {"id":"u3","title":"U3","date":"2026-12-06T08:00:00.000Z","projectId":"p3"},
+                      {"id":"u4","title":"U4","date":"2026-12-13T12:00:00.000Z"},
+                      {"id":"u5","title":"U5","date":"2026-12-13T12:00:01.000Z"},
+                      {"id":"u6","title":"U6","date":"2026-12-09T12:00:00.000Z"},
+                      {"id":"u7","title":"U7","date":"2026-12-09T12:00:01.000Z"},
+                      {"id":"u8","title":"U8","date":"2026-12-05"}]}}
+        """)
+        let d = APNoticeFeed.dashboard(from: dash)
+        let list = APNotices.merge(APNoticeFeed(records: APNoticeFeed.records(from: notes), risks: d.risks, upcoming: d.upcoming), english: true, now: now)
+        // id, priority, detail (English), requiresAction, unread: exactly what the page's code yields.
+        let expected: [(String, APPriority, String, Bool, Bool)] = [
+            ("deadline-u1", .critical, "1 days remaining", true, true),
+            ("deadline-u3", .critical, "Due today or overdue", true, true),
+            ("deadline-u8", .critical, "Due today or overdue", true, true),
+            ("c", .critical, "bc", false, false),
+            ("deadline-u4", .important, "7 days remaining", true, true),
+            ("deadline-u7", .important, "4 days remaining", true, true),
+            ("deadline-u6", .important, "3 days remaining", true, true),
+            ("b", .important, "bb", true, true),
+            ("e", .important, "be", false, true),
+            ("risk-p9-m1", .important, "m1", true, true),
+            ("risk-p8-m2", .important, "m2", true, true),
+            ("deadline-u2", .normal, "24 days remaining", false, true),
+            ("deadline-u5", .normal, "8 days remaining", false, true),
+            ("a", .normal, "ba", false, true),
+            ("d", .normal, "bd", true, true),
+            ("f", .normal, "bf", false, true),
+        ]
+        XCTAssertEqual(list.map(\.id), expected.map(\.0))
+        for (row, want) in zip(list, expected) {
+            XCTAssertEqual(row.priority, want.1, row.id); XCTAssertEqual(row.detail, want.2, row.id)
+            XCTAssertEqual(row.requiresAction, want.3, row.id); XCTAssertEqual(!row.read, want.4, row.id)
+        }
+        let c = APNotices.counts(list)
+        XCTAssertEqual([c.attention, c.unread, c.total, c.calm], [12, 15, 16, 4])
     }
 
     func testNoticeViewsAndCounts() {

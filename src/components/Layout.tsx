@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { publishNativeNav } from "../native/nativeNav";
+import { buildNativeData, clearNativeData, publishNativeData, registerNativeRequest } from "../native/nativeData";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { onNativePushOpened } from "../lib/native-push";
 import {
@@ -36,7 +37,7 @@ import {
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
-import { api, readDemoRole, DEMO_ROLE_KEY } from "../lib/api";
+import { api, readDemoRole, DEMO_ROLE_KEY, nativeApiRequest } from "../lib/api";
 import { Button } from "./ui/button";
 import { predictNext, recordNavigation } from "../lib/predictiveNavigation";
 import { formatDateTime, useI18n } from "../lib/i18n";
@@ -417,6 +418,15 @@ export function Layout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav, utilityNav, location.pathname, locale, academicWorkMode]);
   useEffect(() => () => publishNativeNav(null), []);
+  // الشاشات الأصلية (apple/ios/App/App/Screens): لقطة قراءة صغيرة (الحساب والدور واللغة والمسار) ومنفّذ طلبات يعمل داخل الصفحة بجلستها.
+  // لا أثر لها في المتصفح ولا في أندرويد: لا أحد يقرأ هذه المتغيّرات.
+  useEffect(() => registerNativeRequest(nativeApiRequest), []);
+  useEffect(() => {
+    publishNativeData(
+      buildNativeData({ accountId: user?.id, role: user?.role, authenticated: Boolean(user), locale: String(locale), path: location.pathname, demo }),
+    );
+  }, [user?.id, user?.role, locale, location.pathname, demo]);
+  useEffect(() => () => clearNativeData(), []);
 
   const normalizeSearch = (value: string) =>
     value.trim().toLocaleLowerCase(locale);

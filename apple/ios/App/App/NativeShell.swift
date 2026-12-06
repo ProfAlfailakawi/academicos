@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UIKit
 import WebKit
 import CoreSpotlight
@@ -106,6 +107,7 @@ final class ShellModel: ObservableObject {
             #endif
             return
         }
+        AcademicNative.shared.receive(dict["data"])
         let wasSignedIn = signedIn
         let list: [ShellNavItem] = (dict["dock"] as? [[String: Any]] ?? []).compactMap { d in
             guard let id = d["id"] as? String, !id.isEmpty else { return nil }
@@ -188,7 +190,10 @@ final class ShellModel: ObservableObject {
     func openDestination(_ id: String) {
         if id == ShellScript.accountID { run("window.__nativeShell && window.__nativeShell.account()") }
         else if id == ShellScript.searchID { openSearch() }
-        else { run("window.__nativeShell && window.__nativeShell.dock(\(Self.quote(id)))") }
+        else {
+            AcademicNative.shared.expect(id)
+            run("window.__nativeShell && window.__nativeShell.dock(\(Self.quote(id)))")
+        }
     }
     func openSearch() { run("window.__nativeShell && window.__nativeShell.search()") }
 
@@ -208,7 +213,7 @@ final class ShellModel: ObservableObject {
         bridge.webView?.evaluateJavaScript(js, completionHandler: nil)
     }
 
-    private static func quote(_ s: String) -> String {
+    static func quote(_ s: String) -> String {
         let data = (try? JSONSerialization.data(withJSONObject: [s])) ?? Data("[\"\"]".utf8)
         let arr = String(decoding: data, as: UTF8.self)
         return String(arr.dropFirst().dropLast())
@@ -278,7 +283,8 @@ enum ShellScript {
         return { dock: items.map(function (i) { return { id: String(i.id), label: String(i.label || i.id), badge: Number(i.badge) || 0,
                    symbol: String(i.symbol || 'square.grid.2x2'), tab: !!i.tab, group: String(i.group || '') }; }),
                  active: items.length ? (n.active || null) : null,
-                 themePref: n.themePref || null, search: !!n.search };
+                 themePref: n.themePref || null, search: !!n.search,
+                 data: window.__nativeData || null };
       }
       var last = '', timer = 0;
       function send() {
@@ -313,6 +319,7 @@ enum ShellScript {
         ensureStyle();
         place('__PLACEMENT__');
         window.addEventListener('native-nav', schedule);
+        window.addEventListener('native-data', schedule);
         window.addEventListener('storage', schedule);
         schedule();
         watchReady();
@@ -482,6 +489,7 @@ enum ShellSymbols {
 
 struct ShellRoot: View {
     @ObservedObject var model: ShellModel
+    @ObservedObject private var native = AcademicNative.shared
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var curtain = true
@@ -507,8 +515,8 @@ struct ShellRoot: View {
         .onReceive(model.$pageReady) { ready in if ready { lift(after: 0.35) } }
         .onAppear { lift(after: 15) }   // never hold the page hostage
         .tint(Color("ShellAccent"))
-        .environment(\.layoutDirection, .rightToLeft)
-        .environment(\.locale, Locale(identifier: "ar"))
+        .environment(\.layoutDirection, native.english ? .leftToRight : .rightToLeft)
+        .environment(\.locale, native.english ? Locale(identifier: "en") : Locale(identifier: "ar"))
     }
 
     private func lift(after delay: Double) {
@@ -545,8 +553,7 @@ struct TabsShell: View {
     var body: some View {
         TabView(selection: Binding(get: { selection }, set: choose)) {
             ForEach(model.tabs) { item in
-                WebSlot(placement: .tabs, stopsAtBottomBar: true)
-                    .ignoresSafeArea(edges: [.top, .bottom])
+                AcademicContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: true)
                     .tabItem { Label(item.label, systemImage: ShellSymbols.symbol(for: item.id)) }
                     .tag(item.id)
                     .badge(item.badge)
@@ -619,8 +626,7 @@ struct MoreView: View {
             }
             .navigationTitle("المزيد")
             .navigationDestination(for: String.self) { id in
-                WebSlot(placement: .stack, stopsAtBottomBar: true)
-                    .ignoresSafeArea(edges: [.top, .bottom])
+                AcademicContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     .navigationTitle(model.label(for: id))
                     .navigationBarTitleDisplayMode(.inline)
                     .onAppear {
@@ -723,11 +729,9 @@ struct SplitShell: View {
         } detail: {
             // Top and bottom only: the sidebar reports itself as a side safe area, so the page
             // stops at it rather than run underneath.
-            WebSlot(placement: .split)
-                .ignoresSafeArea(edges: .vertical)
-                .toolbar(.hidden, for: .navigationBar)
+            AcademicContent(model: model, id: model.active ?? "", placement: .split, ignoredEdges: .vertical)
                 .overlay(alignment: .bottom) {
-                    if visibility == .detailOnly {
+                    if visibility == .detailOnly && AcademicNative.shared.showsNative(for: model.active) == nil {
                         SidebarButton { withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } }
                             .padding(16)
                             .transition(.scale.combined(with: .opacity))
@@ -834,6 +838,7 @@ struct IconTile: View {
 
 /// Root view controller for the scene.
 final class ShellHostingController: UIHostingController<ShellRoot> {
+    private var english: Any?
     init() {
         super.init(rootView: ShellRoot(model: ShellModel.shared))
         // The page handles the keyboard itself, as it did before the shell.
@@ -844,6 +849,10 @@ final class ShellHostingController: UIHostingController<ShellRoot> {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.semanticContentAttribute = .forceRightToLeft
+        // English pages (and only those) lay the native chrome out left to right.
+        english = AcademicNative.shared.$locale.sink { [weak self] _ in
+            self?.view.semanticContentAttribute = AcademicNative.shared.english ? .forceLeftToRight : .forceRightToLeft
+        }
         view.backgroundColor = UIColor(named: "ShellBackground") ?? .systemBackground
     }
 }

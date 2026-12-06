@@ -37,3 +37,14 @@ test('purchase surfaces are gated on isAppleNativeShell', () => {
   assert.match(read('src/pages/Settings.tsx'), /!isAppleNativeShell\(\) && \(\s*<Card/);
   assert.match(read('src/pages/PublicPage.tsx'), /slug === "pricing" && isAppleNativeShell\(\)/);
 });
+
+test('native shell: account action, upload destination and split-view CSS cover every role', () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const layout = read('src/components/Layout.tsx');
+  assert.match(layout, /account: \(\) => setMenuOpen\(true\)/);
+  assert.match(layout, /academicWorkMode \? \[\{ to: "\/app\/upload"/);
+  assert.match(layout, /native-account-drawer/);
+  const css = read('src/design/signature.css');
+  assert.match(css, /data-native-shell="split"\][^{]*\.app-sidebar--desktop\{display:none!important\}/);
+  assert.match(css, /\.native-account-drawer\{display:block!important\}/);
+});

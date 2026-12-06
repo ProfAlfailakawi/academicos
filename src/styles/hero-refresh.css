@@ -6,6 +6,8 @@
 .hero-refresh {
   --hr-serif: "Newsreader", "Amiri Display", Georgia, "Times New Roman", serif;
   --hr-ink: #18234f; --hr-em: #3d4f9c; --hr-coral: #d2553f;
+  /* Eyebrow text on the coral-tinted corner: AA (≥4.5:1) at 14px bold. */
+  --hr-coral-text: #b03f2a;
   --hr-card: rgba(255,255,255,.66); --hr-card-line: rgba(255,255,255,.8);
   --hr-doc: #ffffff; --hr-line: #eceff6; --hr-track: #e4e7eb; --hr-tick: #9aa3ad;
   position: relative;
@@ -22,12 +24,12 @@
     #f2f4f9;
 }
 .dark .hero-refresh, [data-theme="dark"] .hero-refresh {
-  --hr-ink: var(--ink); --hr-em: var(--brand); --hr-coral: #f08a74;
+  --hr-ink: var(--ink); --hr-em: var(--brand); --hr-coral: #f08a74; --hr-coral-text: #f08a74;
   --hr-card: rgba(22,26,46,.72); --hr-card-line: rgba(255,255,255,.1);
   --hr-doc: var(--panel); --hr-line: var(--panel-3); --hr-track: var(--line-strong); --hr-tick: var(--muted);
   background: radial-gradient(600px 500px at 0 0, rgba(200,69,45,.16), transparent 60%), radial-gradient(700px 600px at 100% 100%, rgba(166,182,247,.12), transparent 60%), var(--bg);
 }
-.hero-refresh__eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--hr-coral); }
+.hero-refresh__eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--hr-coral-text, var(--hr-coral)); }
 [dir="rtl"] .hero-refresh__eyebrow { letter-spacing: 0; font-size: 14px; }
 .hero-refresh__title {
   font-family: var(--hr-serif); font-weight: 500; color: var(--hr-ink);

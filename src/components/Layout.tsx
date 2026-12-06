@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { publishNativeNav } from "../native/nativeNav";
+import { ThemeSwitcher } from "./ThemeSwitcher";
 import { onNativePushOpened } from "../lib/native-push";
 import {
   Command,
@@ -23,7 +24,6 @@ import {
   LogOut,
   MailOpen,
   Menu,
-  Moon,
   Plus,
   RefreshCw,
   Search,
@@ -31,13 +31,11 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
-  Sun,
   UserRound,
   X,
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
-import { useAppPreferences } from "../contexts/AppContext";
 import { api, readDemoRole, DEMO_ROLE_KEY } from "../lib/api";
 import { Button } from "./ui/button";
 import { predictNext, recordNavigation } from "../lib/predictiveNavigation";
@@ -90,7 +88,6 @@ export function Layout() {
     }
     window.location.reload();
   };
-  const { theme, setTheme } = useAppPreferences();
   const [menuOpen, setMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -409,7 +406,7 @@ export function Layout() {
       group: tabs.has(item.to) ? undefined : main.includes(item) ? (en ? "Workspace" : "مساحة العمل") : (en ? "Tools" : "أدوات"),
     }));
     const active = [...items].sort((a, b) => b.id.length - a.id.length).find((i) => location.pathname === i.id || (i.id !== "/app" && location.pathname.startsWith(i.id + "/")))?.id ?? (location.pathname === "/app" ? "/app" : null);
-    publishNativeNav({ items, active, themePref: null, search: true }, { open: (id) => navigate(id), search: () => setPaletteOpen(true) });
+    publishNativeNav({ items, active, search: true }, { open: (id) => navigate(id), search: () => setPaletteOpen(true) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav, utilityNav, location.pathname, locale]);
   useEffect(() => () => publishNativeNav(null), []);
@@ -488,10 +485,6 @@ export function Layout() {
           : canPlatform
             ? "/app/platform"
             : "/app/search";
-  const cycleTheme = () =>
-    setTheme(
-      theme === "light" ? "dark" : theme === "dark" ? "system" : "light",
-    );
 
   return (
     <div className="app-shell app-surface min-h-screen">
@@ -547,10 +540,10 @@ export function Layout() {
                 /* على الهاتف ينتقل مبدّل المظهر وإعادة تعيين العرض إلى الدرج كي
                    يتّسع الشريط العلوي لأزرارٍ بمقاس اللمس (44px) بلا ازدحام. */
                 <div className="drawer-quick sm:hidden mt-3 grid gap-2">
-                  <button type="button" onClick={cycleTheme} className="focus-ring sidebar-nav-link flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm muted hover:bg-[var(--panel-2)]">
-                    {theme === "dark" ? <Moon size={17} /> : <Sun size={17} />}
-                    {t("layout.changeTheme")}
-                  </button>
+<div className="drawer-theme flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 text-sm muted">
+                    <span>{t("settings.appearance")}</span>
+                    <ThemeSwitcher compact />
+                  </div>
                   <div className="drawer-lang flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 text-sm muted">
                     <span>{t("app.language")}</span>
                     <LanguageSwitcher compact />
@@ -659,15 +652,7 @@ export function Layout() {
           >
             <Bell size={18} />
           </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={cycleTheme}
-            aria-label={t("layout.changeTheme")}
-            className="topbar-theme"
-          >
-            {theme === "dark" ? <Moon size={18} /> : <Sun size={18} />}
-          </Button>
+<ThemeSwitcher compact className="topbar-theme" />
           <div className="flex items-center gap-2 ps-2 border-s hairline">
             <div className="hidden md:flex items-center gap-2">
               <div className="h-8 w-8 rounded-full tone-tile">

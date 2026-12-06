@@ -5,8 +5,39 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import { publishNativeThemePref } from "../native/nativeNav";
 
-type Theme = "light" | "dark" | "system";
+/** "system" = تلقائي (يتبع الجهاز)، وهو الافتراضي. "light" = نهاري، "dark" = ليلي. */
+export type Theme = "light" | "dark" | "system";
+const THEME_KEY = "academicos-theme";
+const THEME_COLOR = { light: "#edf0f6", dark: "#0f1220" } as const;
+
+function readTheme(): Theme {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    /* تخزين محجوب: نتبع الجهاز. */
+  }
+  return "system";
+}
+
+/** يطابق public/theme-bootstrap.js (يُطبَّق قبل أول رسم). */
+function applyThemeToDocument(theme: Theme, systemDark: boolean) {
+  const root = document.documentElement;
+  const dark = theme === "dark" || (theme === "system" && systemDark);
+  root.classList.toggle("dark", dark);
+  root.style.colorScheme = dark ? "dark" : "light";
+  root.setAttribute("data-theme-pref", theme);
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+    if (theme !== "system") {
+      meta.content = dark ? THEME_COLOR.dark : THEME_COLOR.light;
+      return;
+    }
+    const media = meta.getAttribute("media") || "";
+    meta.content = media.includes("dark") ? THEME_COLOR.dark : THEME_COLOR.light;
+  });
+}
 type Locale = "ar" | "en";
 
 interface AppPreferences {
@@ -30,9 +61,7 @@ export function AppPreferencesProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [theme, setThemeState] = useState<Theme>(
-    () => (localStorage.getItem("academicos-theme") as Theme) || "light",
-  );
+  const [theme, setThemeState] = useState<Theme>(readTheme);
   const [locale, setLocaleState] = useState<Locale>("ar");
   const [accessibility, setAccessibilityState] = useState<
     AppPreferences["accessibility"]
@@ -61,19 +90,23 @@ export function AppPreferencesProvider({
   // السمة فقط. اللغة والاتجاه مملوكان لـI18nProvider، ولا يُكتبان هنا
   // كي لا ينقلب اتجاه الواجهة عند تبديل السمة أو تفضيلات الوصول.
   useEffect(() => {
-    const root = document.documentElement;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const apply = () => {
-      root.classList.toggle(
-        "dark",
-        theme === "dark" || (theme === "system" && media.matches),
-      );
-    };
+    const apply = () => applyThemeToDocument(theme, media.matches);
     apply();
+    publishNativeThemePref(theme === "system" ? "auto" : theme);
     if (theme !== "system") return;
     media.addEventListener("change", apply);
     return () => media.removeEventListener("change", apply);
   }, [theme]);
+
+  // تبويبٌ آخر غيّر «المظهر»: نتبعه كي لا تختلف النوافذ المفتوحة.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === THEME_KEY) setThemeState(readTheme());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -88,7 +121,11 @@ export function AppPreferencesProvider({
       theme,
       locale,
       setTheme: (next: Theme) => {
-        localStorage.setItem("academicos-theme", next);
+        try {
+          localStorage.setItem(THEME_KEY, next);
+        } catch {
+          /* يبقى الاختيار لهذه الجلسة فقط. */
+        }
         setThemeState(next);
       },
       setLocale: (next: Locale) => {

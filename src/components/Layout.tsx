@@ -396,19 +396,26 @@ export function Layout() {
   );
   // تطبيق Apple (NativeShell.swift): وجهات الحساب نفسها شريطَ تبويبات أصليًّا وشريطًا جانبيًّا؛ الاختيار ينادي navigate نفسها.
   useEffect(() => {
-    const SYM: Record<string, string> = { "/app": "house", "/app/projects": "folder", "/app/learn": "sparkles", "/app/plans": "creditcard", "/app/settings": "gearshape", "/app/notifications": "bell", "/app/calendar": "calendar", "/app/invitations": "envelope.open", "/app/jobs": "server.rack", "/app/skills": "rosette", "/app/passport": "checkmark.shield", "/app/archive": "archivebox", "/app/control": "building.2", "/app/curriculum-twin": "point.3.connected.trianglepath.dotted", "/app/platform": "square.stack.3d.up", "/app/integrations": "powerplug", "/app/users": "person.2", "/app/teacher-requests": "graduationcap", "/app/support-console": "headphones", "/app/search": "magnifyingglass" };
+    const SYM: Record<string, string> = { "/app": "house", "/app/projects": "folder", "/app/learn": "sparkles", "/app/plans": "creditcard", "/app/settings": "gearshape", "/app/notifications": "bell", "/app/calendar": "calendar", "/app/invitations": "envelope.open", "/app/jobs": "server.rack", "/app/skills": "rosette", "/app/passport": "checkmark.shield", "/app/archive": "archivebox", "/app/control": "building.2", "/app/curriculum-twin": "point.3.connected.trianglepath.dotted", "/app/platform": "square.stack.3d.up", "/app/integrations": "powerplug", "/app/users": "person.2", "/app/teacher-requests": "graduationcap", "/app/support-console": "headphones", "/app/search": "magnifyingglass", "/app/upload": "plus.circle" };
     const en = String(locale).startsWith("en");
     const main = nav.filter((item) => item.to !== "/app/search");
     const tabs = new Set(main.slice(0, 4).map((item) => item.to));
     const seen = new Set<string>();
-    const items = [...main, ...utilityNav].filter((item) => !seen.has(item.to) && seen.add(item.to)).map((item) => ({
+    // زرّ «إضافة» المركزي في الشريط السفلي للويب يختفي داخل الغلاف الأصلي؛ فيبقى هدفه (رفع تكليف) وجهةً أصلية للطالب.
+    const addTarget: NavItem[] = academicWorkMode ? [{ to: "/app/upload", label: "plans.uploadAssignment", short: "plans.uploadAssignment", icon: Plus }] : [];
+    const items = [...main, ...addTarget, ...utilityNav].filter((item) => !seen.has(item.to) && seen.add(item.to)).map((item) => ({
       id: item.to, label: t(item.short), symbol: SYM[item.to] ?? "circle", tab: tabs.has(item.to),
-      group: tabs.has(item.to) ? undefined : main.includes(item) ? (en ? "Workspace" : "مساحة العمل") : (en ? "Tools" : "أدوات"),
+      group: tabs.has(item.to) ? undefined : (main.includes(item) || addTarget.includes(item)) ? (en ? "Workspace" : "مساحة العمل") : (en ? "Tools" : "أدوات"),
     }));
     const active = [...items].sort((a, b) => b.id.length - a.id.length).find((i) => location.pathname === i.id || (i.id !== "/app" && location.pathname.startsWith(i.id + "/")))?.id ?? (location.pathname === "/app" ? "/app" : null);
-    publishNativeNav({ items, active, search: true }, { open: (id) => navigate(id), search: () => setPaletteOpen(true) });
+    publishNativeNav({ items, active, search: true }, {
+      open: (id) => navigate(id),
+      search: () => setPaletteOpen(true),
+      // «الحساب والإعدادات» في «المزيد» والشريط الجانبي: درج الحساب نفسه (المظهر والخروج). signature.css يُظهره على أي عرض داخل الغلاف.
+      account: () => setMenuOpen(true),
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nav, utilityNav, location.pathname, locale]);
+  }, [nav, utilityNav, location.pathname, locale, academicWorkMode]);
   useEffect(() => () => publishNativeNav(null), []);
 
   const normalizeSearch = (value: string) =>
@@ -504,7 +511,7 @@ export function Layout() {
       </aside>
 
       {menuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50">
+        <div className="native-account-drawer lg:hidden fixed inset-0 z-50">
           <button
             aria-label={t("layout.closeMenu")}
             className="absolute inset-0 bg-black/25 backdrop-blur-[2px]"
@@ -778,7 +785,7 @@ export function Layout() {
           <div className="predictive-mobile-wrap 2xl:hidden px-4 md:px-7 pt-2.5">
             <button
               onClick={goToPrediction}
-              className="predictive-mobile predictive-mobile--chip focus-ring flex w-fit max-w-full items-center gap-2 rounded-full px-3 py-2 min-h-10 text-start"
+              className="predictive-mobile predictive-mobile--chip focus-ring flex w-fit max-w-full items-center gap-2 rounded-full px-3 py-2 min-h-11 text-start"
             >
               <span className="predictive-chip__spark h-6 w-6 shrink-0 rounded-full flex items-center justify-center">
                 <Sparkles size={12} />

@@ -210,7 +210,7 @@ struct CopilotCard: View {
                 HStack(spacing: 8) {
                     ForEach(prompts, id: \.self) { p in
                         Button(p) { query = p; focused = false; Task { await data.ask(p) } }
-                            .buttonStyle(.bordered).controlSize(.small).tint(KitTheme.brand)
+                            .buttonStyle(.bordered).controlSize(.small).tint(KitTheme.accent)
                     }
                 }
             }
@@ -221,7 +221,7 @@ struct CopilotCard: View {
                 Button { focused = false; Task { await data.ask(query) } } label: {
                     if data.copilotBusy { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.up.circle.fill").font(.title2) }
                 }
-                .tint(KitTheme.brand)
+                .tint(KitTheme.accent)
                 .disabled(data.copilotBusy || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityLabel(t("إرسال", "Send"))
             }

@@ -174,15 +174,15 @@ struct APHero<Content: View>: View {
             .padding(KitTheme.Space.l + 2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                ZStack {
-                    LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+                shape.fill(LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(ZStack {
                     // Slow, quiet arcs: depth, not decoration that competes with the numbers.
                     Circle().strokeBorder(Color(kitHex: "#A6B6F7").opacity(0.16), lineWidth: 1.2)
                         .frame(width: 220, height: 220).offset(x: drift ? 120 : 138, y: drift ? -70 : -84)
                     Circle().strokeBorder(Color(kitHex: "#A6B6F7").opacity(0.10), lineWidth: 1)
                         .frame(width: 320, height: 320).offset(x: drift ? 150 : 128, y: drift ? -90 : -72)
                     RadialGradient(colors: [(tone ?? Color(kitHex: "#A6B6F7")).opacity(0.30), .clear], center: .topTrailing, startRadius: 0, endRadius: 260)
-                }
+                })
                 .clipShape(shape)
                 .allowsHitTesting(false)
             )

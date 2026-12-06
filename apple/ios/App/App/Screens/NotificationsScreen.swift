@@ -235,6 +235,6 @@ struct PreferencesSheet: View {
 
     private func toggle(_ title: String, on: Bool, _ set: @escaping (Bool) async -> Void) -> some View {
         Toggle(title, isOn: Binding(get: { on }, set: { v in Task { await set(v) } }))
-            .tint(KitTheme.brand)
+            .tint(KitTheme.accent)
     }
 }

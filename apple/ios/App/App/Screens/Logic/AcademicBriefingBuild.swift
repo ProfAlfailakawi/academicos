@@ -44,6 +44,31 @@ enum AcademicBriefingBuild {
     }
 }
 
+// MARK: Live Activity (the next deadline, in its last hours)
+//
+// Only a real moment from the deadlines the person's own screen already holds. No title travels to the Lock Screen.
+
+enum AcademicLiveBuild {
+    /// When a deadline falls: a stated time as it is, a date alone as the end of that day (in the person's calendar).
+    static func moment(_ raw: String, calendar: Calendar = .current) -> (due: Date, hasTime: Bool)? {
+        let s = raw.trimmingCharacters(in: .whitespaces)
+        guard s.count >= 10 else { return nil }
+        if s.count > 10, let d = APDate.parse(s) { return (d, true) }
+        let p = s.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, let day = calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2])),
+              let end = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
+        return (end.addingTimeInterval(-1), false)
+    }
+
+    /// The Live Activity to show now, or nil when no deadline falls inside the window (then any running one ends).
+    static func state(upcoming: [APUpcoming], english: Bool, now: Date = Date(), calendar: Calendar = .current) -> AcademicLiveState? {
+        let all = upcoming.prefix(60).compactMap { moment($0.date, calendar: calendar) }.filter { $0.due > now }.sorted { $0.due < $1.due }
+        guard let first = all.first, first.due.timeIntervalSince(now) <= AcademicLiveRules.window else { return nil }
+        let others = all.dropFirst().filter { $0.due.timeIntervalSince(now) <= AcademicLiveRules.lookahead }.count
+        return AcademicLiveState(due: first.due, hasTime: first.hasTime, others: others, arabic: !english)
+    }
+}
+
 // MARK: Spotlight (generic labels only: no project title, no deadline title, no risk text)
 //
 // A project's or a deadline's title is the student's own text and a risk message is about their work, so none of it is

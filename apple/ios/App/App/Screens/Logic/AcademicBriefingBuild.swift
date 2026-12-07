@@ -44,7 +44,10 @@ enum AcademicBriefingBuild {
     }
 }
 
-// MARK: Spotlight (the person's own deadlines and project risks: titles stay on the device)
+// MARK: Spotlight (generic labels only: no project title, no deadline title, no risk text)
+//
+// A project's or a deadline's title is the student's own text and a risk message is about their work, so none of it is
+// handed to the system index. Spotlight gets at most two entries: the next deadline's distance in days, and a count.
 
 struct AcademicSpotItem: Equatable {
     var uid: String
@@ -62,25 +65,29 @@ enum AcademicSpot {
 
     static func items(from feed: APNoticeFeed, english: Bool, now: Date = Date()) -> [AcademicSpotItem] {
         var out: [AcademicSpotItem] = []
-        for u in feed.upcoming.prefix(15) {
-            guard let date = APDate.parse(u.date), !u.title.isEmpty, AcademicIDs.isSafe(u.id) else { continue }
-            let days = APDate.daysLeft(to: date, now: now)
-            out.append(AcademicSpotItem(uid: prefix + "deadline:" + u.id, title: (english ? "AcademicOS — " : "أكاديمك — ") + u.title,
+        let brand = english ? "AcademicOS — " : "أكاديمك — "
+        let days = feed.upcoming.prefix(30).compactMap { APDate.parse($0.date) }.map { APDate.daysLeft(to: $0, now: now) }.filter { $0 >= 0 }.min()
+        if let days {
+            out.append(AcademicSpotItem(uid: prefix + "deadline", title: brand + (english ? "Upcoming deadline" : "موعد تسليم قادم"),
                                         detail: AcademicBriefingBuild.nextDeadline(daysLeft: days, english: english),
-                                        keywords: [u.title, "أكاديمك", "AcademicOS"]))
+                                        keywords: ["أكاديمك", "AcademicOS", english ? "deadline" : "موعد"]))
         }
-        for r in feed.risks.prefix(15) {
-            guard AcademicIDs.isSafe(r.projectId), !r.projectTitle.isEmpty else { continue }
-            out.append(AcademicSpotItem(uid: prefix + "risk:" + r.projectId, title: (english ? "AcademicOS — " : "أكاديمك — ") + r.projectTitle,
-                                        detail: r.message, keywords: [r.projectTitle, "أكاديمك", "AcademicOS"]))
+        let risky = Set(feed.risks.prefix(30).map(\.projectId).filter { AcademicIDs.isSafe($0) }).count
+        if risky > 0 {
+            out.append(AcademicSpotItem(uid: prefix + "risk", title: brand + (english ? "Projects to review" : "مشاريع تحتاج متابعة"),
+                                        detail: english ? "\(risky) \(risky == 1 ? "project" : "projects") need a look" : "\(risky) \(risky == 1 ? "مشروع" : "مشاريع") تحتاج نظرة",
+                                        keywords: ["أكاديمك", "AcademicOS", english ? "projects" : "مشاريع"]))
         }
         return out
     }
 
-    /// Where a Spotlight result leads: the calendar for a deadline, the projects for a risk. Only this file's own uids.
+/// Where a Spotlight result leads: the calendar for a deadline, the projects for a risk. Only this file's own uids.
     static func target(forUID uid: String) -> AcademicSpotTarget? {
         guard uid.hasPrefix(prefix) else { return nil }
-        let rest = uid.dropFirst(prefix.count)
+        // «deadline» and «risk» are the current entries; the `deadline:<id>` / `risk:<id>` forms are what an older build indexed.
+        let rest = String(uid.dropFirst(prefix.count))
+        if rest == "deadline" { return AcademicSpotTarget(destination: "/app/calendar") }
+        if rest == "risk" { return AcademicSpotTarget(destination: "/app/projects") }
         if rest.hasPrefix("deadline:"), AcademicIDs.isSafe(String(rest.dropFirst("deadline:".count))) { return AcademicSpotTarget(destination: "/app/calendar") }
         if rest.hasPrefix("risk:"), AcademicIDs.isSafe(String(rest.dropFirst("risk:".count))) { return AcademicSpotTarget(destination: "/app/projects") }
         return nil

@@ -67,6 +67,8 @@ final class NoticesData: ObservableObject {
         }
     }
 
+    private var prefsSaving = false
+
     func loadPrefs() async {
         guard native.isSignedIn else { return }
         do {
@@ -77,6 +79,9 @@ final class NoticesData: ObservableObject {
 
     /// Optimistic, like the page: the switch moves at once, and goes back if the server says no.
     func savePrefs(_ patch: [String: Any], apply: (inout APPrefs) -> Void) async {
+        // Two switches in quick succession are saved one after the other, so the second never rolls back to a stale "before".
+        while prefsSaving { try? await Task.sleep(nanoseconds: 40_000_000) }
+        prefsSaving = true; defer { prefsSaving = false }
         let before = prefs
         apply(&prefs)
         do {
@@ -188,7 +193,7 @@ final class CoursesData: ObservableObject {
             let answer: APObject = try await native.api.send("POST", "/api/courses/\(courseId)/join-codes", json: ["maxUses": 200, "expiresInDays": 120])
             guard let url = APCourses.joinLink(base: AcademicConfig.baseURL, secret: APCourses.secret(from: answer.dict)) else { throw KitError.decoding("no secret") }
             latestLink = url
-            UIPasteboard.general.string = url.absoluteString
+            APClipboard.copySecret(url.absoluteString)
             KitHaptics.success()
             say(KitConfig.say("تم إنشاء رابط انضمام ونسخه. أرسله للطلبة.", "Join link created and copied. Send it to students."))
             return url
@@ -230,5 +235,14 @@ final class CoursesData: ObservableObject {
             KitHaptics.error()
             say((error as? KitError)?.message ?? KitConfig.say("تعذر تشغيل مساعد المعلم.", "Could not run Teacher Copilot."), error: true)
         }
+    }
+}
+
+
+/// A one-time link is a secret: it stays on this device (no Universal Clipboard) and leaves the clipboard after two minutes.
+enum APClipboard {
+    static func copySecret(_ text: String) {
+        UIPasteboard.general.setItems([["public.utf8-plain-text": text]],
+                                      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
     }
 }

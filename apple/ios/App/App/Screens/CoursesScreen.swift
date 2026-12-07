@@ -180,7 +180,7 @@ struct LinkRow: View {
             Image(systemName: "checkmark.seal.fill").foregroundStyle(KitTheme.success)
             Text(en ? "Latest student link (copied)" : "آخر رابط للطلبة (منسوخ)").font(.footnote.weight(.semibold)).foregroundStyle(KitTheme.textPrimary)
             Spacer(minLength: 4)
-            Button { UIPasteboard.general.string = url.absoluteString; KitHaptics.success() } label: { Image(systemName: "doc.on.doc") }
+            Button { APClipboard.copySecret(url.absoluteString); KitHaptics.success() } label: { Image(systemName: "doc.on.doc") }
                 .accessibilityLabel(en ? "Copy" : "نسخ")
             ShareLink(item: url) { Image(systemName: "square.and.arrow.up") }
                 .accessibilityLabel(en ? "Share" : "مشاركة")

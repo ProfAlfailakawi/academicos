@@ -9,8 +9,8 @@ final class AcademicCompanionTests: XCTestCase {
     private func feed() -> APNoticeFeed {
         APNoticeFeed(
             records: [APNotificationRecord(json: ["id": "n1", "priority": "important", "title": "t", "body": "b", "requiresAction": true, "createdAt": "2026-12-06T09:00:00.000Z"])!],
-            risks: [APRisk(projectId: "p9", projectTitle: "مشروع", message: "خطر")],
-            upcoming: [APUpcoming(id: "u1", title: "تسليم", date: "2026-12-09T08:00:00.000Z"),
+            risks: [APRisk(projectId: "p9", projectTitle: "مشروع تجريبي", message: "خطر")],
+            upcoming: [APUpcoming(id: "u1", title: "ورقة نهائية سرية", date: "2026-12-09T08:00:00.000Z"),
                        APUpcoming(id: "bad/id", title: "x", date: "2026-12-09T08:00:00.000Z")])
     }
 
@@ -20,7 +20,7 @@ final class AcademicCompanionTests: XCTestCase {
         XCTAssertEqual(b.primary, counts.attention); XCTAssertEqual(b.secondary, counts.unread)
         XCTAssertEqual(b.destination, "/app/notifications")
         XCTAssertTrue(b.arabic)
-        XCTAssertFalse(b.headline.contains("مشروع") || b.detail.contains("تسليم"), "no project title or message text")
+        XCTAssertFalse(b.headline.contains("مشروع") || b.detail.contains("ورقة"), "no project title or message text")
         XCTAssertNil(AcademicBriefingBuild.make(feed: feed(), account: nil, role: "student", english: false, now: now))
         XCTAssertNil(AcademicBriefingBuild.make(feed: feed(), account: "", role: nil, english: true, now: now))
     }
@@ -37,10 +37,14 @@ final class AcademicCompanionTests: XCTestCase {
         XCTAssertEqual(AcademicBriefingBuild.nextDeadline(daysLeft: 0, english: true), "A deadline is today or overdue")
     }
 
-    func testSpotlightIndexesOnlySafeIdsAndRoutesBackToThePage() {
+    func testSpotlightHoldsGenericLabelsOnlyAndRoutesBackToThePage() {
         let items = AcademicSpot.items(from: feed(), english: false, now: now)
-        XCTAssertEqual(items.map(\.uid), ["academicos:deadline:u1", "academicos:risk:p9"], "the unsafe id is dropped")
-        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:deadline:u1")?.destination, "/app/calendar")
+        XCTAssertEqual(items.map(\.uid), ["academicos:deadline", "academicos:risk"])
+        let text = items.map { $0.title + " " + $0.detail + " " + $0.keywords.joined(separator: " ") }.joined(separator: " ")
+        for secret in ["مشروع تجريبي", "ورقة", "خطر", "p9", "u1"] { XCTAssertFalse(text.contains(secret), "no title or risk text in Spotlight: \(secret)") }
+        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:deadline")?.destination, "/app/calendar")
+        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:risk")?.destination, "/app/projects")
+        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:deadline:u1")?.destination, "/app/calendar", "an entry an older build indexed still opens")
         XCTAssertEqual(AcademicSpot.target(forUID: "academicos:risk:p9")?.destination, "/app/projects")
         XCTAssertNil(AcademicSpot.target(forUID: "academicos:risk:../x"))
         XCTAssertNil(AcademicSpot.target(forUID: "other:deadline:u1"))

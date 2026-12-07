@@ -194,7 +194,11 @@ final class AcademicNative: ObservableObject {
     /// unless this very run saw the person signed in: then it is a real sign-out and nothing is left behind.
     private func adopt(account next: String?) {
         if let next {
-            if let old = UserDefaults.standard.string(forKey: Self.lastAccountKey), old != next { store.eraseAll(); AcademicCompanion.shared.forget() }
+            if let old = UserDefaults.standard.string(forKey: Self.lastAccountKey), old != next {
+                store.eraseAll(); AcademicCompanion.shared.forget()
+                ProjectsData.shared.reset(); NoticesData.shared.reset(); CoursesData.shared.reset()   // the last person's lists leave memory too
+                unread = 0
+            }
             store.identity = next
             UserDefaults.standard.set(next, forKey: Self.lastAccountKey)
             let firstReading = !sawSignedIn

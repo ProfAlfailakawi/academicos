@@ -78,7 +78,6 @@ export function VivaStudio({ project }: { project: ProjectDNA }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [autoVoice, setAutoVoice] = useState(() => !loadAccess().screenReader);
   const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
@@ -132,14 +131,6 @@ export function VivaStudio({ project }: { project: ProjectDNA }) {
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeQuestion?.id, session?.status, access.time]);
-
-  useEffect(() => {
-    if (!activeQuestion || !autoVoice || !session || session.status === "completed") return;
-    const timer = window.setTimeout(() => {
-      setSpeaking(speak(activeQuestion.prompt, meta.speech));
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [activeQuestion?.id, autoVoice, session?.status, meta.speech]);
 
   async function start() {
     setBusy(true); setError("");
@@ -249,9 +240,6 @@ export function VivaStudio({ project }: { project: ProjectDNA }) {
             </div>
             <div className="mt-5 flex items-center gap-3 flex-wrap">
               <Button onClick={start} disabled={busy}>{busy ? <InlineLoader size={16}/> : <Play size={16} />}{t("viva.start")}</Button>
-              <label className="flex items-center gap-2 text-xs muted cursor-pointer">
-                <input type="checkbox" checked={autoVoice} onChange={(event) => setAutoVoice(event.target.checked)} /> {t("viva.autoVoice")}
-              </label>
             </div>
             <fieldset className="mt-5 rounded-xl border hairline p-4">
               <legend className="px-1 text-xs font-semibold">{t("viva.a11y.title")}</legend>
@@ -266,10 +254,7 @@ export function VivaStudio({ project }: { project: ProjectDNA }) {
                 <input
                   type="checkbox"
                   checked={access.screenReader}
-                  onChange={(event) => {
-                    setAccess({ screenReader: event.target.checked });
-                    if (event.target.checked) setAutoVoice(false);
-                  }}
+                  onChange={(event) => setAccess({ screenReader: event.target.checked })}
                 />
                 {t("viva.a11y.screenReader")}
               </label>

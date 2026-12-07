@@ -122,7 +122,9 @@ export function Layout() {
   /* لمسُ تنبيهٍ من iOS يفتح وجهته داخل التطبيق — مسارٌ نسبي من خادمنا وحده. */
   useEffect(() => {
     let stop = () => {};
-    void onNativePushOpened((url) => {
+    void onNativePushOpened((url, actionId) => {
+      /* زرّ «كل الإشعارات» في تنبيه النظام يفتح مركز الإشعارات نفسه؛ أي معرّف آخر يتبع رابط التنبيه. */
+      if (actionId === "all") { navigate("/app/notifications"); return; }
       if (url.startsWith("/") && !url.startsWith("//")) navigate(url);
     }).then((fn) => {
       stop = fn;
@@ -397,7 +399,7 @@ export function Layout() {
   );
   // تطبيق Apple (NativeShell.swift): وجهات الحساب نفسها شريطَ تبويبات أصليًّا وشريطًا جانبيًّا؛ الاختيار ينادي navigate نفسها.
   useEffect(() => {
-    const SYM: Record<string, string> = { "/app": "house", "/app/projects": "folder", "/app/learn": "sparkles", "/app/plans": "creditcard", "/app/settings": "gearshape", "/app/notifications": "bell", "/app/calendar": "calendar", "/app/invitations": "envelope.open", "/app/jobs": "server.rack", "/app/skills": "rosette", "/app/passport": "checkmark.shield", "/app/archive": "archivebox", "/app/control": "building.2", "/app/curriculum-twin": "point.3.connected.trianglepath.dotted", "/app/platform": "square.stack.3d.up", "/app/integrations": "powerplug", "/app/users": "person.2", "/app/teacher-requests": "graduationcap", "/app/support-console": "headphones", "/app/search": "magnifyingglass", "/app/upload": "plus.circle" };
+    const SYM: Record<string, string> = { "/app": "house", "/app/professor": "books.vertical", "/app/projects": "folder", "/app/learn": "sparkles", "/app/plans": "creditcard", "/app/settings": "gearshape", "/app/notifications": "bell", "/app/calendar": "calendar", "/app/invitations": "envelope.open", "/app/jobs": "server.rack", "/app/skills": "rosette", "/app/passport": "checkmark.shield", "/app/archive": "archivebox", "/app/control": "building.2", "/app/curriculum-twin": "point.3.connected.trianglepath.dotted", "/app/platform": "square.stack.3d.up", "/app/integrations": "powerplug", "/app/users": "person.2", "/app/teacher-requests": "graduationcap", "/app/support-console": "headphones", "/app/search": "magnifyingglass", "/app/upload": "plus.circle" };
     const en = String(locale).startsWith("en");
     const main = nav.filter((item) => item.to !== "/app/search");
     const tabs = new Set(main.slice(0, 4).map((item) => item.to));

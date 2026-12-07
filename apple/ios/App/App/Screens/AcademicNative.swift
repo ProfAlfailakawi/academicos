@@ -194,16 +194,24 @@ final class AcademicNative: ObservableObject {
     /// unless this very run saw the person signed in: then it is a real sign-out and nothing is left behind.
     private func adopt(account next: String?) {
         if let next {
-            if let old = UserDefaults.standard.string(forKey: Self.lastAccountKey), old != next { store.eraseAll() }
+            if let old = UserDefaults.standard.string(forKey: Self.lastAccountKey), old != next {
+                store.eraseAll(); AcademicCompanion.shared.forget()
+                ProjectsData.shared.reset(); NoticesData.shared.reset(); CoursesData.shared.reset()   // the last person's lists leave memory too
+                unread = 0
+            }
             store.identity = next
             UserDefaults.standard.set(next, forKey: Self.lastAccountKey)
+            let firstReading = !sawSignedIn
             sawSignedIn = true
             if account != next { account = next }
+            // Once per launch the notices are read, so the widget and Spotlight are fresh before the person opens that screen.
+            if firstReading { Task { await NoticesData.shared.load() } }
         } else {
             if sawSignedIn {
                 store.eraseAll()
                 UserDefaults.standard.removeObject(forKey: Self.lastAccountKey)
                 sawSignedIn = false
+                AcademicCompanion.shared.forget()
                 unread = 0
                 ProjectsData.shared.reset(); NoticesData.shared.reset(); CoursesData.shared.reset()
             }

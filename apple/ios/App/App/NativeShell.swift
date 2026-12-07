@@ -516,7 +516,7 @@ struct ShellRoot: View {
         .onAppear { lift(after: 15) }   // never hold the page hostage
         .tint(Color("ShellAccent"))
         .environment(\.layoutDirection, native.english ? .leftToRight : .rightToLeft)
-        .environment(\.locale, native.english ? Locale(identifier: "en") : Locale(identifier: "ar"))
+        .environment(\.locale, KitConfig.locale(english: native.english))
     }
 
     private func lift(after delay: Double) {

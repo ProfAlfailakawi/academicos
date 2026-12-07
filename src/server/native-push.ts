@@ -88,6 +88,8 @@ export function pushForNotification(item: { tenantId: string; userId: string; ti
     body: String(item.body || "").slice(0, 240),
     url,
     tag: (item.groupKey || item.type || "notice").slice(0, 64),
+    /* أزرار «فتح» و«كل الإشعارات» تفتح التطبيق فقط ولا تغيّر شيئاً من شاشة القفل. */
+    category: "ACADEMIC_NOTICE",
   }).catch(() => undefined);
 }
 

@@ -36,7 +36,39 @@
 		369942C18346973D90FCE353 /* NotificationsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DDCD6F1701E91BDB735FC00 /* NotificationsScreen.swift */; };
 		9FBE4B1E4713C7B42B1E5CFE /* CoursesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECCB67F2F79FC194AA61CA9D /* CoursesScreen.swift */; };
 		E7A930FA96FA6B337A891B1D /* AcademicModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3468F96B864181C04013B29B /* AcademicModels.swift */; };
+		D74A7FA468A1C82BDEB827B6 /* AcademicWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B5FE76EFF6A8EED4DD6943 /* AcademicWidgets.swift */; };
+		EAE7D64F9456CE0F2A4ADCF6 /* AcademicBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F43E37750B11BC73A8217516 /* AcademicBriefing.swift */; };
+		0A4F6B95CA5185E7723647D4 /* AcademicShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */; };
+		CCBD3E9A564766518D38D408 /* AcademicBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F43E37750B11BC73A8217516 /* AcademicBriefing.swift */; };
+		292A0DB23AC0A7511F39731D /* AcademicShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */; };
+		B8BC242E726EB2CD6AEEF14C /* AcademicCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29791D33B0603FFE5251C73A /* AcademicCompanion.swift */; };
+		3E8216746309660DD41A699F /* AcademicBriefingBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */; };
+		C70675ADC463B7DF6570AC20 /* AcademicWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		56E5AFA13AFFB04FB55A383A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2C279D593EDFDE7974565028;
+			remoteInfo = AcademicWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		17A30F5541114DAD62E02BF0 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C70675ADC463B7DF6570AC20 /* AcademicWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		85CCDB3732489B8EDB267EF7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -71,6 +103,14 @@
 		3DDCD6F1701E91BDB735FC00 /* NotificationsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationsScreen.swift; sourceTree = "<group>"; };
 		ECCB67F2F79FC194AA61CA9D /* CoursesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoursesScreen.swift; sourceTree = "<group>"; };
 		3468F96B864181C04013B29B /* AcademicModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicModels.swift; sourceTree = "<group>"; };
+		08B5FE76EFF6A8EED4DD6943 /* AcademicWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicWidgets.swift; sourceTree = "<group>"; };
+		D648343804CF242693B610D8 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F54C05A85F7602D320710475 /* AcademicWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = AcademicWidgets.entitlements; sourceTree = "<group>"; };
+		F43E37750B11BC73A8217516 /* AcademicBriefing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicBriefing.swift; sourceTree = "<group>"; };
+		979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicShared.swift; sourceTree = "<group>"; };
+		29791D33B0603FFE5251C73A /* AcademicCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicCompanion.swift; sourceTree = "<group>"; };
+		7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicBriefingBuild.swift; sourceTree = "<group>"; };
+		27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AcademicWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -82,12 +122,21 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BBB696FBE327443447E6F68A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
+				1DE28AD7A1CB18C6DA827D4E /* Shared */,
+				B928C8189D3DEDD0B777B79C /* AcademicWidgets */,
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
@@ -97,6 +146,7 @@
 		504EC3051FED79650016851F /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */,
 				504EC3041FED79650016851F /* App.app */,
 			);
 			name = Products;
@@ -144,6 +194,7 @@
 		9D333768C58B2AFE8F3FACBB /* Screens */ = {
 			isa = PBXGroup;
 			children = (
+				29791D33B0603FFE5251C73A /* AcademicCompanion.swift */,
 				BA9F440A3FE69AACF4AEE82E /* AcademicNative.swift */,
 				91EC9E50D53B1BE734A355A7 /* AcademicData.swift */,
 				5021CFAF6DF2CEF85DFD981C /* AcademicUI.swift */,
@@ -158,9 +209,31 @@
 		1E22AEDB55AB812C457E8E27 /* Logic */ = {
 			isa = PBXGroup;
 			children = (
+				7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */,
 				3468F96B864181C04013B29B /* AcademicModels.swift */,
 			);
 			path = Logic;
+			sourceTree = "<group>";
+		};
+		1DE28AD7A1CB18C6DA827D4E /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				F43E37750B11BC73A8217516 /* AcademicBriefing.swift */,
+				979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */,
+			);
+			name = Shared;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		B928C8189D3DEDD0B777B79C /* AcademicWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				08B5FE76EFF6A8EED4DD6943 /* AcademicWidgets.swift */,
+				D648343804CF242693B610D8 /* Info.plist */,
+				F54C05A85F7602D320710475 /* AcademicWidgets.entitlements */,
+			);
+			name = AcademicWidgets;
+			path = AcademicWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -173,10 +246,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				17A30F5541114DAD62E02BF0 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				F9052853A7E00E1DF5AE18B1 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -185,6 +260,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		2C279D593EDFDE7974565028 /* AcademicWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 34CAB99EB1D6EC45A2E791D5 /* Build configuration list for PBXNativeTarget "AcademicWidgets" */;
+			buildPhases = (
+				CD0155BFC260E6978F50C5FC /* Sources */,
+				BBB696FBE327443447E6F68A /* Frameworks */,
+				70C5D887FA2202FCBE12687E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AcademicWidgets;
+			productName = AcademicWidgets;
+			productReference = 27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -219,6 +311,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				2C279D593EDFDE7974565028 /* AcademicWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -238,6 +331,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		70C5D887FA2202FCBE12687E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -245,6 +345,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CCBD3E9A564766518D38D408 /* AcademicBriefing.swift in Sources */,
+				292A0DB23AC0A7511F39731D /* AcademicShared.swift in Sources */,
+				B8BC242E726EB2CD6AEEF14C /* AcademicCompanion.swift in Sources */,
+				3E8216746309660DD41A699F /* AcademicBriefingBuild.swift in Sources */,
 				BED86A6F05E4EA98FF599AC8 /* OfflineBanner.swift in Sources */,
 				66970D0902F466AF04B45B56 /* NetworkWatcher.swift in Sources */,
 				33A4944D5E214F5EA274879E /* NativeShell.swift in Sources */,
@@ -269,6 +373,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CD0155BFC260E6978F50C5FC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D74A7FA468A1C82BDEB827B6 /* AcademicWidgets.swift in Sources */,
+				EAE7D64F9456CE0F2A4ADCF6 /* AcademicBriefing.swift in Sources */,
+				0A4F6B95CA5185E7723647D4 /* AcademicShared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
@@ -289,6 +403,15 @@
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
+
+/* Begin PBXTargetDependency section */
+		F9052853A7E00E1DF5AE18B1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = AcademicWidgets;
+			target = 2C279D593EDFDE7974565028 /* AcademicWidgets */;
+			targetProxy = 56E5AFA13AFFB04FB55A383A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		504EC3141FED79650016851F /* Debug */ = {
@@ -454,6 +577,61 @@
 			};
 			name = Release;
 		};
+		BF094B0096ADB6821AFBB3A9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = AcademicWidgets/AcademicWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AcademicWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.academicos.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		2C685EAE14CC501CEB4ABCD5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = AcademicWidgets/AcademicWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 9;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AcademicWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.academicos.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -471,6 +649,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		34CAB99EB1D6EC45A2E791D5 /* Build configuration list for PBXNativeTarget "AcademicWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BF094B0096ADB6821AFBB3A9 /* Release */,
+				2C685EAE14CC501CEB4ABCD5 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -67,6 +67,7 @@ struct AcademicContent: View {
                     .environment(\.locale, AcademicLocale.locale(english: native.english))
                     .id(native.english)
                     .background(KitBackdrop().ignoresSafeArea())
+                    .kitPageEnter()
                     .transition(.opacity)
             }
         }

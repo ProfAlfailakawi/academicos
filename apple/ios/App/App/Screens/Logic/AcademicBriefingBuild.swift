@@ -81,7 +81,7 @@ enum AcademicSpot {
         return out
     }
 
-/// Where a Spotlight result leads: the calendar for a deadline, the projects for a risk. Only this file's own uids.
+    /// Where a Spotlight result leads: the calendar for a deadline, the projects for a risk. Only this file's own uids.
     static func target(forUID uid: String) -> AcademicSpotTarget? {
         guard uid.hasPrefix(prefix) else { return nil }
         // «deadline» and «risk» are the current entries; the `deadline:<id>` / `risk:<id>` forms are what an older build indexed.

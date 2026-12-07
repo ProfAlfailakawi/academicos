@@ -254,10 +254,7 @@ export function VivaStudio({ project }: { project: ProjectDNA }) {
                 <input
                   type="checkbox"
                   checked={access.screenReader}
-                  onChange={(event) => {
-                    setAccess({ screenReader: event.target.checked });
-                    if (event.target.checked) setAutoVoice(false);
-                  }}
+                  onChange={(event) => setAccess({ screenReader: event.target.checked })}
                 />
                 {t("viva.a11y.screenReader")}
               </label>

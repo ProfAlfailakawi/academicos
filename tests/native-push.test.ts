@@ -79,6 +79,7 @@ test("a new personal notification pushes its targetPath; push=false silences it"
   const payload = JSON.parse(fake.sent[0].body);
   assert.equal(payload.url, "/app/project/p1");
   assert.equal(payload.aps.alert.title, "نُشرت درجتك");
+  assert.equal(payload.aps.category, "ACADEMIC_NOTICE");
 
   /* مسارٌ خارجي لا يُمرَّر: يفتح الإشعارات بدلاً منه. */
   pushForNotification({ id: "n2", tenantId: TENANT, userId: "student", title: "x", targetPath: "//evil.example" });
@@ -95,6 +96,9 @@ test("a new personal notification pushes its targetPath; push=false silences it"
   await settle();
   assert.equal(fake.sent.length, 2);
   assert.ok(apnsPayload({ title: "t" }).includes('"sound":"default"'));
+  // أزرار التنبيه: الفئة تُرسل داخل aps فقط إن سُمّيت.
+  assert.equal(JSON.parse(apnsPayload({ title: "t", category: "ACADEMIC_NOTICE" })).aps.category, "ACADEMIC_NOTICE");
+  assert.equal("category" in JSON.parse(apnsPayload({ title: "t" })).aps, false);
 });
 
 test("only the owner can remove a device", async () => {

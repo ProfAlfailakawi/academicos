@@ -60,6 +60,11 @@ final class NoticesData: ObservableObject {
             return APNoticeFeed(records: records, risks: d.0, upcoming: d.1)
         }
         native.unread = feed.value?.records.filter { ($0.readAt ?? "").isEmpty }.count ?? native.unread
+        // What leaves the app: the widget's reading and the deadlines for Spotlight (the same merged list the screen shows).
+        if let v = feed.value {
+            AcademicCompanion.shared.update(AcademicBriefingBuild.make(feed: v, account: native.account, role: native.role, english: native.english))
+            AcademicCompanion.shared.index(AcademicSpot.items(from: v, english: native.english))
+        }
     }
 
     func loadPrefs() async {

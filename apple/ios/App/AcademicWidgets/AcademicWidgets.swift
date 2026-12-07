@@ -1,0 +1,138 @@
+import WidgetKit
+import SwiftUI
+
+@main
+struct AcademicWidgetsBundle: WidgetBundle {
+    var body: some Widget { AcademicNowWidget() }
+}
+
+struct AcademicEntry: TimelineEntry {
+    let date: Date
+    let briefing: AcademicBriefing?
+}
+
+struct AcademicProvider: TimelineProvider {
+    func placeholder(in context: Context) -> AcademicEntry { AcademicEntry(date: Date(), briefing: Self.sample) }
+    func getSnapshot(in context: Context, completion: @escaping (AcademicEntry) -> Void) {
+        completion(AcademicEntry(date: Date(), briefing: AcademicShared.readBriefing() ?? (context.isPreview ? Self.sample : nil)))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<AcademicEntry>) -> Void) {
+        let now = Date()
+        completion(Timeline(entries: [AcademicEntry(date: now, briefing: AcademicShared.readBriefing())], policy: .after(now.addingTimeInterval(30 * 60))))
+    }
+    static let sample = AcademicBriefing(account: "", role: "", updatedAt: Date(), headline: "عنصران يحتاجان انتباهك", detail: "أقرب موعد بعد 3 أيام",
+                                    primary: 2, primaryLabel: "تحتاجك", secondary: 3, secondaryLabel: "غير مقروء", destination: "", arabic: true)
+}
+
+struct AcademicNowWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "AcademicNow", provider: AcademicProvider()) { entry in
+            AcademicNowView(entry: entry).widgetURL(entry.briefing.flatMap { $0.destination.isEmpty ? nil : AcademicLink.url($0.destination) })
+        }
+        .configurationDisplayName("أكاديمك")
+        .description("ما يحتاج انتباهك الآن: القرارات والمواعيد القادمة.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
+    }
+}
+
+private extension View {
+    /// iOS 17+: containerBackground for every size (clear on the Lock Screen). iOS 16: a padded background on the Home Screen sizes only.
+    @ViewBuilder func fieldBackground(_ family: WidgetFamily) -> some View {
+        let isAccessory = family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular
+        if #available(iOS 17.0, *) {
+            if isAccessory { self.containerBackground(for: .widget) { Color.clear } }
+            else { self.containerBackground(for: .widget) { AcademicPalette.field } }
+        } else {
+            if isAccessory { self } else { self.padding(14).background(AcademicPalette.field) }
+        }
+    }
+}
+
+struct AcademicNowView: View {
+    let entry: AcademicEntry
+    @Environment(\.widgetFamily) private var family
+
+    private var arabic: Bool { entry.briefing?.arabic ?? AcademicShared.deviceIsArabic }
+    private var openLabel: String { arabic ? "افتح أكاديمك" : "Open AcademicOS" }
+    private var name: String { arabic ? "أكاديمك" : "AcademicOS" }
+
+    var body: some View {
+        Group {
+            switch family {
+            case .accessoryInline: inline
+            case .accessoryCircular: circular
+            case .accessoryRectangular: rectangular
+            case .systemMedium: medium
+            default: small
+            }
+        }
+        .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
+        .fieldBackground(family)
+    }
+
+    private var inline: some View {
+        if let b = entry.briefing { Text(b.headline) } else { Text(name) }
+    }
+
+    private var circular: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 0) {
+                Text(verbatim: String(entry.briefing?.primary ?? 0)).font(.title3.weight(.bold).monospacedDigit())
+                Image(systemName: "bell").font(.caption2)
+            }
+        }
+    }
+
+    private var rectangular: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let b = entry.briefing {
+                Text(name).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                Text(b.headline).font(.headline).lineLimit(2)
+                if !b.detail.isEmpty { Text(b.detail).font(.caption).lineLimit(1) }
+            } else { Text(openLabel).font(.headline) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(name, systemImage: "graduationcap").font(.caption.weight(.semibold)).foregroundStyle(AcademicPalette.tint)
+            Spacer(minLength: 0)
+            if let b = entry.briefing {
+                Text(b.headline).font(.headline).foregroundStyle(.white).lineLimit(3)
+                if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2) }
+                if b.primary > 0 { Text(verbatim: "\(b.primary) \(b.primaryLabel)").font(.caption2.weight(.semibold)).foregroundStyle(AcademicPalette.tint).lineLimit(1) }
+            } else { Text(openLabel).font(.headline).foregroundStyle(.white) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var medium: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(name, systemImage: "graduationcap").font(.caption.weight(.semibold)).foregroundStyle(AcademicPalette.tint)
+                Spacer(minLength: 0)
+                if let b = entry.briefing {
+                    Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(2)
+                    if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2) }
+                } else { Text(openLabel).font(.title3.weight(.bold)).foregroundStyle(.white) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let b = entry.briefing {
+                VStack(alignment: .leading, spacing: 10) {
+                    stat(b.primary, b.primaryLabel)
+                    if !b.secondaryLabel.isEmpty { stat(b.secondary, b.secondaryLabel) }
+                }
+                .frame(width: 112, alignment: .leading)
+            }
+        }
+    }
+
+    private func stat(_ n: Int, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: String(n)).font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(n > 0 ? AcademicPalette.tint : .white)
+            Text(label).font(.caption2).foregroundStyle(.white.opacity(0.8)).lineLimit(2)
+        }
+    }
+}

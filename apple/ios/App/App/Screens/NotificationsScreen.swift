@@ -16,7 +16,7 @@ struct NotificationsScreen: View {
             APLoadable(resource: data.feed, retry: { Task { await data.load(force: true) } }) { feed in
                 content(APNotices.merge(feed, english: en))
             }
-            .navigationTitle(t("ما يحتاج انتباهك", "What needs your attention"))
+            .navigationTitle(t("ما يحتاج انتباهك", "Needs attention"))
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button { Task { await data.readAll() } } label: { Image(systemName: "checkmark.circle") }

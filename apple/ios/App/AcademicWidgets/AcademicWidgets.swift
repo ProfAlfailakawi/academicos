@@ -3,7 +3,12 @@ import SwiftUI
 
 @main
 struct AcademicWidgetsBundle: WidgetBundle {
-    var body: some Widget { AcademicNowWidget() }
+    var body: some Widget {
+        AcademicNowWidget()
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) { AcademicDeadlineLiveActivity() }
+        #endif
+    }
 }
 
 struct AcademicEntry: TimelineEntry {

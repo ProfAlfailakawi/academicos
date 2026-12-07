@@ -64,6 +64,7 @@ final class NoticesData: ObservableObject {
         if let v = feed.value {
             AcademicCompanion.shared.update(AcademicBriefingBuild.make(feed: v, account: native.account, role: native.role, english: native.english))
             AcademicCompanion.shared.index(AcademicSpot.items(from: v, english: native.english))
+            AcademicCompanion.shared.updateLive(upcoming: v.upcoming, english: native.english)
         }
     }
 

@@ -16,6 +16,9 @@ final class AcademicCompanion {
     private var activity: NSUserActivity?
     private var bag = Set<AnyCancellable>()
     private var started = false
+    /// The deadlines the screen last loaded, so the Live Activity can be re-judged whenever the app comes back to the front.
+    private var liveUpcoming: [APUpcoming] = []
+    private var liveEnglish = false
 
     /// Once, when the scene connects: categories for notification buttons, and Handoff follows the section on screen.
     func start() {
@@ -25,6 +28,22 @@ final class AcademicCompanion {
         ShellModel.shared.$active.removeDuplicates()
             .sink { [weak self] id in self?.advertise(id) }
             .store(in: &bag)
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in self?.syncLive() }
+            .store(in: &bag)
+    }
+
+    // MARK: Live Activity (the next deadline, in its last hours)
+
+    /// A new list of deadlines from the person's own screen.
+    func updateLive(upcoming: [APUpcoming], english: Bool) {
+        liveUpcoming = upcoming; liveEnglish = english
+        syncLive()
+    }
+
+    private func syncLive() {
+        guard ShellModel.shared.signedIn else { AcademicLive.end(); return }
+        AcademicLive.sync(AcademicLiveBuild.state(upcoming: liveUpcoming, english: liveEnglish))
     }
 
     // MARK: A new reading
@@ -45,6 +64,8 @@ final class AcademicCompanion {
     /// Signed out (or another account): nothing of the last person remains outside the app.
     func forget() {
         lastBriefing = nil
+        liveUpcoming = []
+        AcademicLive.end()
         AcademicShared.clear()
         WidgetCenter.shared.reloadAllTimelines()
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }

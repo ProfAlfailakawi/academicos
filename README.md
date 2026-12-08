@@ -159,7 +159,7 @@ There is no authentication bypass: local work uses the emulators with real token
 - Test suites (Node test runner via `tsx --test`) live in [tests](tests): e.g. [tests/core.test.ts](tests/core.test.ts), [tests/security-regressions.test.ts](tests/security-regressions.test.ts), [tests/project-access.test.ts](tests/project-access.test.ts), [tests/process-evidence.test.ts](tests/process-evidence.test.ts), [tests/rubric-drilldown.test.ts](tests/rubric-drilldown.test.ts), [tests/lti.test.ts](tests/lti.test.ts), [tests/teacher-requests.test.ts](tests/teacher-requests.test.ts), [tests/lemonsqueezy.test.ts](tests/lemonsqueezy.test.ts), [tests/demo-isolation-share.test.ts](tests/demo-isolation-share.test.ts), [tests/offline-queue.test.ts](tests/offline-queue.test.ts), [tests/duo-layout.test.ts](tests/duo-layout.test.ts).
 - CI: [.github/workflows/ci.yml](.github/workflows/ci.yml) runs on every push and PR to `main`: `npm ci` → `audit:launch` → `typecheck` → `lint:eslint` (warnings only, non-blocking) → `build` → `test:ci`.
 - Local run on 2026-11-12: `audit:launch` pass, `build` pass, `test:ci` 223/223 tests pass, ESLint 0 errors / 110 warnings. CI on GitHub is green for the current `main`.
-- Reports: [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md), [docs/QA_AUDIT_REPORT.md](docs/QA_AUDIT_REPORT.md), [docs/QUALITY-SCORECARD.md](docs/QUALITY-SCORECARD.md), [design-qa.md](design-qa.md).
+- Reports: [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md), [docs/QA_AUDIT_REPORT.md](docs/QA_AUDIT_REPORT.md), [docs/QUALITY-SCORECARD.md](docs/QUALITY-SCORECARD.md). Design system: [DESIGN.md](DESIGN.md).
 
 ## Deployment
 

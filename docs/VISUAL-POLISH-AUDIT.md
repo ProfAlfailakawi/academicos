@@ -18,7 +18,7 @@ The design system (DNA kit, tone tiles, eyebrow/section-title hierarchy, pill ta
 | ProfessorOS home, `LiteCard` (`src/pages/ProfessorOS.tsx` line 104) | 56px/26px icon tile inconsistent with the 44px/19px tile used on every other card | Aligned to 44px/19px |
 | Student home, Plans, Calendar, Notifications, Skills, Archive, Jobs, Invitations, Upload, Support, Search | Reviewed at 390 and 1280: hierarchy and spacing fine, no overflow | Left alone |
 | ControlPlane, CourseOS, ProjectWorkspace, studios, Notifications (source) | Several explanatory `body-copy` paragraphs per card | Left alone: copy is i18n in 8 locales and some strings are referenced by tests/audits; not rendered here so a change could not be verified |
-| Public pages, Login, Onboarding, MFA | Reviewed in source and by earlier `design-qa.md`; no change needed | Left alone |
+| Public pages, Login, Onboarding, MFA | Reviewed in source and by an earlier design QA note (removed; superseded by `DESIGN.md`); no change needed | Left alone |
 | Passport empty credentials state | Tall empty card | Left alone (shared `EmptyState`, used widely) |
 
 ## Not verified

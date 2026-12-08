@@ -1,0 +1,23 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 60; objects = {
+054E543F12190FC9F10D78AF = {isa = PBXBuildFile; fileRef = D810AF9C92155E472E2EA786; };
+826F5C3238CC74BF7A2637A5 = {isa = PBXBuildFile; fileRef = 71287F8BE9AB253E78619070; };
+D810AF9C92155E472E2EA786 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicOSMacApp.swift; sourceTree = "<group>"; };
+C9564AD9718EC5F98CED1F0F = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AcademicOSMac.entitlements; sourceTree = "<group>"; };
+71287F8BE9AB253E78619070 = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+ECE9BFB167E672F693840B3C = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = AcademicOSMac-Info.plist; sourceTree = "<group>"; };
+530A610EAA5AA68CC3B96954 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AcademicOSMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+71707D114CF2F117537A297E = {isa = PBXGroup; children = (D810AF9C92155E472E2EA786, C9564AD9718EC5F98CED1F0F, 71287F8BE9AB253E78619070, ECE9BFB167E672F693840B3C, CEE2367B9A6DEC0E052ECD0F, ); sourceTree = "<group>"; };
+CEE2367B9A6DEC0E052ECD0F = {isa = PBXGroup; name = Products; children = (530A610EAA5AA68CC3B96954, ); sourceTree = "<group>"; };
+B97FEB8881DF78BB19C92F81 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (054E543F12190FC9F10D78AF, ); runOnlyForDeploymentPostprocessing = 0; };
+F7766D519BA9E9DCEAEF2FB0 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+C033DCD251F5D540038708CC = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (826F5C3238CC74BF7A2637A5, ); runOnlyForDeploymentPostprocessing = 0; };
+1E5AB05E919BD5F5939ADE6B = {isa = PBXNativeTarget; buildConfigurationList = 364F0664E6713B7B98A1D51D; buildPhases = (B97FEB8881DF78BB19C92F81, F7766D519BA9E9DCEAEF2FB0, C033DCD251F5D540038708CC, ); buildRules = (); dependencies = (); name = AcademicOSMac; productName = AcademicOSMac; productReference = 530A610EAA5AA68CC3B96954; productType = "com.apple.product-type.application"; };
+D074370CDE4568995C21E661 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2700; TargetAttributes = {1E5AB05E919BD5F5939ADE6B = {CreatedOnToolsVersion = 27.0; }; }; }; buildConfigurationList = B40756EF7F3C127D16ADBF83; compatibilityVersion = "Xcode 15.0"; developmentRegion = ar; hasScannedForEncodings = 0; knownRegions = (ar, en, Base, ); mainGroup = 71707D114CF2F117537A297E; productRefGroup = CEE2367B9A6DEC0E052ECD0F; projectDirPath = ""; projectRoot = ""; targets = (1E5AB05E919BD5F5939ADE6B, ); };
+867C81B526F245B9BA70AFC5 = {isa = XCBuildConfiguration; buildSettings = {MACOSX_DEPLOYMENT_TARGET = 14.0; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Debug; };
+167B0D29857178615C9A8695 = {isa = XCBuildConfiguration; buildSettings = {MACOSX_DEPLOYMENT_TARGET = 14.0; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Release; };
+5970F1D9B1453D19CE0FF809 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_ENTITLEMENTS = AcademicOSMac.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; ENABLE_HARDENED_RUNTIME = YES; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = AcademicOSMac-Info.plist; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0.7; PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.academicos; PRODUCT_NAME = AcademicOSMac; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Debug; };
+DE441C7E7309AAD23392F61E = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_ENTITLEMENTS = AcademicOSMac.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; ENABLE_HARDENED_RUNTIME = YES; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = AcademicOSMac-Info.plist; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0.7; PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.academicos; PRODUCT_NAME = AcademicOSMac; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Release; };
+B40756EF7F3C127D16ADBF83 = {isa = XCConfigurationList; buildConfigurations = (867C81B526F245B9BA70AFC5, 167B0D29857178615C9A8695, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+364F0664E6713B7B98A1D51D = {isa = XCConfigurationList; buildConfigurations = (5970F1D9B1453D19CE0FF809, DE441C7E7309AAD23392F61E, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+}; rootObject = D074370CDE4568995C21E661; }

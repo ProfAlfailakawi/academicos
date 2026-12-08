@@ -6,7 +6,7 @@ private enum MacBrand {
     static let title = "AcademicOS"
     static let site = URL(string: "https://academicos-edu.web.app")!
     static let host = "academicos-edu.web.app"
-    static let allowedHosts = ["academicos-edu.web.app", "firebaseapp.com", "googleapis.com"]
+    static let allowedHosts = ["academicos-edu.web.app", "academicos-3991f.firebaseapp.com", "googleapis.com"]
     static let accent = Color(red: 0.20000, green: 0.32941, blue: 0.78431)
 
     static func allows(_ url: URL) -> Bool {

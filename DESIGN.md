@@ -333,4 +333,3 @@ React 19 + Tailwind v4 · الرموز في src/index.css · الليل بصنف
 | أوزان غير محمّلة | `font-weight: 800` — `src/index.css:589`؛ `900` — `src/index.css:623` | المحمّل 400/500/600/700 — `src/styles/brand.css:8-15` | **700 حدّاً أقصى**؛ 800/900 تُزيَّف. |
 | بقايا الهوية الخضراء | `:root.dark .strip-deep { linear-gradient(120deg, #12362c, #0b241d 72%) }` — `src/styles/brand.css:811-812` | `.strip-deep { linear-gradient(120deg, #23346b, #101a3d 72%) }` — `src/styles/brand.css:808-809` | **النيلي**؛ الأخضر الليلي أثر من الهوية السابقة. |
 | لون حرفي في حالة | `.demo-pill` بـ`#92400e`/`#8a4b06`/`#d97706`/`#fbbf24` — `src/index.css:585`, `src/beauty.css:14-16` | `--warning` `#8f5a14` — `src/index.css:40` | **الرمز**. الاستثناء قائم ولا يُقلَّد. |
-| وثيقة قديمة | `design-qa.md` يصف «deep green hierarchy» و«brand green, cream background» | `--brand: #23346b` نيلي — `src/index.css:34` | **الشيفرة**. الوثيقة تاريخية. |

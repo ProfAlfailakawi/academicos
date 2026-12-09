@@ -227,7 +227,7 @@ final class AcademicNative: ObservableObject {
     /// screen here, the page sitting on that root, and no «افتح في الويب» in force.
     func showsNative(for id: String?) -> APScreen? {
         guard settled, isSignedIn, supported, let id,
-              let screen = APScreen.screen(for: id, role: role),
+              let screen = APScreen.screen(for: id, role: role), APScreen.nativeScreens.contains(screen),
               pageIsAt(id), !webForced.contains(APPageData.normalize(id)) else { return nil }
         return screen
     }
@@ -235,7 +235,8 @@ final class AcademicNative: ObservableObject {
     /// The page is on a web screen of this destination (a project, a course, or the screen chosen on the web):
     /// a capsule offers the way back to the native one.
     func offersReturn(to id: String?) -> Bool {
-        guard settled, isSignedIn, supported, let id, APScreen.screen(for: id, role: role) != nil, !pagePath.isEmpty else { return false }
+        guard settled, isSignedIn, supported, let id, let screen = APScreen.screen(for: id, role: role),
+              APScreen.nativeScreens.contains(screen), !pagePath.isEmpty else { return false }
         return webForced.contains(APPageData.normalize(id)) || !pageIsAt(id)
     }
 

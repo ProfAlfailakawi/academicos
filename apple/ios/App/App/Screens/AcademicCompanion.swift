@@ -29,9 +29,17 @@ final class AcademicCompanion {
             .sink { [weak self] id in self?.advertise(id) }
             .store(in: &bag)
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
-            .sink { [weak self] _ in self?.syncLive() }
+            .sink { [weak self] _ in
+                self?.syncLive()
+                // Web-first: no native screen reads the notices any more, so the widget, Spotlight and the Live Activity
+                // are refreshed here when the app comes back (at most once a minute).
+                guard let self, AcademicNative.shared.isSignedIn, Date().timeIntervalSince(self.lastOutsideRead) > 60 else { return }
+                self.lastOutsideRead = Date()
+                Task { @MainActor in await NoticesData.shared.load(force: true) }
+            }
             .store(in: &bag)
     }
+    private var lastOutsideRead = Date()
 
     // MARK: Live Activity (the next deadline, in its last hours)
 

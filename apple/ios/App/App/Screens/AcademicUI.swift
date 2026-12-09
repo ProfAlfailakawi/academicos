@@ -47,6 +47,8 @@ struct AcademicContent: View {
     @ObservedObject var model: ShellModel
     @ObservedObject private var native = AcademicNative.shared
     let id: String
+    /// This tab page's identity as the owner of the page's rail mark (ShellRailMarkOwner).
+    @State private var railOwner = UUID().uuidString
     let placement: ShellPlacement
     var stopsAtBottomBar = false
     var ignoredEdges: Edge.Set = [.top, .bottom]
@@ -54,10 +56,34 @@ struct AcademicContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // Web-first: an iPhone tab that shows the page carries the side bar's top capsule (search, alerts). On iPhone
+        // Duo closed the system lifts that toolbar group above the side tabs, as it did for the native screens;
+        // elsewhere the navigation bar stays hidden, so there is one header only (the page's).
+        if placement == .tabs, native.showsNative(for: id) == nil {
+            NavigationStack {
+                layered
+                    .toolbar { ToolbarItemGroup(placement: .primaryAction) { ShellRailButtons() } }
+                    .toolbar(railUp ? .visible : .hidden, for: .navigationBar)
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .task(id: ShellRailButtons.railMark()) { model.showRail(railOwner, mark: ShellRailButtons.railMark()) }
+                    .onDisappear { model.hideRail(railOwner) }
+            }
+        } else {
+            layered
+        }
+    }
+
+    /// The Duo-closed rail bar is up on this tab: the page then starts below it (a clear bar still takes taps).
+    private var railUp: Bool {
+        placement == .tabs && native.showsNative(for: id) == nil
+            && ShellTabRail.showsBar(tabsOnSide: model.tabsOnSide, drawn: ShellRailButtons.drawnCount())
+    }
+
+    private var layered: some View {
         let screen = native.showsNative(for: id)
-        ZStack {
+        return ZStack {
             WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
-                .ignoresSafeArea(edges: ignoredEdges)
+                .ignoresSafeArea(edges: railUp ? ignoredEdges.subtracting(.top) : ignoredEdges)
                 .accessibilityHidden(screen != nil)
                 .allowsHitTesting(screen == nil)
                 // A destination that stays web has no navigation bar of its own in the split view (the sidebar button is the shell's).

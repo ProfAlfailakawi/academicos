@@ -21,6 +21,7 @@ final class MainViewController: CAPBridgeViewController {
         NativePrint.install(on: webView, host: self)
         NativeBridge.install(on: webView, host: self)
         ShellScript.install(on: webView)
+        DeviceLanguages.install(on: webView)
 
         view.backgroundColor = UIColor(named: "ShellBackground") ?? .systemBackground
         webView.isOpaque = false
@@ -238,3 +239,16 @@ enum NativePrint {
         }
     }
 }
+
+/// A web view reports the app bundle's language, not the device's: an Arabic device could open the page in
+/// English. The device's own list goes to the page before it runs (public/locale-bootstrap.js, src/lib/locale-pick.ts),
+/// which follows it unless the person chose a language with the toggle.
+enum DeviceLanguages {
+    static func install(on webView: WKWebView) {
+        let list = Locale.preferredLanguages.prefix(6).map { $0.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" } }
+        let json = (try? JSONSerialization.data(withJSONObject: Array(list))).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        let js = "try { window.__deviceLanguages = \(json); } catch (e) {}"
+        webView.configuration.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+}
+

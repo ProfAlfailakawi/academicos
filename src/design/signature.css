@@ -7,3 +7,23 @@ html[data-native-shell="split"] body:not(#x) .app-shell .app-sidebar--desktop{di
 html[data-native-shell="split"] body:not(#x) .app-shell .app-content{margin-inline:0!important;width:100%!important}
 html[data-native-shell] body:not(#x) .native-account-drawer{display:block!important}
 html[data-native-shell] body:not(#x) .app-main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 2rem)!important}
+
+/* ── «علامة المشرف» (Dec 9 2026) ─────────────────────────────────────────────
+   AcademicOS promises one thing: you understood your project and can defend it. The
+   hero's second line «فاهمه. جاهز تناقشه.» earns, once, the mark every student waits
+   for — the supervisor's tick in the margin, drawn in the accent ink from its foot to
+   its tip. One stroke, one time; reduced motion shows it already written. Decorative. */
+.hero-refresh__title em{position:relative;display:inline-block}
+.hero-refresh__title em::after{
+  content:"" / "";
+  position:absolute;
+  inset-block-start:-.1em;
+  inset-inline-end:-.62em;
+  width:.6em;height:.6em;
+  background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13.5c2.2 1.6 3.9 3.4 5.2 6 2.6-6.4 7-11.5 12.8-15.5' fill='none' stroke='%23e0734f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  pointer-events:none;
+}
+@media (prefers-reduced-motion:no-preference){
+  .hero-refresh__title em::after{animation:acos-tick 560ms cubic-bezier(.3,.7,.2,1) 900ms backwards}
+}
+@keyframes acos-tick{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}

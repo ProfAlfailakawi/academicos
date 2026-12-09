@@ -63,3 +63,8 @@ test('locale bootstrap switches direction per locale with an Arabic fallback', a
   assert.deepEqual(await runBootstrap({ saved: 'tr', languages: ['ar'] }).then((r) => [r.lang, r.dir]), ['tr', 'ltr']);
   assert.deepEqual(await runBootstrap({ throws: true }).then((r) => [r.lang, r.dir]), ['ar', 'rtl']);
 });
+
+test('locale bootstrap: Arabic anywhere in the device list means Arabic (same rule as locale-pick.ts)', async () => {
+  assert.deepEqual(await runBootstrap({ languages: ['en-US', 'ar'] }).then((r) => [r.lang, r.dir]), ['ar', 'rtl']);
+  assert.deepEqual(await runBootstrap({ languages: ['en-US'] }).then((r) => [r.lang, r.dir]), ['en', 'ltr']);
+});

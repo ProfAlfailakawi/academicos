@@ -54,8 +54,24 @@ struct AcademicContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // Web-first: an iPhone tab that shows the page carries the side bar's top capsule (search, alerts). On iPhone
+        // Duo closed the system lifts that toolbar group above the side tabs, as it did for the native screens;
+        // elsewhere the navigation bar stays hidden, so there is one header only (the page's).
+        if placement == .tabs, native.showsNative(for: id) == nil {
+            NavigationStack {
+                layered
+                    .toolbar { ToolbarItemGroup(placement: .primaryAction) { ShellRailButtons() } }
+                    .toolbar(model.tabsOnSide ? .visible : .hidden, for: .navigationBar)
+                    .toolbarBackground(.hidden, for: .navigationBar)
+            }
+        } else {
+            layered
+        }
+    }
+
+    private var layered: some View {
         let screen = native.showsNative(for: id)
-        ZStack {
+        return ZStack {
             WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
                 .ignoresSafeArea(edges: ignoredEdges)
                 .accessibilityHidden(screen != nil)

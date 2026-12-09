@@ -173,6 +173,11 @@ struct APPageData: Equatable {
 // MARK: Which native screen owns which destination
 
 enum APScreen: String, CaseIterable {
+    /// Web-first (Dec 9 2026, owner: «كل الويب جميل… التطبيقات تلوث بصري»): every destination shows the page inside
+    /// the native chrome (tab bar, Duo rail, widgets, Siri, share). A screen comes back here only once it is proven more
+    /// beautiful than its page; `screen(for:role:)` still says which one it would be, so that is a one-line change.
+    static let nativeScreens: Set<APScreen> = []
+
     case projects, calendar, notifications, courses
 
     /// The destination ids the page publishes (src/components/Layout.tsx): route paths.

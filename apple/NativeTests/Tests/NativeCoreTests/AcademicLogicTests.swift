@@ -381,4 +381,9 @@ final class AcademicLogicTests: XCTestCase {
         let object: APObject = try await session.api.get("/api/projects")
         XCTAssertEqual(APProjectList(json: object.dict).projects.first?.id, "p1")
     }
+
+    func testWebFirstShowsEveryDestinationAsThePage() {
+        // Web-first (Dec 9 2026): no native screen covers a page until one is proven more beautiful.
+        XCTAssertTrue(APScreen.nativeScreens.isEmpty)
+    }
 }

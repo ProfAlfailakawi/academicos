@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { pickLocale } from "./locale-pick";
 import { MESSAGES } from "./i18n-messages";
 import { nativeTextOverride } from "./native-text";
 
@@ -173,21 +174,34 @@ function applyDocumentLocale(code: LocaleCode) {
   root.dataset.locale = code;
 }
 
-function initialLocale(): LocaleCode {
+/** The language the person chose with the toggle. The detected one is never written here (see locale-pick.ts). */
+const CHOSEN_KEY = "academicos.locale.chosen.v2";
+
+function deviceCandidates(): string[] {
+  const w = typeof window !== "undefined" ? (window as unknown as { __deviceLanguages?: unknown }) : undefined;
+  // Inside the Apple app the shell injects the device's own languages (a web view reports the bundle's).
+  const fromShell = Array.isArray(w?.__deviceLanguages) ? (w!.__deviceLanguages as unknown[]).map(String) : [];
+  if (fromShell.length) return fromShell;
+  if (typeof navigator === "undefined") return [];
+  return Array.isArray(navigator.languages) && navigator.languages.length ? [...navigator.languages] : [navigator.language];
+}
+
+function storedChoice(): string | null {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY) as LocaleCode | null;
-    if (saved && LOCALES.some((l) => l.code === saved)) return saved;
-    const candidates = Array.isArray(navigator.languages) && navigator.languages.length ? navigator.languages : [navigator.language];
-    for (const candidate of candidates) {
-      const normalized = String(candidate || "").toLowerCase();
-      const exact = LOCALES.find((l) => normalized === l.code || normalized.startsWith(`${l.code}-`));
-      if (exact) return exact.code;
-      if (normalized.startsWith("zh")) return "zh";
-      if (normalized.startsWith("ur")) return "ur";
-    }
+    const chosen = localStorage.getItem(CHOSEN_KEY);
+    if (chosen) return chosen;
+    // Before v2 the detected language was stored too. A stored value that differs from what the device says now
+    // can only have come from the toggle, so it is kept as a choice; one that matches needs no keeping.
+    const legacy = localStorage.getItem(STORAGE_KEY);
+    if (legacy && legacy !== pickLocale({ supported: LOCALES.map((l) => l.code), candidates: deviceCandidates() })) return legacy;
   } catch {}
-  // Owner decision: unmatched browser languages fall back to Arabic.
-  return "ar";
+  return null;
+}
+
+function initialLocale(): LocaleCode {
+  let candidates: string[] = [];
+  try { candidates = deviceCandidates(); } catch {}
+  return pickLocale({ supported: LOCALES.map((l) => l.code), chosen: storedChoice(), candidates });
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
@@ -208,13 +222,14 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     applyDocumentLocale(locale);
-    try { localStorage.setItem(STORAGE_KEY, locale); } catch {}
   }, [locale]);
 
   const setLocale = useCallback((code: LocaleCode) => {
     // Apply direction synchronously so fixed chrome and responsive layout never spend a frame in the old direction.
     applyDocumentLocale(code);
     setLocaleState(code);
+    // Only the toggle stores a language; the device's own is followed otherwise.
+    try { localStorage.setItem(CHOSEN_KEY, code); localStorage.setItem(STORAGE_KEY, code); } catch {}
   }, []);
   const t = useCallback(
     (key: string) => {

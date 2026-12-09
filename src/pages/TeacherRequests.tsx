@@ -9,6 +9,7 @@ import { DialogFrame } from "../components/AppDialog";
 import { InlineLoader, AcademicLoader } from "../components/ui/AcademicLoader";
 import { formatDateTime, useI18n } from "../lib/i18n";
 import { localizedUiError } from "../lib/ui-error";
+import { hapticError, hapticSuccess } from "../lib/nativeHaptics";
 
 const TABS: TeacherRequestStatus[] = ["pending", "approved", "rejected"];
 
@@ -52,10 +53,12 @@ export function TeacherRequests() {
     try {
       await api.decideTeacherRequest(deciding.item.id, { decision: deciding.decision, reason: reason.trim() || undefined });
       setItems((v) => (v || []).filter((x) => x.id !== deciding.item.id));
+      hapticSuccess();
       setNotice(t("tr.decisionSaved"));
       setDeciding(null);
       setReason("");
     } catch (e: any) {
+      hapticError();
       setError(localizedUiError(e, t, "ui.loadError"));
     } finally {
       setSaving(false);

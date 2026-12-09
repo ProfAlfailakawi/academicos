@@ -42,6 +42,7 @@ import { Card, CardContent } from "../ui/card";
 import { useI18n } from "../../lib/i18n";
 import { AcademicLoader, InlineLoader } from "../ui/AcademicLoader";
 import { localizedUiError } from "../../lib/ui-error";
+import { hapticError, hapticSuccess } from "../../lib/nativeHaptics";
 
 type SectionAction =
   | "explain"
@@ -214,6 +215,7 @@ export function ProjectWriterStudio({
         { projectId: project.id, kind: "artifact", label: section.title, method: "PATCH", path: `/api/projects/${encodeURIComponent(project.id)}/artifacts/${encodeURIComponent(artifactId)}`, body: { content: draft } },
         () => api.updateArtifact(project.id, artifactId, { content: draft }),
       );
+      hapticSuccess();
       if ("result" in outcome) {
         updateSection(section.id, outcome.result.artifact.content);
         void clearDraft(project.id, artifactId);
@@ -224,6 +226,7 @@ export function ProjectWriterStudio({
         setNotice(t("offline.savedQueued"));
       }
     } catch (caught: any) {
+      hapticError();
       setError(localizedUiError(caught, t, "writer.saveError"));
     } finally {
       setActionBusy("");

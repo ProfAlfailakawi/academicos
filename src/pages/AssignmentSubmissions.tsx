@@ -24,6 +24,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
 import { formatDateTime, useI18n } from "../lib/i18n";
 import { InlineLoader, AcademicLoader } from "../components/ui/AcademicLoader";
+import { hapticError, hapticSuccess } from "../lib/nativeHaptics";
 
 type GradeDraft = {
   rubricGrades: Array<{
@@ -93,8 +94,10 @@ export function AssignmentSubmissions() {
       setSubmissions((v) =>
         v.map((x) => (x.id === result.submission.id ? result.submission : x)),
       );
+      hapticSuccess();
       open(result.submission, assignment);
     } catch (e: any) {
+      hapticError();
       setError(e.message);
     } finally {
       setBusy("");

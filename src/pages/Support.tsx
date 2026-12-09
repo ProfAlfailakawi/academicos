@@ -11,6 +11,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
 import { formatDate, useI18n } from "../lib/i18n";
 import { InlineLoader } from "../components/ui/AcademicLoader";
+import { hapticError, hapticSuccess } from "../lib/nativeHaptics";
 
 export function Support() {
   const { t, locale } = useI18n();
@@ -42,7 +43,9 @@ export function Support() {
       const r = await api.createSupportTicket(form as any);
       setTickets((v) => [r.ticket, ...v]);
       setForm({ ...form, subject: "", message: "" });
+      hapticSuccess();
     } catch (e: any) {
+      hapticError();
       setError(e.message);
     } finally {
       setSaving(false);

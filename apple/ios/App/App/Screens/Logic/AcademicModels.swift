@@ -743,6 +743,17 @@ struct APBrief: Codable, Equatable {
                   actions: APJSON.rows(o, "actions").compactMap(APBriefAction.init(json:)))
     }
 
+    /// The page's priority key for an action: critical, important, anything else «improve».
+    static func priorityKey(_ priority: String) -> String { priority == "critical" || priority == "important" ? priority : "improve" }
+    /// «حرج / مهم / تحسين», the label the page writes beside each action and in the ring's legend.
+    static func priorityLabel(_ key: String, english en: Bool) -> String {
+        switch priorityKey(key) {
+        case "critical": return en ? "Critical" : "حرج"
+        case "important": return en ? "Important" : "مهم"
+        default: return en ? "Improve" : "تحسين"
+        }
+    }
+
     /// Setup gaps by weight, as the page's attention ring groups them: critical, important, everything else is «improve».
     var groups: [(key: String, count: Int)] {
         let c = actions.filter { $0.priority == "critical" }.count
@@ -760,6 +771,9 @@ struct APPolicyPreset: Identifiable, Hashable {
     var prohibited: [String]
     var disclosureRequired: Bool
     var id: Int { level }
+
+    /// «L2 · مراجعة وتحسين», as the page titles each preset.
+    var labeledTitle: String { "L\(level) · \(title)" }
 
     static func presets(english en: Bool) -> [APPolicyPreset] {
         func s(_ ar: String, _ e: String) -> String { en ? e : ar }
@@ -837,4 +851,18 @@ enum AcademicIDs {
     }
     static func projectPath(_ id: String) -> String? { isSafe(id) ? "/app/project/\(id)" : nil }
     static func coursePath(_ id: String, newAssignment: Bool = false) -> String? { isSafe(id) ? "/app/course/\(id)" + (newAssignment ? "?new=assignment" : "") : nil }
+}
+
+/// The Teacher Copilot's quick prompts, word for word the page's (prof2.promptGap / promptQuestions / promptPublish).
+enum APCopilotPrompts {
+    static func prompts(english en: Bool) -> [String] {
+        en ? ["Review my assignments and identify requirement/rubric gaps.",
+              "Suggest questions that test understanding and application, not recall.",
+              "What needs my attention most before I publish the next assignment?"]
+           : ["راجع تكليفاتي وحدد فجوات المتطلبات ومعايير التقييم.",
+              "اقترح أسئلة تقيس الفهم والتطبيق لا الحفظ.",
+              "ما أهم شيء يحتاج انتباهي قبل نشر التكليف القادم؟"]
+    }
+    /// The page lists at most six suggestions and only the first warning.
+    static let maxSuggestions = 6
 }

@@ -270,6 +270,39 @@ struct APRing: View {
 }
 
 /// A figure with its name: a tinted glyph, the number, the caption. Tiles sit side by side and stack under a large text size.
+/// The page's SegmentRing: one arc per part (e.g. critical / important / improve), with the total in the middle.
+struct APSegmentRing: View {
+    let segments: [(value: Double, tint: Color)]
+    var size: CGFloat = 58
+    var lineWidth: CGFloat = 7
+    var label: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown: Double = 0
+
+    var body: some View {
+        let total = max(0.0001, segments.reduce(0) { $0 + $1.value })
+        let gap = segments.count > 1 ? 0.02 : 0
+        ZStack {
+            Circle().stroke(KitTheme.separator.opacity(0.75), lineWidth: lineWidth)
+            ForEach(Array(segments.enumerated()), id: \.offset) { i, seg in
+                let start = segments.prefix(i).reduce(0) { $0 + $1.value } / total
+                let end = start + seg.value / total
+                Circle().trim(from: min(1, start * shown + gap / 2), to: max(start * shown + gap / 2, min(1, end * shown - gap / 2)))
+                    .stroke(seg.tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
+            }
+            if let label {
+                Text(verbatim: label).font(.system(size: size * 0.3, weight: .bold, design: .rounded)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, lineWidth + 2).foregroundStyle(KitTheme.textPrimary)
+            }
+        }
+        .frame(width: size, height: size)
+        .onAppear { if reduceMotion { shown = 1 } else { withAnimation(.spring(response: 0.9, dampingFraction: 0.82)) { shown = 1 } } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label ?? "")
+    }
+}
+
 struct APStatTile: View {
     let symbol: String
     let value: String

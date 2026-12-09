@@ -140,6 +140,8 @@ struct NoticeCard: View {
                     Text(apIso(notice.title)).font(.subheadline.weight(.semibold)).foregroundStyle(KitTheme.textPrimary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     KitChip(text: notice.priority.label(english: en), tint: tone)
+                    // The page's quiet «مقروء» tag on a card already read.
+                    if notice.read { Text(t("مقروء", "Read")).font(.caption).foregroundStyle(KitTheme.textSecondary) }
                 }
                 if !notice.detail.isEmpty {
                     Text(apIso(APText.clean(notice.detail))).font(.footnote).foregroundStyle(KitTheme.textSecondary).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)

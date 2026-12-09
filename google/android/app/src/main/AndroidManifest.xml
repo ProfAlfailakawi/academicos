@@ -22,6 +22,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Android App Links: same paths as apple-app-site-association, verified by
+                 https://academicos-edu.web.app/.well-known/assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="academicos-edu.web.app" />
+                <data android:path="/app" />
+                <data android:path="/verify-evidence" />
+                <data android:pathPrefix="/app/" />
+                <data android:pathPrefix="/share/" />
+            </intent-filter>
+
         </activity>
 
         <provider

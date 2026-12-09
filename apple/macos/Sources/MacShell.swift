@@ -180,7 +180,7 @@ final class ShellModel: ObservableObject {
 // MARK: - What lives outside the window, on the Mac
 
 /// The Mac has no widget or Live Activity target: what leaves the window here is Spotlight (the person's own deadlines
-/// and risks, erased with the account) and the Dock badge. No audio, no speech.
+/// and risks, erased with the account), the Dock badge and the menu bar's status (MacMenuBar.swift, in memory). No audio, no speech.
 @MainActor
 final class AcademicCompanion {
     static let shared = AcademicCompanion()
@@ -196,7 +196,7 @@ final class AcademicCompanion {
             .store(in: &bag)
     }
 
-    func update(_ briefing: AcademicBriefing?) {}
+    func update(_ briefing: AcademicBriefing?) { if let briefing { MacMenuStatus.shared.set(briefing) } }
     func updateLive(upcoming: [APUpcoming], english: Bool) {}
 
     func index(_ items: [AcademicSpotItem]) {
@@ -215,6 +215,7 @@ final class AcademicCompanion {
     /// Signed out (or another account): nothing of the last person remains outside the window.
     func forget() {
         NSApp?.dockTile.badgeLabel = nil
+        MacMenuStatus.shared.set(nil)
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }
     }
 

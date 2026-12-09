@@ -1,0 +1,8 @@
+/* Siri and Shortcuts phrases in Arabic (AcademicShortcuts in Intents/AcademicIntents.swift). */
+"What needs me in ${applicationName}" = "ما الذي يحتاجني في ${applicationName}";
+"Open ${applicationName} notifications" = "افتح تنبيهات ${applicationName}";
+"My deadlines in ${applicationName}" = "مواعيدي في ${applicationName}";
+"Open ${applicationName} calendar" = "افتح تقويم ${applicationName}";
+"My projects in ${applicationName}" = "مشاريعي في ${applicationName}";
+"Analyze an assignment in ${applicationName}" = "حلّل واجبًا في ${applicationName}";
+"Open ${screen} in ${applicationName}" = "افتح ${screen} في ${applicationName}";

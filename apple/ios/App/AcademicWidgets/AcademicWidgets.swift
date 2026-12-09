@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 
 @main
 struct AcademicWidgetsBundle: WidgetBundle {
@@ -8,6 +9,10 @@ struct AcademicWidgetsBundle: WidgetBundle {
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) { AcademicDeadlineLiveActivity() }
         #endif
+        if #available(iOS 18.0, *) {
+            AcademicNeedsControl()
+            AcademicCalendarControl()
+        }
     }
 }
 
@@ -114,30 +119,88 @@ struct AcademicNowView: View {
     }
 
     private var medium: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                Label(name, systemImage: "graduationcap").font(.caption.weight(.semibold)).foregroundStyle(AcademicPalette.tint)
-                Spacer(minLength: 0)
-                if let b = entry.briefing {
-                    Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(2)
-                    if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2) }
-                } else { Text(openLabel).font(.title3.weight(.bold)).foregroundStyle(.white) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let b = entry.briefing {
-                VStack(alignment: .leading, spacing: 10) {
-                    stat(b.primary, b.primaryLabel)
-                    if !b.secondaryLabel.isEmpty { stat(b.secondary, b.secondaryLabel) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(name, systemImage: "graduationcap").font(.caption.weight(.semibold)).foregroundStyle(AcademicPalette.tint)
+                    Spacer(minLength: 0)
+                    if let b = entry.briefing {
+                        Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(2)
+                        if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(hasButtons ? 1 : 2) }
+                    } else { Text(openLabel).font(.title3.weight(.bold)).foregroundStyle(.white) }
                 }
-                .frame(width: 112, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let b = entry.briefing {
+                    VStack(alignment: .leading, spacing: 10) {
+                        stat(b.primary, b.primaryLabel)
+                        if !b.secondaryLabel.isEmpty { stat(b.secondary, b.secondaryLabel) }
+                    }
+                    .frame(width: 112, alignment: .leading)
+                }
             }
+            if #available(iOS 17.0, *) { AcademicWidgetButtons(arabic: arabic) }
         }
     }
+
+    private var hasButtons: Bool { if #available(iOS 17.0, *) { return true } else { return false } }
 
     private func stat(_ n: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: String(n)).font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(n > 0 ? AcademicPalette.tint : .white)
             Text(label).font(.caption2).foregroundStyle(.white.opacity(0.8)).lineLimit(2)
         }
+    }
+}
+
+// MARK: - Interactive widget buttons (iOS 17) and Control Center controls (iOS 18)
+
+/// «ما يحتاجني» and «المواعيد»: each opens the app on that section (the intents run in the app, which checks the section
+/// against the signed-in account). The labels name a section, never the person's work.
+@available(iOS 17.0, *)
+private struct AcademicWidgetButtons: View {
+    let arabic: Bool
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(intent: OpenAcademicNeedsIntent()) {
+                Label(AcademicQuickOpen.label(AcademicQuickOpen.notifications, arabic: arabic), systemImage: "bell.badge").frame(maxWidth: .infinity)
+            }
+            Button(intent: OpenAcademicCalendarIntent()) {
+                Label(AcademicQuickOpen.label(AcademicQuickOpen.calendar, arabic: arabic), systemImage: "calendar").frame(maxWidth: .infinity)
+            }
+        }
+        .font(.caption.weight(.semibold))
+        .lineLimit(1)
+        .buttonStyle(.bordered)
+        .tint(AcademicPalette.tint)
+    }
+}
+
+/// Control Center, Lock Screen and Action button: what needs the person now.
+@available(iOS 18.0, *)
+struct AcademicNeedsControl: ControlWidget {
+    static let kind = "com.dralfailakawi.academicos.needs-control"
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenAcademicNeedsIntent()) {
+                Label("ما يحتاجني", systemImage: "bell.badge")
+            }
+        }
+        .displayName("ما يحتاجني")
+        .description("يفتح ما يحتاج انتباهك في أكاديمك.")
+    }
+}
+
+/// Control Center: the deadlines calendar.
+@available(iOS 18.0, *)
+struct AcademicCalendarControl: ControlWidget {
+    static let kind = "com.dralfailakawi.academicos.calendar-control"
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenAcademicCalendarIntent()) {
+                Label("مواعيدي", systemImage: "calendar")
+            }
+        }
+        .displayName("مواعيدي")
+        .description("يفتح تقويم مواعيدك في أكاديمك.")
     }
 }

@@ -119,6 +119,9 @@ final class ShellModel: ObservableObject {
                                       icon: UIApplicationShortcutIcon(systemImageName: $0.symbol),
                                       userInfo: ["id": $0.id as NSString])
         }
+        // Shortcuts and Siri list the same sections (App Intents); signing out empties them too.
+        AcademicDestinationStore.save(ordered.map { AcademicDestinationItem(id: $0.id, label: $0.label, symbol: $0.symbol) })
+        AcademicIntentsRefresh.destinationsChanged()
         let items = ordered.map { d -> CSSearchableItem in
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = d.label

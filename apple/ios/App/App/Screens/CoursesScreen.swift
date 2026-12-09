@@ -272,7 +272,7 @@ struct CreateCourseSheet: View {
         NavigationStack {
             Form {
                 Section(t("المقرر", "Course")) {
-                    TextField(t("الرمز (مثل CS101)", "Code (e.g. CS101)"), text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    TextField(t("الرمز (مثل CS101)", "Code (e.g. CS101)"), text: $code).apCapitalCharacters().autocorrectionDisabled()
                     TextField(t("العنوان", "Title"), text: $title)
                     TextField(t("الفصل (اختياري)", "Term (optional)"), text: $term)
                 }
@@ -299,7 +299,7 @@ struct CreateCourseSheet: View {
                 if data.noticeIsError, let n = data.notice { Section { APBanner(message: n) { data.notice = nil }.listRowInsets(EdgeInsets()) } }
             }
             .navigationTitle(t("مقرر جديد", "New course"))
-            .navigationBarTitleDisplayMode(.inline)
+            .apInlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(t("إلغاء", "Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -311,5 +311,6 @@ struct CreateCourseSheet: View {
             }
         }
         .presentationDetents([.large])
+        .apSheetSize()
     }
 }

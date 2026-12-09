@@ -1,5 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 // MARK: - Language, direction, numbers
 
@@ -34,6 +36,7 @@ enum AcademicLocale {
     }
 }
 
+#if canImport(UIKit)
 // MARK: - What a destination shows: the native screen, or the page as before
 
 /// The web view is never taken out of the window (sign-in, payment, print, downloads and every web destination live in it).
@@ -86,6 +89,7 @@ struct HideSplitBar: ViewModifier {
         if hidden { content.toolbar(.hidden, for: .navigationBar) } else { content }
     }
 }
+#endif
 
 /// From a web screen opened out of a native list (a project, a course): back to that native list.
 struct APReturnButton: View {
@@ -128,6 +132,33 @@ struct APStack<Content: View>: View {
     @ViewBuilder var content: () -> Content
     var body: some View {
         if embedded { content() } else { NavigationStack { content() } }
+    }
+}
+
+extension View {
+    /// A sheet's title sits inline in its bar on iOS; a Mac sheet has no navigation bar to configure.
+    @ViewBuilder func apInlineTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
+    }
+    /// Course codes are typed in capitals on the iOS keyboard; a Mac keyboard needs no such hint.
+    @ViewBuilder func apCapitalCharacters() -> some View {
+        #if os(iOS)
+        textInputAutocapitalization(.characters)
+        #else
+        self
+        #endif
+    }
+    /// A Mac sheet takes its size from its content: give forms a comfortable one (no effect on iOS).
+    @ViewBuilder func apSheetSize(width: CGFloat = 520, height: CGFloat = 560) -> some View {
+        #if os(macOS)
+        frame(minWidth: width, idealWidth: width, minHeight: height, idealHeight: height)
+        #else
+        self
+        #endif
     }
 }
 

@@ -226,11 +226,12 @@ struct PreferencesSheet: View {
                 } footer: { Text(t("إذن النظام للتنبيهات يُطلب من الصفحة نفسها.", "The system permission for notifications is asked by the page itself.")) }
             }
             .navigationTitle(t("إيقاعك، لا إيقاع النظام", "Your rhythm, not the system's"))
-            .navigationBarTitleDisplayMode(.inline)
+            .apInlineTitle()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(t("تم", "Done")) { dismiss() } } }
             .task { await data.loadPrefs() }
         }
         .presentationDetents([.large])
+        .apSheetSize()
     }
 
     private func toggle(_ title: String, on: Bool, _ set: @escaping (Bool) async -> Void) -> some View {

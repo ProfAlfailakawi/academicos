@@ -12,7 +12,11 @@ enum AcademicLive {
     static func sync(_ state: AcademicLiveState?) {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
-        guard let state, ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
+        // The person hid this deadline's card («إخفاء» on the card): not started again for the same deadline.
+        let hidden = UserDefaults.standard.string(forKey: AcademicLiveDismissal.key)
+        let decision = AcademicLiveDismissal.decide(state, hidden: hidden)
+        if decision.hidden != hidden { UserDefaults.standard.set(decision.hidden, forKey: AcademicLiveDismissal.key) }
+        guard decision.show, let state, ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
         let content = ActivityContent(state: state, staleDate: state.due)
         let all = Activity<AcademicLiveAttributes>.activities
         // An ended or dismissed activity can linger in the list; it is never shown again, so start afresh.

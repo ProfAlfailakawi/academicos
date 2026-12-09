@@ -21,6 +21,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 struct AcademicOSMacApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var delegate
     @StateObject private var model: ShellModel
+    @StateObject private var menuStatus = MacMenuStatus.shared
+    @AppStorage(MacMenuStatus.key) private var showsMenuBarStatus = true
 
     init() {
         // The kit's identity (colours, address, the request bridge) before anything draws.
@@ -42,6 +44,14 @@ struct AcademicOSMacApp: App {
         Settings {
             MacSettingsView(model: model, bridge: model.bridge)
         }
+
+        // What needs the person, in the menu bar, while the app runs.
+        MenuBarExtra(isInserted: $showsMenuBarStatus) {
+            MacMenuBarPanel(status: menuStatus, model: model)
+        } label: {
+            MacMenuBarLabel(status: menuStatus)
+        }
+        .menuBarExtraStyle(.window)
     }
 }
 
@@ -142,10 +152,14 @@ struct MacSettingsView: View {
     @ObservedObject var model: ShellModel
     @ObservedObject var bridge: MacWebHost
 
+    @AppStorage(MacMenuStatus.key) private var showsMenuBarStatus = true
+
     private func t(_ ar: String, _ en: String) -> String { model.english ? en : ar }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
+            Toggle(t("إظهار ما يحتاجك في شريط القوائم", "Show what needs you in the menu bar"), isOn: $showsMenuBarStatus)
+            Divider()
             VStack(alignment: .leading, spacing: 10) {
                 Text(t("المظهر", "Appearance")).font(.system(size: 13, weight: .semibold))
                 HStack(spacing: 12) {

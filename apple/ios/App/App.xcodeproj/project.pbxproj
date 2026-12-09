@@ -46,6 +46,10 @@
 		0A4F6B95CA5185E7723647D4 /* AcademicShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */; };
 		CCBD3E9A564766518D38D408 /* AcademicBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F43E37750B11BC73A8217516 /* AcademicBriefing.swift */; };
 		292A0DB23AC0A7511F39731D /* AcademicShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */; };
+		C0FFEE7A0000000000000002 /* AcademicOpenIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE7A0000000000000001 /* AcademicOpenIntents.swift */; };
+		C0FFEE7A0000000000000003 /* AcademicOpenIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE7A0000000000000001 /* AcademicOpenIntents.swift */; };
+		C0FFEE7A0000000000000005 /* AcademicIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE7A0000000000000004 /* AcademicIntents.swift */; };
+		C0FFEE7A0000000000000008 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE7A0000000000000006 /* AppShortcuts.strings */; };
 		B8BC242E726EB2CD6AEEF14C /* AcademicCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29791D33B0603FFE5251C73A /* AcademicCompanion.swift */; };
 		3E8216746309660DD41A699F /* AcademicBriefingBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */; };
 		C70675ADC463B7DF6570AC20 /* AcademicWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -117,6 +121,9 @@
 		F54C05A85F7602D320710475 /* AcademicWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = AcademicWidgets.entitlements; sourceTree = "<group>"; };
 		F43E37750B11BC73A8217516 /* AcademicBriefing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicBriefing.swift; sourceTree = "<group>"; };
 		979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicShared.swift; sourceTree = "<group>"; };
+		C0FFEE7A0000000000000001 /* AcademicOpenIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicOpenIntents.swift; sourceTree = "<group>"; };
+		C0FFEE7A0000000000000004 /* AcademicIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AcademicIntents.swift; path = Intents/AcademicIntents.swift; sourceTree = "<group>"; };
+		C0FFEE7A0000000000000007 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		29791D33B0603FFE5251C73A /* AcademicCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicCompanion.swift; sourceTree = "<group>"; };
 		7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicBriefingBuild.swift; sourceTree = "<group>"; };
 		27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AcademicWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -174,6 +181,8 @@
 				0CEE3A01CC0DC2267B3D9593 /* OfflineBanner.swift */,
 				85CCDB3732489B8EDB267EF7 /* PrivacyInfo.xcprivacy */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				C0FFEE7A0000000000000004 /* AcademicIntents.swift */,
+				C0FFEE7A0000000000000006 /* AppShortcuts.strings */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -232,6 +241,7 @@
 				F43E37750B11BC73A8217516 /* AcademicBriefing.swift */,
 				9367660F774ED89BB7883D86 /* AcademicLive.swift */,
 				979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */,
+				C0FFEE7A0000000000000001 /* AcademicOpenIntents.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -314,6 +324,7 @@
 			knownRegions = (
 				en,
 				Base,
+				ar,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
@@ -336,6 +347,7 @@
 			files = (
 				52291BD97167DCE56A902628 /* PrivacyInfo.xcprivacy in Resources */,
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
+				C0FFEE7A0000000000000008 /* AppShortcuts.strings in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
@@ -360,6 +372,8 @@
 			files = (
 				CCBD3E9A564766518D38D408 /* AcademicBriefing.swift in Sources */,
 				292A0DB23AC0A7511F39731D /* AcademicShared.swift in Sources */,
+				C0FFEE7A0000000000000002 /* AcademicOpenIntents.swift in Sources */,
+				C0FFEE7A0000000000000005 /* AcademicIntents.swift in Sources */,
 				B8BC242E726EB2CD6AEEF14C /* AcademicCompanion.swift in Sources */,
 				8DD6BFE660E7F0EE84C90AC1 /* AcademicLive.swift in Sources */,
 				C3F351183EFD3B12011D394F /* AcademicLiveController.swift in Sources */,
@@ -398,12 +412,21 @@
 				F1C8F288ADD435FC5E927352 /* AcademicLiveActivity.swift in Sources */,
 				EAE7D64F9456CE0F2A4ADCF6 /* AcademicBriefing.swift in Sources */,
 				0A4F6B95CA5185E7723647D4 /* AcademicShared.swift in Sources */,
+				C0FFEE7A0000000000000003 /* AcademicOpenIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
+		C0FFEE7A0000000000000006 /* AppShortcuts.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C0FFEE7A0000000000000007 /* ar */,
+			);
+			name = AppShortcuts.strings;
+			sourceTree = "<group>";
+		};
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
 			isa = PBXVariantGroup;
 			children = (

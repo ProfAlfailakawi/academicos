@@ -63,3 +63,90 @@ enum AcademicLink {
     /// Only destinations this app knows; a link can never name anything else.
     static func allowed(_ id: String, among known: [String]) -> String? { known.contains(id) ? id : nil }
 }
+
+// MARK: - The account's sections, for Shortcuts and Siri (App Intents)
+
+/// A section the page published for the signed-in account (its dock), kept so Shortcuts can offer it. Signing out empties it.
+struct AcademicDestinationItem: Codable, Equatable, Hashable {
+    var id: String
+    var label: String
+    var symbol: String
+}
+
+enum AcademicDestinationStore {
+    static let key = "academic.intents.destinations"
+    static func save(_ list: [AcademicDestinationItem], in defaults: UserDefaults = .standard) {
+        if list.isEmpty { defaults.removeObject(forKey: key); return }
+        defaults.set(try? JSONEncoder().encode(list), forKey: key)
+    }
+    static func load(from defaults: UserDefaults = .standard) -> [AcademicDestinationItem] {
+        guard let data = defaults.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([AcademicDestinationItem].self, from: data)) ?? []
+    }
+    /// Case- and diacritic-insensitive match on the section's name.
+    static func matching(_ text: String, in list: [AcademicDestinationItem]) -> [AcademicDestinationItem] {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return list }
+        return list.filter { $0.label.range(of: t, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+}
+
+// MARK: - Quick actions (interactive widget, Control Center, Siri, Mac menu bar)
+
+/// The sections the quick actions open. The shell still checks each against the account's own dock, so a section the
+/// person's role does not have simply opens the app. Never the plans/pricing page. Foundation only, so tests run it.
+enum AcademicQuickOpen {
+    static let notifications = "/app/notifications"
+    static let calendar = "/app/calendar"
+    static let projects = "/app/projects"
+    static let upload = "/app/upload"
+
+    /// «ما يحتاجني»: where the widget's reading points (the notices), else the notices.
+    static func destination(_ b: AcademicBriefing?) -> String {
+        guard let b, !b.account.isEmpty, !b.destination.isEmpty else { return notifications }
+        return b.destination
+    }
+
+    static func label(_ id: String, arabic: Bool = true) -> String {
+        switch id {
+        case calendar: return arabic ? "المواعيد" : "Deadlines"
+        case projects: return arabic ? "مشاريعي" : "Projects"
+        case upload: return arabic ? "حلّل واجبًا" : "Analyze"
+        default: return arabic ? "ما يحتاجني" : "Needs me"
+        }
+    }
+
+    static func symbol(_ id: String) -> String {
+        switch id {
+        case calendar: return "calendar"
+        case projects: return "folder"
+        case upload: return "plus.circle"
+        default: return "bell.badge"
+        }
+    }
+
+    /// The menu bar's count: items that need the person. Nil when there are none.
+    static func badge(_ b: AcademicBriefing?) -> Int? {
+        guard let b, !b.account.isEmpty, b.primary > 0 else { return nil }
+        return b.primary
+    }
+}
+
+// MARK: - «إخفاء» on the deadline Live Activity
+
+/// The card's «إخفاء» ends it; the app does not start it again for the same deadline. A different deadline (or none) clears
+/// the memory. Foundation only, so tests run it.
+enum AcademicLiveDismissal {
+    static let key = "academic.live.hiddenDue"
+
+    static func token(_ due: Date) -> String { String(Int(due.timeIntervalSince1970)) }
+
+    /// Signed out or another account: nothing hidden by the last person carries over.
+    static func clear(_ defaults: UserDefaults = .standard) { defaults.removeObject(forKey: key) }
+
+    static func decide(_ state: AcademicLiveState?, hidden: String?) -> (show: Bool, hidden: String?) {
+        guard let state else { return (false, nil) }
+        if let hidden, hidden == token(state.due) { return (false, hidden) }
+        return (true, nil)
+    }
+}

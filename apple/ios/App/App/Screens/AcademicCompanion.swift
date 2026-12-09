@@ -63,6 +63,7 @@ final class AcademicCompanion {
 
     /// Signed out (or another account): nothing of the last person remains outside the app.
     func forget() {
+        AcademicLiveDismissal.clear()
         lastBriefing = nil
         liveUpcoming = []
         AcademicLive.end()

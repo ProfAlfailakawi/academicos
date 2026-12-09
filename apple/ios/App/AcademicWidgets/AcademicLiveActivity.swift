@@ -68,6 +68,20 @@ private struct LiveBadge: View {
     }
 }
 
+/// «إخفاء»: ends the card and keeps this deadline's card hidden (HideAcademicLiveCardIntent). Shows nothing of the deadline.
+@available(iOS 17.0, *)
+private struct LiveHideButton: View {
+    let arabic: Bool
+    var body: some View {
+        Button(intent: HideAcademicLiveCardIntent()) {
+            Label(arabic ? "إخفاء" : "Hide", systemImage: "eye.slash")
+        }
+        .font(.caption2.weight(.semibold))
+        .buttonStyle(.bordered)
+        .tint(AcademicPalette.tint)
+    }
+}
+
 @available(iOS 16.2, *)
 private struct LockScreenDeadline: View {
     let state: AcademicLiveState
@@ -80,6 +94,7 @@ private struct LockScreenDeadline: View {
                 Text(LiveText.label(state.arabic)).font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(AcademicPalette.tint)
                 Spacer(minLength: 8)
                 Text(state.arabic ? "أكاديمك" : "AcademicOS").font(.system(.caption2, design: .rounded).weight(.heavy)).foregroundStyle(.white.opacity(0.78))
+                if #available(iOS 17.0, *) { LiveHideButton(arabic: state.arabic) }
             }
             HStack(alignment: .firstTextBaseline) {
                 LiveTimer(state: state, stale: stale)
@@ -106,7 +121,7 @@ private struct LockScreenDeadline: View {
         .background(AcademicPalette.field)
         .environment(\.layoutDirection, state.arabic ? .rightToLeft : .leftToRight)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -139,6 +154,7 @@ struct AcademicDeadlineLiveActivity: Widget {
                             if s.hasTime && !stale { Text(s.due, style: .time).font(.caption.weight(.semibold)).environment(\.locale, Locale(identifier: "en_US")).environment(\.layoutDirection, .leftToRight) }
                             Spacer()
                             if s.others > 0 { Text(LiveText.others(s.others, s.arabic)).font(.caption).lineLimit(1).minimumScaleFactor(0.7) }
+                            if #available(iOS 17.0, *) { LiveHideButton(arabic: s.arabic) }
                         }
                         .foregroundStyle(.white.opacity(0.85))
                     }

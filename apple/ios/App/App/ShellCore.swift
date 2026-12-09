@@ -65,7 +65,7 @@ enum ShellScript {
     static func install(on webView: WKWebView) {
         let controller = webView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: handlerName)
-        let h = Handler()
+        let h = Handler(webView: webView)
         handler = h
         controller.add(h, name: handlerName)
         let js = source.replacingOccurrences(of: "__PLACEMENT__", with: placement.rawValue)
@@ -75,8 +75,14 @@ enum ShellScript {
     }
 
     private final class Handler: NSObject, WKScriptMessageHandler {
+        weak var webView: WKWebView?
+        init(webView: WKWebView) { self.webView = webView }
         func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.frameInfo.isMainFrame else { return }
+            // The main frame of the shell's own web view, on the app's own site: nothing else speaks for the page.
+            let origin = message.frameInfo.securityOrigin
+            guard message.frameInfo.isMainFrame, message.webView === webView,
+                  origin.protocol.lowercased() == "https",
+                  origin.host.lowercased() == (AcademicConfig.baseURL.host ?? "").lowercased() else { return }
             let body = message.body
             Task { @MainActor in ShellModel.shared.receive(body) }
         }

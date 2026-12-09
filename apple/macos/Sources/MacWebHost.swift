@@ -65,7 +65,10 @@ final class MacWebHost: NSObject, ObservableObject {
         configuration.websiteDataStore = .default()
         configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15 AcademicOSMac"
         configuration.preferences.isElementFullscreenEnabled = true
-        installScripts(on: configuration.userContentController)
+        // A page may open a window only from a click the person made, never on its own.
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        installFlag(on: configuration.userContentController)
+        installPrintBridge(on: configuration.userContentController)
         let web = WKWebView(frame: .zero, configuration: configuration)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -99,16 +102,34 @@ final class MacWebHost: NSObject, ObservableObject {
         return web
     }
 
-    private func installScripts(on controller: WKUserContentController) {
+    private func installFlag(on controller: WKUserContentController) {
         // The page hides purchase surfaces inside Apple's apps (App Store 3.1.1); it reads this to know it is in one.
         let flag = "window.__appleMacShell = true;"
         controller.addUserScript(WKUserScript(source: flag, injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        // window.print() does nothing in a bare WKWebView: it opens the Mac print panel for the page that asked.
+    }
+
+    /// The window's own web view only: a child window gets no script channel at all (it prints from its own button).
+    private func installPrintBridge(on controller: WKUserContentController) {
+        // window.print() does nothing in a bare WKWebView: it opens the Mac print panel for the page.
         let bridge = PrintBridge(host: self)
         printBridge = bridge
         controller.add(bridge, name: Self.printHandler)
         let js = "window.print = function () { try { window.webkit.messageHandlers.\(Self.printHandler).postMessage(1); } catch (e) {} };"
-        controller.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        controller.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+
+    /// The main frame of the window's own web view, on the app's own site: the only sender any bridge message is taken from.
+    fileprivate func isTrusted(_ message: WKScriptMessage) -> Bool {
+        let origin = message.frameInfo.securityOrigin
+        return message.frameInfo.isMainFrame && message.webView === view
+            && origin.protocol.lowercased() == "https" && origin.host.lowercased() == siteHost.lowercased()
+    }
+
+    /// A request from the main frame of one of the app's own pages (the window's, or a child window's).
+    private func fromSite(_ action: WKNavigationAction) -> Bool {
+        let source: WKFrameInfo? = action.sourceFrame
+        guard let source, source.isMainFrame else { return false }
+        return source.securityOrigin.protocol.lowercased() == "https" && source.securityOrigin.host.lowercased() == siteHost.lowercased()
     }
 
     // MARK: Commands
@@ -222,8 +243,10 @@ final class MacWebHost: NSObject, ObservableObject {
         weak var host: MacWebHost?
         init(host: MacWebHost) { self.host = host }
         func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-            let web = message.webView
-            Task { @MainActor [weak self] in if let web { self?.host?.runPrint(web) } }
+            Task { @MainActor [weak self] in
+                guard let host = self?.host, host.isTrusted(message), let web = host.webView else { return }
+                host.runPrint(web)
+            }
         }
     }
 
@@ -358,16 +381,21 @@ extension MacWebHost: WKUIDelegate {
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         let url = action.request.url
-        guard MacNavigation.opensChild(url: url, siteHost: siteHost) else {
+        // Only the main frame of the app's own page may open a window inside the app.
+        guard fromSite(action), MacNavigation.opensChild(url: url, siteHost: siteHost) else {
             if let url, MacNavigation.decide(url: url, isMainFrame: true, siteHost: siteHost) == .external { NSWorkspace.shared.open(url) }
             return nil
         }
-        guard let parent = webView.window ?? view?.window else { return nil }
-        // The child shares the page's session and process, but not the shell's page script: its messages are the
-        // main window's alone. Printing and the App Store flag still apply to it.
+        guard let parent = view?.window ?? webView.window else { return nil }
+        // One child window at a time: a second one replaces the first cleanly.
+        for old in popups { old.dismiss() }
+        popups.removeAll()
+        // The child shares the page's session and process, but no script channel of the shell (no page script, no
+        // print bridge): its messages are never taken. Only the App Store flag applies to it.
         let controller = WKUserContentController()
-        installScripts(on: controller)
+        installFlag(on: controller)
         configuration.userContentController = controller
+        configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         let child = WKWebView(frame: NSRect(x: 0, y: 0, width: 900, height: 680), configuration: configuration)
         child.navigationDelegate = self
         child.uiDelegate = self
@@ -384,7 +412,8 @@ extension MacWebHost: WKUIDelegate {
         if !isMain(webView) { close(popup: webView) }
     }
 
-    /// The site never asks for the camera or the microphone on the Mac (no entitlement is requested for them).
+    /// The site never asks for the camera or the microphone on the Mac (no entitlement is requested for them), so no
+    /// frame, the app's own main frame included, is ever granted them.
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         decisionHandler(.deny)
     }

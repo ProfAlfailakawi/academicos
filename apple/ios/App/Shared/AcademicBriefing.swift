@@ -141,6 +141,9 @@ enum AcademicLiveDismissal {
 
     static func token(_ due: Date) -> String { String(Int(due.timeIntervalSince1970)) }
 
+    /// Signed out or another account: nothing hidden by the last person carries over.
+    static func clear(_ defaults: UserDefaults = .standard) { defaults.removeObject(forKey: key) }
+
     static func decide(_ state: AcademicLiveState?, hidden: String?) -> (show: Bool, hidden: String?) {
         guard let state else { return (false, nil) }
         if let hidden, hidden == token(state.due) { return (false, hidden) }

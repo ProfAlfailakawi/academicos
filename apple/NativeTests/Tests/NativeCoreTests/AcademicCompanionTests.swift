@@ -58,6 +58,39 @@ final class AcademicCompanionTests: XCTestCase {
         XCTAssertNil(AcademicHandoff.webURL(for: "/admin", base: base))
     }
 
+    func testUniversalLinksOpenOnlyTheSitesOwnWorkspacePaths() throws {
+        let base = URL(string: "https://academicos-edu.web.app")!
+        func t(_ s: String) -> String? { AcademicWebLink.target(for: URL(string: s)!, base: base)?.absoluteString }
+        XCTAssertEqual(t("https://academicos-edu.web.app/app/project/p1?focus=tasks#x"), "https://academicos-edu.web.app/app/project/p1?focus=tasks#x")
+        XCTAssertEqual(t("https://ACADEMICOS-EDU.web.app/app"), "https://ACADEMICOS-EDU.web.app/app")
+        XCTAssertNotNil(t("https://academicos-edu.web.app/share/tok123"))
+        XCTAssertNotNil(t("https://academicos-edu.web.app/verify-evidence"))
+        XCTAssertNil(t("https://academicos-edu.web.app/"), "the home page stays in Safari")
+        XCTAssertNil(t("https://academicos-edu.web.app/p/terms"))
+        XCTAssertNil(t("https://academicos-edu.web.app/share/"))
+        XCTAssertNil(t("https://academicos-edu.web.app/application"))
+        XCTAssertNil(t("https://academicos-edu.web.app/app/../api/x"))
+        XCTAssertNil(t("https://academicos-edu.web.app/app/%2e%2e/api"))
+        XCTAssertNil(t("http://academicos-edu.web.app/app"))
+        XCTAssertNil(t("https://evil.example/app"))
+        XCTAssertNil(t("https://academicos-edu.web.app.evil.example/app"))
+        XCTAssertNil(t("https://academicos-edu.web.app:8443/app"))
+    }
+
+    func testUniversalLinkPathsMatchTheSitesAssociationFile() throws {
+        // apple/NativeTests/Tests/NativeCoreTests -> repo root
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for rel in ["hosting/apple-app-site-association", "hosting/.well-known/apple-app-site-association"] {
+            let data = try Data(contentsOf: root.appendingPathComponent(rel))
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let details = try XCTUnwrap((json["applinks"] as? [String: Any])?["details"] as? [[String: Any]])
+            XCTAssertEqual(details.first?["appIDs"] as? [String], ["55V8UB9X3H.com.dralfailakawi.academicos"], rel)
+            let paths = (details.first?["components"] as? [[String: Any]] ?? []).compactMap { $0["/"] as? String }
+            XCTAssertEqual(paths, ["/app", "/app/*", "/share/*", "/verify-evidence"], rel)
+        }
+    }
+
     func testNotificationButtonsOnlyOpenTheApp() {
         let c = AcademicNotify.categories(arabic: false)
         XCTAssertEqual(c.first?.id, "ACADEMIC_NOTICE")

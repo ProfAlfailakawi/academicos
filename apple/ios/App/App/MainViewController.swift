@@ -52,6 +52,24 @@ final class MainViewController: CAPBridgeViewController {
         restoreLastPage()
     }
 
+    // MARK: Universal links (https://academicos-edu.web.app/app/..., /share/...)
+
+    /// A link tapped before the web view had loaded its first page (the app was not running): opened right after it starts.
+    private static var pendingLink: URL?
+
+    /// Loads a link the site handed to the app (already checked by AcademicWebLink) in the one web view.
+    static func openLink(_ url: URL, in host: MainViewController) {
+        if host.isViewLoaded, let webView = host.webView { webView.load(URLRequest(url: url)) } else { pendingLink = url }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()   // starts the server's home page
+        if let url = Self.pendingLink {
+            Self.pendingLink = nil
+            webView?.load(URLRequest(url: url))
+        }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         publishDuoGeometry()

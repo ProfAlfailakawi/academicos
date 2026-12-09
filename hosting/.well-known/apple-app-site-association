@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["55V8UB9X3H.com.dralfailakawi.academicos"],
+        "components": [
+          { "/": "/app", "comment": "The signed-in workspace" },
+          { "/": "/app/*", "comment": "Projects, calendar, courses, notifications and every other workspace page" },
+          { "/": "/share/*", "comment": "A shared project link" },
+          { "/": "/verify-evidence", "comment": "Evidence verification" }
+        ]
+      }
+    ]
+  }
+}

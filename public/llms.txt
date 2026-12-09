@@ -1,0 +1,21 @@
+# أكاديمك — AcademicOS
+
+> منصة تعليمية عربية أولاً: يرفع الطالب تكليفه (مقال، تقرير مختبر، دراسة حالة، رسالة) فيحوّله أكاديمك إلى مشروع له مساحة عمل وخطة وأدلة ومحاكي مناقشة وحزمة تسليم، ويبقى الطالب صاحب القرار والعمل. وللأستاذ سياسات واضحة لاستخدام الذكاء الاصطناعي ومعايير تقييم قابلة للتتبع.
+>
+> An Arabic-first learning platform: a student uploads an assignment and AcademicOS turns it into a project with a workspace, plan, evidence, a viva rehearsal and a submission package, while the student stays the author. Faculty get clear AI-use policies and traceable rubrics.
+
+الواجهة متاحة بالعربية والإنجليزية ولغات أخرى. مساحة العمل (/app) تتطلب تسجيل الدخول وليست للفهرسة.
+
+## الصفحات العامة / Public pages
+
+- [الصفحة الرئيسية / Home](https://academicos-edu.web.app/)
+- [للطلاب / Students](https://academicos-edu.web.app/p/students)
+- [لأعضاء هيئة التدريس / Faculty](https://academicos-edu.web.app/p/faculty)
+- [عن المنصة / About](https://academicos-edu.web.app/p/about)
+- [الأسئلة الشائعة / FAQ](https://academicos-edu.web.app/p/faq)
+- [الأسعار / Pricing](https://academicos-edu.web.app/p/pricing)
+- [الأمان / Security](https://academicos-edu.web.app/p/security)
+- [الخصوصية / Privacy](https://academicos-edu.web.app/p/privacy)
+- [شروط الاستخدام / Terms](https://academicos-edu.web.app/p/terms)
+- [إمكانية الوصول / Accessibility](https://academicos-edu.web.app/p/accessibility)
+- [تواصل / Contact](https://academicos-edu.web.app/p/contact)

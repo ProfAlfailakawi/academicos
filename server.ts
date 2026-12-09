@@ -2222,6 +2222,10 @@ async function startServer() {
     res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${origin}${p}</loc></url>`).join("\n")}\n</urlset>\n`);
   });
 
+  // روابط قصيرة للخصوصية والشروط (رابط الخصوصية في بيانات المتجر هو /privacy): تحويل دائم إلى صفحتيهما العامتين
+  // بدل أن تسقط على مسار «*» في الواجهة فتعود إلى الصفحة الرئيسية.
+  app.get(["/privacy", "/terms"], (req, res) => res.redirect(301, `/p${req.path}`));
+
   let storageProbe: { at: number; configured: boolean; ready: boolean; code?: string } | null = null;
   async function storageReadiness() {
     if (!storageProbe || Date.now() - storageProbe.at > 60_000) {

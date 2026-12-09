@@ -121,6 +121,11 @@ final class AcademicCompanion {
 
     /// A Handoff continuation or a Spotlight result of this file's own. Anything else is left to the shell.
     func handle(activity: NSUserActivity) -> Bool {
+        if activity.activityType == NSUserActivityTypeBrowsingWeb {
+            guard let url = activity.webpageURL, let target = AcademicWebLink.target(for: url, base: AcademicConfig.baseURL) else { return false }
+            MainViewController.openLink(target, in: ShellModel.shared.bridge)
+            return true
+        }
         if activity.activityType == Self.activityType {
             if let id = activity.userInfo?["id"] as? String { open(id) }
             return true

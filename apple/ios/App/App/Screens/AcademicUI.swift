@@ -75,6 +75,13 @@ struct AcademicContent: View {
             }
         }
         .animation(reduceMotion ? nil : KitMotion.quick, value: screen)
+        // A page pushed from «المزيد» that stays web carries search and alerts in its bar, as in الجدول; on iPhone Duo
+        // closed they make the side bar's top capsule. A native screen brings its own (APMenu), so never both.
+        .toolbar {
+            if embedded, placement == .stack, screen == nil {
+                ToolbarItemGroup(placement: .primaryAction) { ShellRailButtons() }
+            }
+        }
         .overlay(alignment: .bottomLeading) {
             if screen == nil, native.offersReturn(to: id) {
                 APReturnButton(id: id).padding(14).transition(.scale.combined(with: .opacity))

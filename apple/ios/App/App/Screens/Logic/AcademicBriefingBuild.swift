@@ -131,6 +131,23 @@ enum AcademicHandoff {
     }
 }
 
+// MARK: Universal links (https://academicos-edu.web.app/... opened in the app)
+
+/// The paths the site's apple-app-site-association hands to the app (hosting/apple-app-site-association).
+/// The two lists must agree: a path the app is given but does not take would open the home page instead.
+enum AcademicWebLink {
+    /// The page the web view should load for a tapped link, or nil: another host, another scheme, or a path the app does not take.
+    static func target(for url: URL, base: URL) -> URL? {
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(), host == base.host?.lowercased(),
+              url.port == base.port, url.user == nil, url.password == nil else { return nil }
+        let path = url.path
+        guard !path.contains(".."), !path.contains("//"), !path.contains("\\") else { return nil }
+        let taken = path == "/app" || path.hasPrefix("/app/") || (path.hasPrefix("/share/") && path.count > "/share/".count)
+            || path == "/verify-evidence"
+        return taken ? url : nil
+    }
+}
+
 // MARK: Notification buttons (every one opens the app)
 
 struct AcademicNotifyAction: Equatable { var id: String; var title: String }

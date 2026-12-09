@@ -60,7 +60,10 @@ test('the page publishes native data and the request performer from the layout, 
   const layout = readFileSync('src/components/Layout.tsx', 'utf8');
   assert.match(layout, /registerNativeRequest\(nativeApiRequest\)/);
   assert.match(layout, /publishNativeData\(/);
-  const shell = readFileSync('apple/ios/App/App/NativeShell.swift', 'utf8');
+  // The page script lives in the shell core shared by iOS and the Mac app (ShellCore.swift).
+  const shell = ['apple/ios/App/App/ShellCore.swift', 'apple/ios/App/App/NativeShell.swift']
+    .map((f) => readFileSync(f, 'utf8'))
+    .join('\n');
   assert.match(shell, /window\.__nativeData/);
   assert.match(shell, /native-data/);
 });

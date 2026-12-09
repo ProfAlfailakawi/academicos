@@ -1,5 +1,8 @@
 import SwiftUI
 import Combine
+#if canImport(AppKit) && !canImport(UIKit)
+import AppKit
+#endif
 
 // MARK: - What each screen reads: one copy each, shared by every tab and every window
 
@@ -243,7 +246,20 @@ final class CoursesData: ObservableObject {
 /// A one-time link is a secret: it stays on this device (no Universal Clipboard) and leaves the clipboard after two minutes.
 enum APClipboard {
     static func copySecret(_ text: String) {
+        #if canImport(UIKit)
         UIPasteboard.general.setItems([["public.utf8-plain-text": text]],
                                       options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+        #elseif canImport(AppKit)
+        // The Mac pasteboard has no expiry of its own: the link stays on this Mac (.currentHostOnly), is marked
+        // concealed for clipboard-history tools (nspasteboard.org), and is cleared after the same two minutes if still there.
+        let board = NSPasteboard.general
+        board.prepareForNewContents(with: .currentHostOnly)
+        board.setString(text, forType: .string)
+        board.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        let stamp = board.changeCount
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) {
+            if NSPasteboard.general.changeCount == stamp { NSPasteboard.general.clearContents() }
+        }
+        #endif
     }
 }

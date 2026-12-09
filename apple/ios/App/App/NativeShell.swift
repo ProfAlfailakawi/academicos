@@ -21,50 +21,6 @@ import UniformTypeIdentifiers
 // app and the server. A student (and anyone signed out) sees the page bare, as
 // before: no native chrome around an exam.
 
-/// The shell's own words. They follow the page's language (ShellModel.english), like the page does.
-enum ShellText {
-    nonisolated(unsafe) static var english = false
-    static func say(_ ar: String, _ en: String) -> String { english ? en : ar }
-    static var more: String { say("المزيد", "More") }
-    static var search: String { say("بحث سريع", "Quick search") }
-    static var account: String { say("الحساب والإعدادات", "Account & settings") }
-    static var goMenu: String { say("انتقال", "Go") }
-}
-
-struct ShellNavItem: Identifiable, Hashable {
-    let id: String
-    let label: String
-    let badge: Int
-    /// SF Symbol chosen by the web app for this destination.
-    var symbol: String = "square.grid.2x2"
-    /// The web app asks for this destination in the iPhone tab bar (at most four).
-    var tab: Bool = false
-    /// Section title in «المزيد» and the sidebar.
-    var group: String = ""
-}
-
-struct ShellRequest: Equatable {
-    let id: String
-    let at = Date()
-}
-
-/// Where the web view currently sits; the page's stylesheet hides the web
-/// controls the native chrome replaces in that position.
-enum ShellPlacement: String {
-    case bare = ""        // signed out, student, loading: the page as it is today
-    case tabs             // root of an iPhone tab
-    case stack            // pushed from «المزيد», under a native navigation bar
-    case split            // detail column of the split view
-}
-
-enum ShellBrand {
-    static let name = "أكاديمك"
-    static let mark = "أ"
-    static let primary = Color(red: 0.118, green: 0.310, blue: 0.549)
-    static let deep = Color(red: 0.055, green: 0.102, blue: 0.169)
-    static let menuID = "com.dralfailakawi.academicos.go"
-}
-
 @MainActor
 final class ShellModel: ObservableObject {
     static let shared = ShellModel()
@@ -239,114 +195,6 @@ final class ShellModel: ObservableObject {
     }
 }
 
-// MARK: - The page script (read the web's own dock; press its own controls)
-
-enum ShellScript {
-    static let handlerName = "nativeShell"
-    static let moreID = "__more"
-    static let accountID = "__account"
-    static let searchID = "__search"
-    /// Read at document start so a reload keeps the right chrome hidden.
-    static var placement: ShellPlacement = .bare
-    private static var handler: Handler?
-
-    static func install(on webView: WKWebView) {
-        let controller = webView.configuration.userContentController
-        controller.removeScriptMessageHandler(forName: handlerName)
-        let h = Handler()
-        handler = h
-        controller.add(h, name: handlerName)
-        let js = source.replacingOccurrences(of: "__PLACEMENT__", with: placement.rawValue)
-        controller.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        // The first document may already be loading: run once now as well (idempotent).
-        webView.evaluateJavaScript(js, completionHandler: nil)
-    }
-
-    private final class Handler: NSObject, WKScriptMessageHandler {
-        func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.frameInfo.isMainFrame else { return }
-            let body = message.body
-            Task { @MainActor in ShellModel.shared.receive(body) }
-        }
-    }
-
-    // CSS: only hides the web dock the native chrome now provides, and only while
-    // the page is inside the native shell (html[data-native-shell]).
-    private static let source = #"""
-    (function () {
-      if (window.__nativeShell) return;
-      var MH = window.webkit && window.webkit.messageHandlers;
-      if (!MH || !MH.nativeShell) return;
-      var root = document.documentElement;
-      // The web app publishes its own destinations (src/native/nativeNav.ts):
-      //   window.__nativeNav = { items:[{id,label,badge,symbol,tab,group}], active, themePref, search }
-      //   window.__nativeNavActions = { open(id), account(), search() }
-      // and fires 'native-nav' whenever they change. Signed out (or a role that gets no
-      // native chrome) = no items: the page is shown bare.
-      var STYLE = ["nav.mobile-dock"];
-      function ensureStyle() {
-        if (document.getElementById('native-shell-style')) return;
-        var s = document.createElement('style');
-        s.id = 'native-shell-style';
-        s.textContent = STYLE.map(function (sel) { return 'html[data-native-shell] ' + sel + '{display:none!important}'; }).join('\n');
-        (document.head || root).appendChild(s);
-      }
-      function place(p) {
-        if (p) root.setAttribute('data-native-shell', p); else root.removeAttribute('data-native-shell');
-        try { window.dispatchEvent(new CustomEvent('native-shell-place', { detail: p || '' })); } catch (e) {}
-        schedule();
-      }
-      function read() {
-        var n = window.__nativeNav || {};
-        var items = Array.isArray(n.items) ? n.items : [];
-        return { dock: items.map(function (i) { return { id: String(i.id), label: String(i.label || i.id), badge: Number(i.badge) || 0,
-                   symbol: String(i.symbol || 'square.grid.2x2'), tab: !!i.tab, group: String(i.group || '') }; }),
-                 active: items.length ? (n.active || null) : null,
-                 themePref: n.themePref || null, search: !!n.search, lang: String(root.lang || ''),
-                 data: window.__nativeData || null };
-      }
-      var last = '', timer = 0;
-      function send() {
-        timer = 0;
-        var json = JSON.stringify(read());
-        if (json === last) return;
-        last = json;
-        post(JSON.parse(json));
-      }
-      function schedule() { if (!timer) timer = setTimeout(send, 80); }
-      function post(msg) { try { MH.nativeShell.postMessage(msg); } catch (e) {} }
-      function watchReady() {
-        var tries = 0;
-        (function look() {
-          var r = document.getElementById('root') || document.body;
-          if (r && r.firstElementChild && r.textContent.trim().length > 0) {
-            requestAnimationFrame(function () { requestAnimationFrame(function () { post({ kind: 'ready' }); }); });
-            return;
-          }
-          if (++tries < 300) setTimeout(look, 100); else post({ kind: 'ready' });
-        })();
-      }
-      function act(name, arg) { var a = window.__nativeNavActions; if (a && typeof a[name] === 'function') { a[name](arg); schedule(); } }
-      window.__nativeShell = {
-        place: place,
-        dock: function (id) { act('open', id); },
-        search: function () { act('search'); },
-        account: function () { act('account'); },
-        refresh: function () { last = ''; schedule(); }
-      };
-      function start() {
-        ensureStyle();
-        place('__PLACEMENT__');
-        window.addEventListener('native-nav', schedule);
-        window.addEventListener('native-data', schedule);
-        window.addEventListener('storage', schedule);
-        schedule();
-        watchReady();
-      }
-      if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
-    })();
-    """#
-}
 
 // MARK: - The slot that hosts the single web view
 
@@ -493,17 +341,6 @@ struct WebSlot: UIViewControllerRepresentable {
 // MARK: - Icons for the web's destinations (visual only; unknown ones get a neutral glyph)
 
 @MainActor
-enum ShellSymbols {
-    static func symbol(for id: String) -> String {
-        switch id {
-        case ShellScript.searchID: return "magnifyingglass"
-        case ShellScript.moreID: return "ellipsis.circle"
-        case ShellScript.accountID: return "person.crop.circle"
-        default: return ShellModel.shared.destinations.first { $0.id == id }?.symbol ?? "square.grid.2x2"
-        }
-    }
-}
-
 // MARK: - SwiftUI root
 
 struct ShellRoot: View {
@@ -598,7 +435,6 @@ struct TabsShell: View {
                 morePath = [r.id]
             }
         }
-        .modifier(AppQuickAccessTipModifier())
     }
 
     private func choose(_ new: String) {
@@ -623,10 +459,20 @@ struct TabsShell: View {
 struct MoreView: View {
     @ObservedObject var model: ShellModel
     @Binding var path: [String]
+    /// The quick-access tip shows on this visit (the very first visit of «المزيد» only).
+    @State private var showsTip: Bool?
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                // The tip is the first row of this list, inline: it never covers the page or the bar.
+                if showsTip == true {
+                    Section {
+                        AppQuickAccessTipRow(english: model.english) { showsTip = false }
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
                 ForEach(model.grouped(model.moreItems), id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { item in
@@ -650,6 +496,9 @@ struct MoreView: View {
                 }
             }
             .navigationTitle(ShellText.more)
+            .onAppear { if showsTip == nil { showsTip = AppQuickAccessTipRow.claim() } }
+            .onDisappear { if showsTip == true { AppQuickAccessTipRow.finish(); showsTip = false } }
+            .onChange(of: path) { p in if !p.isEmpty, showsTip == true { AppQuickAccessTipRow.finish(); showsTip = false } }
             .navigationDestination(for: String.self) { id in
                 AcademicContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     .navigationTitle(model.label(for: id))
@@ -926,19 +775,44 @@ enum ShellDebug {
 #endif
 
 @available(iOS 17.0, *)
-private struct AppQuickAccessTip: Tip {
-    var title: Text { Text("أقسام إضافية") }
-    var message: Text? { Text("تابع المهام والمواعيد ومساحة المشروع من أقسام التطبيق.") }
+struct AppQuickAccessTip: Tip {
+    var title: Text { Text(ShellText.say("أقسام إضافية", "More sections")) }
+    var message: Text? { Text(ShellText.say("تابع المهام والمواعيد ومساحة المشروع من أقسام التطبيق.", "Follow tasks, deadlines and your project space from the app's sections.")) }
     var image: Image? { Image(systemName: "ellipsis.circle") }
+    /// Once, ever: closed, or the hinted «المزيد» opened, it does not come back.
+    var options: [any TipOption] { [Tips.MaxDisplayCount(1)] }
 }
 
-private struct AppQuickAccessTipModifier: ViewModifier {
-    @ViewBuilder
-    func body(content: Content) -> some View {
+/// The quick-access tip as the first inline row of «المزيد». Once only: the first visit of the list
+/// marks it done (so it never shows again), and closing it, tapping it, opening a row or leaving the
+/// list invalidates it. Inline, not a popover: it never covers the page or the tab bar and never
+/// stands in the way of a `.sheet`.
+struct AppQuickAccessTipRow: View {
+    static let doneKey = "tip.quickAccess.done"
+    var english = false
+    let dismiss: () -> Void
+
+    /// The first appearance of «المزيد» ever: this visit shows the tip, and it is recorded as done now.
+    @MainActor
+    static func claim() -> Bool {
+        guard #available(iOS 17.0, *) else { return false }
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: doneKey) else { return false }
+        defaults.set(true, forKey: doneKey)
+        return true
+    }
+
+    @MainActor
+    static func finish() {
+        if #available(iOS 17.0, *) { AppQuickAccessTip().invalidate(reason: .actionPerformed) }
+    }
+
+    var body: some View {
         if #available(iOS 17.0, *) {
-            content.popoverTip(AppQuickAccessTip(), arrowEdge: .bottom)
-        } else {
-            content
+            TipView(AppQuickAccessTip())
+                .environment(\.layoutDirection, english ? .leftToRight : .rightToLeft)
+                .contentShape(Rectangle())
+                .onTapGesture { Self.finish(); dismiss() }
         }
     }
 }

@@ -335,6 +335,18 @@ final class AcademicLogicTests: XCTestCase {
         XCTAssertEqual(preset.courseBody(code: "A", title: "B", term: "خريف 2026")["term"] as? String, "خريف 2026")
         XCTAssertEqual(APPolicyPreset.presets(english: true).map(\.level), [1, 2, 4])
         XCTAssertEqual(APPolicyPreset.presets(english: true)[0].title, "Plan and understand only")
+        XCTAssertEqual(APPolicyPreset.presets(english: false)[2].labeledTitle, "L4 · مسودة معلنة")
+    }
+
+    func testProfessorPageWordsMatchTheWeb() {
+        XCTAssertEqual(APCopilotPrompts.prompts(english: false), ["راجع تكليفاتي وحدد فجوات المتطلبات ومعايير التقييم.",
+                                                              "اقترح أسئلة تقيس الفهم والتطبيق لا الحفظ.",
+                                                              "ما أهم شيء يحتاج انتباهي قبل نشر التكليف القادم؟"])
+        XCTAssertEqual(APCopilotPrompts.prompts(english: true).count, 3)
+        XCTAssertEqual(APBrief.priorityLabel("critical", english: false), "حرج")
+        XCTAssertEqual(APBrief.priorityLabel("important", english: true), "Important")
+        XCTAssertEqual(APBrief.priorityLabel("normal", english: false), "تحسين")
+        XCTAssertEqual(APBrief.priorityKey("whatever"), "improve")
     }
 
     func testACourseNeedsACodeAndATitle() {

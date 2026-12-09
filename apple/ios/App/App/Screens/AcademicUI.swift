@@ -47,6 +47,8 @@ struct AcademicContent: View {
     @ObservedObject var model: ShellModel
     @ObservedObject private var native = AcademicNative.shared
     let id: String
+    /// This tab page's identity as the owner of the page's rail mark (ShellRailMarkOwner).
+    @State private var railOwner = UUID().uuidString
     let placement: ShellPlacement
     var stopsAtBottomBar = false
     var ignoredEdges: Edge.Set = [.top, .bottom]
@@ -63,7 +65,8 @@ struct AcademicContent: View {
                     .toolbar { ToolbarItemGroup(placement: .primaryAction) { ShellRailButtons() } }
                     .toolbar(railUp ? .visible : .hidden, for: .navigationBar)
                     .toolbarBackground(.hidden, for: .navigationBar)
-                    .task(id: ShellRailButtons.railMark()) { model.markRail(ShellRailButtons.railMark()) }
+                    .task(id: ShellRailButtons.railMark()) { model.showRail(railOwner, mark: ShellRailButtons.railMark()) }
+                    .onDisappear { model.hideRail(railOwner) }
             }
         } else {
             layered

@@ -37,6 +37,7 @@
     var legacy = localStorage.getItem("academicos.locale.v1");
     var code = supported.indexOf(chosen) >= 0 ? chosen
       : (supported.indexOf(legacy) >= 0 && legacy !== oldDetect() ? legacy : detected);
+    code = code || "ar";
     document.documentElement.lang = code;
     document.documentElement.dir = rtl[code] ? "rtl" : "ltr";
     document.documentElement.dataset.locale = code;

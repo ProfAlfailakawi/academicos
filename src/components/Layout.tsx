@@ -627,6 +627,7 @@ export function Layout() {
           </div>
           <button
             onClick={() => setPaletteOpen(true)}
+            data-rail-dup="search"
             className="command-trigger focus-ring hidden sm:flex h-10 items-center gap-2 rounded-xl border hairline bg-[var(--panel)] px-3 text-xs muted hover:text-[var(--ink)]"
           >
             <Search size={15} />
@@ -665,6 +666,7 @@ export function Layout() {
             size="icon"
             variant="ghost"
             onClick={() => navigate("/app/notifications")}
+            data-rail-dup="bell"
             aria-label={t("layout.navNotifications")}
             title={t("layout.navNotifications")}
             className={location.pathname === "/app/notifications" ? "brand-soft-bg brand-text" : undefined}

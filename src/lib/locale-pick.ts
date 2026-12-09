@@ -26,3 +26,26 @@ export function pickLocale<C extends string>(opts: {
   }
   return (has("ar") ? "ar" : supported[0]) as C;
 }
+
+/**
+ * Before v2 the app wrote whatever it detected to `academicos.locale.v1`, with the OLD rule: the browser's
+ * list only (inside the Apple app that is the bundle's language, so «en» on an Arabic device), first match,
+ * zh/ur by prefix, else Arabic. A stored v1 equal to what that old rule gives was written by detection, not
+ * chosen, and is ignored; only one that differs can have come from the toggle and is kept as a choice.
+ */
+export function oldDetectedLocale(supported: readonly string[], navigatorLanguages: readonly (string | null | undefined)[]): string {
+  for (const candidate of navigatorLanguages) {
+    const normalized = String(candidate || "").toLowerCase();
+    const exact = supported.find((code) => normalized === code || normalized.startsWith(`${code}-`));
+    if (exact) return exact;
+    if (normalized.startsWith("zh")) return "zh";
+    if (normalized.startsWith("ur")) return "ur";
+  }
+  return "ar";
+}
+
+export function legacyChoice(supported: readonly string[], legacy: string | null | undefined,
+                             navigatorLanguages: readonly (string | null | undefined)[]): string | null {
+  if (!legacy || !supported.includes(legacy)) return null;
+  return legacy === oldDetectedLocale(supported, navigatorLanguages) ? null : legacy;
+}

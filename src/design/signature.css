@@ -27,3 +27,27 @@ html[data-native-shell] body:not(#x) .app-main{padding-bottom:calc(env(safe-area
   .hero-refresh__title em::after{animation:acos-tick 560ms cubic-bezier(.3,.7,.2,1) 900ms backwards}
 }
 @keyframes acos-tick{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+
+/* ── One surface, nothing floating (Dec 9 2026, layer 1) ─────────────────────
+   The ruled-paper lines behind every signed-in page (identity.css, beauty.css) cut
+   through titles and cards and read as a grid background under the content; the page
+   is now one calm surface (the soft brand wash at the top stays). The teacher hero's
+   emblem no longer bobs forever, and the empty-state scene stays still: decoration
+   only, no function changes. */
+body:not(#acos-x){
+  background-image:linear-gradient(180deg,color-mix(in srgb,var(--brand-soft) 55%,transparent),transparent 340px)!important;
+  background-repeat:no-repeat!important;
+}
+:is(.app-surface,.app-shell .app-surface):not(#acos-x){background-image:none!important}
+.paper-grid:not(#acos-x),html[dir="ltr"] .paper-grid:not(#acos-x){background-image:none!important}
+.teacher-lite-hero .hero-shield:not(#acos-x){animation:none!important}
+.empty-state .empty-scene:not(#acos-x){animation:none!important}
+
+/* ── iPhone Duo closed: the native rail capsule already draws search / the bell (html[data-native-rail],
+   set by the app shell only while the tabs run down the side). The page hides its own copies so they
+   never double; everywhere else (web, Android, Duo open) nothing changes. */
+html[data-native-rail~="search"] [data-rail-dup="search"],
+html[data-native-rail~="bell"] [data-rail-dup="bell"]{display:none!important}
+
+/* Rail bar up (iPhone Duo closed): the web view already starts below it, so the page drops its own top safe gap. */
+html[data-duo-rail="1"]{--duo-native-safe-top:0px!important}

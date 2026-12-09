@@ -28,6 +28,7 @@ const runtimeIam=read('scripts/configure-firebase-runtime-iam.sh');
 const runtimeRepair=read('scripts/repair-cloud-run-firebase-access.sh');
 
 const i18n=read('src/lib/i18n.tsx');
+const localePick=read('src/lib/locale-pick.ts');
 const onboarding=read('src/pages/Onboarding.tsx');
 const billing=read('src/server/billing.ts');
 const runtimeConfig=read('public/env-config.js');
@@ -67,7 +68,7 @@ expect('Fair-Use requires verified email',server.includes('FREE_PREVIEW_EMAIL_VE
 expect('Device trust avoids invasive fingerprint surfaces',deviceTrust.includes('hardwareConcurrency')&&!/getContext\(|AudioContext|queryLocalFonts|enumerateDevices/i.test(deviceTrust),'use coarse signals, never MAC/canvas/audio/font fingerprinting');
 expect('Fair-Use reservations expire safely',abuse.includes('activeReservations')&&abuse.includes('reservationExpiresAt'),'crashed requests must not permanently consume a free benefit');
 
-expect('Global locale defaults are browser-first',i18n.includes('navigator.language') && i18n.includes('return "ar"'),'language must follow the user/browser, falling back to Arabic');
+expect('Global locale defaults are browser-first',i18n.includes('navigator.language') && i18n.includes('pickLocale(') && localePick.includes('return "ar"') && localePick.includes('return (has("ar") ? "ar"'),'language must follow the user/browser, falling back to Arabic');
 expect('Core UI supports eight launch locales',onboarding.includes('LOCALES.map') && ['ar','en','tr','zh','hi','es','fr','ur'].every((code)=>i18n.includes(`code: \"${code}\"`)),'onboarding must expose the eight supported launch languages');
 expect('No Kuwait-only UI defaults',!/(ar-KW|د\.ك|Kuwait-only|الكويت فقط)/i.test(uiCorpus),'Kuwait may be a selectable market, never the product default');
 expect('Global billing is USD-first',billing.includes("'USD'") && !billing.includes("process.env.BILLING_CURRENCY || 'KWD'"),'global checkout must not default to KWD');

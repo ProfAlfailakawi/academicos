@@ -20,11 +20,23 @@
       }
       return "ar";
     }
+    // The OLD rule (before v2 it wrote its result to academicos.locale.v1): the browser's list only, first
+    // match, zh/ur by prefix, else Arabic. A v1 equal to it was detected, not chosen (locale-pick.ts legacyChoice).
+    function oldDetect() {
+      var nav = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+      for (var i = 0; i < nav.length; i += 1) {
+        var n = String(nav[i] || "").toLowerCase();
+        for (var j = 0; j < supported.length; j += 1) if (n === supported[j] || n.indexOf(supported[j] + "-") === 0) return supported[j];
+        if (n.indexOf("zh") === 0) return "zh";
+        if (n.indexOf("ur") === 0) return "ur";
+      }
+      return "ar";
+    }
     var detected = detect();
     var chosen = localStorage.getItem("academicos.locale.chosen.v2");
     var legacy = localStorage.getItem("academicos.locale.v1");
     var code = supported.indexOf(chosen) >= 0 ? chosen
-      : (supported.indexOf(legacy) >= 0 && legacy !== detected ? legacy : detected);
+      : (supported.indexOf(legacy) >= 0 && legacy !== oldDetect() ? legacy : detected);
     document.documentElement.lang = code;
     document.documentElement.dir = rtl[code] ? "rtl" : "ltr";
     document.documentElement.dataset.locale = code;

@@ -37,18 +37,20 @@ test('index.html ships no inline scripts and defaults to Arabic RTL', async () =
   assert.ok(html.indexOf('id="acos-boot"') < html.indexOf('/boot-splash.js'));
 });
 
-async function runBootstrap(opts: { saved?: string | null; languages?: string[]; throws?: boolean }) {
+async function runBootstrap(opts: { saved?: string | null; languages?: string[]; throws?: boolean; store?: Record<string, string>; shell?: string[] }) {
   const source = await readFile(new URL('../public/locale-bootstrap.js', import.meta.url), 'utf8');
   const root: any = { lang: 'ar', dir: 'rtl', dataset: {} };
   const context = {
     document: { documentElement: root },
     navigator: { languages: opts.languages || [], language: (opts.languages || [])[0] },
     localStorage: {
-      getItem: () => {
+      getItem: (key: string) => {
         if (opts.throws) throw new Error('blocked');
+        if (opts.store) return opts.store[key] ?? null;
         return opts.saved ?? null;
       },
     },
+    ...(opts.shell ? { window: { __deviceLanguages: opts.shell } } : {}),
   };
   vm.runInNewContext(source, context);
   return root;
@@ -67,4 +69,13 @@ test('locale bootstrap switches direction per locale with an Arabic fallback', a
 test('locale bootstrap: Arabic anywhere in the device list means Arabic (same rule as locale-pick.ts)', async () => {
   assert.deepEqual(await runBootstrap({ languages: ['en-US', 'ar'] }).then((r) => [r.lang, r.dir]), ['ar', 'rtl']);
   assert.deepEqual(await runBootstrap({ languages: ['en-US'] }).then((r) => [r.lang, r.dir]), ['en', 'ltr']);
+});
+
+test('locale bootstrap ignores a v1 the old rule wrote by itself (Apple app: «en» on an Arabic device)', async () => {
+  const stale = { 'academicos.locale.v1': 'en' };
+  assert.deepEqual(await runBootstrap({ store: stale, languages: ['en-US'], shell: ['ar-KW', 'en'] }).then((r) => [r.lang, r.dir]), ['ar', 'rtl']);
+  // A v1 the old rule could not have written came from the toggle and is kept.
+  assert.deepEqual(await runBootstrap({ store: { 'academicos.locale.v1': 'fr' }, languages: ['en-US'], shell: ['ar-KW'] }).then((r) => r.lang), 'fr');
+  // The v2 choice always wins.
+  assert.deepEqual(await runBootstrap({ store: { 'academicos.locale.chosen.v2': 'en', 'academicos.locale.v1': 'en' }, languages: ['en-US'], shell: ['ar-KW'] }).then((r) => r.lang), 'en');
 });

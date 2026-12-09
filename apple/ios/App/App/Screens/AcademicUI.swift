@@ -61,19 +61,26 @@ struct AcademicContent: View {
             NavigationStack {
                 layered
                     .toolbar { ToolbarItemGroup(placement: .primaryAction) { ShellRailButtons() } }
-                    .toolbar(model.tabsOnSide ? .visible : .hidden, for: .navigationBar)
+                    .toolbar(railUp ? .visible : .hidden, for: .navigationBar)
                     .toolbarBackground(.hidden, for: .navigationBar)
+                    .task(id: ShellRailButtons.railMark()) { model.markRail(ShellRailButtons.railMark()) }
             }
         } else {
             layered
         }
     }
 
+    /// The Duo-closed rail bar is up on this tab: the page then starts below it (a clear bar still takes taps).
+    private var railUp: Bool {
+        placement == .tabs && native.showsNative(for: id) == nil
+            && ShellTabRail.showsBar(tabsOnSide: model.tabsOnSide, drawn: ShellRailButtons.drawnCount())
+    }
+
     private var layered: some View {
         let screen = native.showsNative(for: id)
         return ZStack {
             WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
-                .ignoresSafeArea(edges: ignoredEdges)
+                .ignoresSafeArea(edges: railUp ? ignoredEdges.subtracting(.top) : ignoredEdges)
                 .accessibilityHidden(screen != nil)
                 .allowsHitTesting(screen == nil)
                 // A destination that stays web has no navigation bar of its own in the split view (the sidebar button is the shell's).

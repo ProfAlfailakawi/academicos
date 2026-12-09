@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { pickLocale } from "./locale-pick";
+import { legacyChoice, pickLocale } from "./locale-pick";
 import { MESSAGES } from "./i18n-messages";
 import { nativeTextOverride } from "./native-text";
 
@@ -186,14 +186,17 @@ function deviceCandidates(): string[] {
   return Array.isArray(navigator.languages) && navigator.languages.length ? [...navigator.languages] : [navigator.language];
 }
 
+function browserLanguages(): string[] {
+  if (typeof navigator === "undefined") return [];
+  return Array.isArray(navigator.languages) && navigator.languages.length ? [...navigator.languages] : [navigator.language];
+}
+
 function storedChoice(): string | null {
   try {
     const chosen = localStorage.getItem(CHOSEN_KEY);
     if (chosen) return chosen;
-    // Before v2 the detected language was stored too. A stored value that differs from what the device says now
-    // can only have come from the toggle, so it is kept as a choice; one that matches needs no keeping.
-    const legacy = localStorage.getItem(STORAGE_KEY);
-    if (legacy && legacy !== pickLocale({ supported: LOCALES.map((l) => l.code), candidates: deviceCandidates() })) return legacy;
+    // Before v2 the detected language was stored too (with the old, browser-only rule): see legacyChoice.
+    return legacyChoice(LOCALES.map((l) => l.code), localStorage.getItem(STORAGE_KEY), browserLanguages());
   } catch {}
   return null;
 }

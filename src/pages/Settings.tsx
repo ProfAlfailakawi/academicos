@@ -27,6 +27,7 @@ import { useI18n } from "../lib/i18n";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { THEME_OPTIONS } from "../components/ThemeSwitcher";
 import { isAppleNativeShell } from "../lib/platform";
+import { hapticError, hapticSuccess } from "../lib/nativeHaptics";
 
 type SettingsTab = "look" | "profile" | "billing" | "security";
 const SETTINGS_TABS: ReadonlyArray<readonly [SettingsTab, string]> = [
@@ -143,7 +144,9 @@ export function Settings() {
       setProfile(r.profile);
       setStudyMinutes(Number(r.profile.dailyStudyMinutes || 150));
       setStudyMessage(t("settings.studySaved"));
+      hapticSuccess();
     } catch (e: any) {
+      hapticError();
       setStudyMessage(localizedUiError(e, t, "settings.studyError"));
     } finally {
       setStudyBusy(false);

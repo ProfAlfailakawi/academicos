@@ -22,6 +22,7 @@ import { Button } from "../components/ui/button";
 import { Card, CardContent } from "../components/ui/card";
 import { LOCALES, useI18n } from "../lib/i18n";
 import { InlineLoader } from "../components/ui/AcademicLoader";
+import { hapticError, hapticSuccess } from "../lib/nativeHaptics";
 
 const MAX = 20 * 1024 * 1024;
 export function UploadAssignment() {
@@ -98,6 +99,7 @@ export function UploadAssignment() {
           : undefined,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
+      hapticSuccess();
       navigate(`/app/project/${result.project.id}?focus=writer`, {
         replace: true,
         state: {
@@ -115,6 +117,7 @@ export function UploadAssignment() {
         },
       });
     } catch (caught: any) {
+      hapticError();
       console.error("Failed to compile uploaded assignment", caught);
       setError(localizedUiError(caught, t, "upload2.error"));
     } finally {

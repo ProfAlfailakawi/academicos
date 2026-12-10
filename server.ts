@@ -4,6 +4,7 @@ import { isHashedBuildAsset, staticCompression } from "./src/server/static-compr
 import express, {
   type NextFunction,
   type Request,
+  type RequestHandler,
   type Response,
 } from "express";
 import cors from "cors";
@@ -156,6 +157,12 @@ import { registerNativePushRoutes } from "./src/server/routes/native-push";
 import { registerTeacherRequestRoutes } from "./src/server/routes/teacher-requests";
 import { registerPublicShareRoutes } from "./src/server/routes/public-share";
 import { registerLtiRoutes } from "./src/server/routes/lti";
+import {
+  createFirestoreIdentityStore,
+  createIdentityLinks,
+  type IdentityLinks,
+  type IdentityStore,
+} from "./src/server/identity-links";
 import type { AuthenticatedRequest, RouteDeps } from "./src/server/routes/types";
 import { realtimeHub } from "./src/server/realtime";
 import { ingestRetrievalIndex, projectRawSources, semanticFileSearch } from "./src/server/retrieval-service";
@@ -709,6 +716,7 @@ async function authenticate(
       : undefined;
     const mfa = Boolean((decoded.firebase as any)?.sign_in_second_factor);
     const authTime = Number(decoded.auth_time || 0);
+    const signInProvider = String((decoded.firebase as any)?.sign_in_provider || "");
 
     if (
       impersonatorId &&
@@ -734,6 +742,7 @@ async function authenticate(
       impersonationExpiresAt,
       mfa,
       authTime,
+      signInProvider,
       emailVerified: Boolean(decoded.email_verified),
     };
     if (!enforceIdentityRateLimit(req, res, req.actor)) return;
@@ -1985,6 +1994,68 @@ async function loadLatestProjectDocument(
     return null;
   }
 }
+/**
+ * «حسابٌ واحد»: ربط حساب أبل أو قوقل بحساب قائم (src/server/identity-links.ts).
+ * معطّل حتى يُضبط IDENTITY_GOOGLE_CLIENT_ID أو IDENTITY_APPLE_SERVICES_ID.
+ * الدخول يصدر رمز Firebase مخصصاً لـ uid الحساب المربوط بلا أي مطالبة، فالدور يبقى ما في
+ * سجل الحساب، وبريد أبل أو قوقل لا يصل أبداً إلى isPlatformOwnerEmail.
+ */
+function lazyIdentityStore(): IdentityStore {
+  let store: IdentityStore | null = null;
+  const real = () => (store ??= createFirestoreIdentityStore(getAppFirestore()));
+  return {
+    getLink: (id) => real().getLink(id),
+    linksFor: (uid) => real().linksFor(uid),
+    deleteLink: (id) => real().deleteLink(id),
+    touchLink: (id, iso) => real().touchLink(id, iso),
+    putOnce: (kind, key, value, expiresAtMs) => real().putOnce(kind, key, value, expiresAtMs),
+    takeOnce: (kind, key) => real().takeOnce(kind, key),
+    revokedAt: (uid) => real().revokedAt(uid),
+    markRevoked: (uid, atMs) => real().markRevoked(uid, atMs),
+    transaction: (fn) => real().transaction(fn),
+  };
+}
+function buildIdentityLinks(): IdentityLinks {
+  return createIdentityLinks({
+    store: lazyIdentityStore(),
+    production: process.env.NODE_ENV === "production",
+    authenticate: authenticate as unknown as RequestHandler,
+    async findAccount(uid) {
+      if (!firebaseInitialized) return null;
+      try {
+        const user = await getAuth().getUser(uid);
+        return {
+          uid: user.uid,
+          tenantId: userTenantId(user as any),
+          role: userRole(user as any),
+          disabled: Boolean(user.disabled),
+          mfaEnrolled: Boolean(user.multiFactor?.enrolledFactors?.length),
+          validSince: String(user.tokensValidAfterTime || ""),
+        };
+      } catch (error: any) {
+        if (String(error?.code || "") === "auth/user-not-found") return null;
+        throw error;
+      }
+    },
+    mintSignInToken: (uid) => getAuth().createCustomToken(uid),
+    isDemoActor: (actor) => actor.tenantId === DEMO_TENANT_ID,
+    async audit(entry) {
+      if (!entry.uid) {
+        console.info(`[identity] ${entry.action} ${entry.provider}: ${entry.outcome}`);
+        return;
+      }
+      await firestoreStore.writeAudit(
+        entry.tenantId || `individual_${entry.uid}`,
+        entry.uid,
+        entry.action,
+        entry.uid,
+        undefined,
+        { provider: entry.provider, outcome: entry.outcome },
+      );
+    },
+  });
+}
+
 async function startServer() {
   initFirebase();
   const app = express();
@@ -2132,6 +2203,9 @@ async function startServer() {
         ? res.status(404).json({ error: "Not found", code: "NOT_FOUND" })
         : next(),
     );
+  const identityLinks = buildIdentityLinks();
+  // ورقة تطبيق iPhone تفتح هاتين الصفحتين تنقّلاً في Safari، بلا رمز App Check.
+  identityLinks.registerPages(app);
   app.use("/api", verifyAppCheck);
   app.use("/api", maintenanceGate);
   const defaultJson = express.json({ limit: "2mb" });
@@ -2157,6 +2231,7 @@ async function startServer() {
     if (!cachedBuildId) cachedBuildId = process.env.BUILD_ID || "dev";
     return cachedBuildId;
   };
+  identityLinks.registerApi(app);
   app.get("/api/version", (_req, res) => {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
     res.json({ build: currentBuildId() });
@@ -3757,6 +3832,8 @@ async function startServer() {
           },
           reason,
         );
+        // طلب حذف الحساب يُسقط فوراً كل ربطٍ بحساب أبل أو قوقل.
+        await identityLinks.revoke(a.userId, "account-deletion-request");
         await createNotification({
           tenantId: a.tenantId,
           userId: a.userId,

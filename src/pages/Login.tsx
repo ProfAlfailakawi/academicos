@@ -30,6 +30,7 @@ import { Card, CardContent } from "../components/ui/card";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { InlineLoader } from "../components/ui/AcademicLoader";
+import { LinkedSignInButtons } from "../components/LinkedSignIn";
 
 function factorLabel(factor: MultiFactorInfo, t: (key: string) => string) {
   if (factor.factorId === TotpMultiFactorGenerator.FACTOR_ID)
@@ -446,6 +447,8 @@ export function Login() {
                     </div>
                   )}
                 </div>
+
+                {mode === "login" && <LinkedSignInButtons />}
 
                 {demoAvailable && mode === "login" && (
                   /* A walkthrough entry that needs no account. It opens an

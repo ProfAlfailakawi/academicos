@@ -15,6 +15,7 @@ import './beauty.css';
 import './duo-edges.css';
 import './duo-device.css';
 import { installAppUpdate } from './lib/app-update';
+import { captureIdentityReturn } from './lib/linked-sign-in-client';
 import { installDuoMarkers } from './lib/duo-markers';
 import { installDockMotion } from './lib/dockMotion';
 import './styles/dock-motion.css';
@@ -25,6 +26,9 @@ import './design/signature.css'; // «توقيع أكاديمك»: keep last
 declare global {
   interface Window { __acosBootReady?: () => void }
 }
+
+// «حسابٌ واحد»: رمز أبل أو قوقل في «#» صفحة العودة يُقرأ ويُمحى من العنوان قبل أي شيءٍ آخر.
+captureIdentityReturn(window.location, window.history);
 
 // علامات iPhone Duo (data-device / data-shell / data-widget-side) قبل أول رسم.
 installDuoMarkers();

@@ -28,6 +28,8 @@ struct AcademicOSMacApp: App {
         // The kit's identity (colours, address, the request bridge) before anything draws.
         _ = AcademicNative.shared
         _model = StateObject(wrappedValue: ShellModel.shared)
+        // The morning brief's words come from the app's data (the last known, when the app has not run since).
+        AssistantBriefCenter.shared.source = AcademicAssistant.shared
     }
 
     var body: some Scene {
@@ -121,6 +123,9 @@ struct AcademicCommands: Commands {
             Button(t("الصفحة الرئيسية", "Home")) { bridge.goHome() }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
             Divider()
+            Button(t("المساعد…", "Assistant…")) { model.choose(ShellScript.assistantID) }
+                .keyboardShortcut("k", modifiers: .command)
+                .disabled(!model.signedIn)
             Button(ShellText.account) { model.choose(ShellScript.accountID) }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
                 .disabled(!model.signedIn)
@@ -159,6 +164,13 @@ struct MacSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Toggle(t("إظهار ما يحتاجك في شريط القوائم", "Show what needs you in the menu bar"), isOn: $showsMenuBarStatus)
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                AssistantBriefControls(english: model.english)
+                Text(AcademicBriefFooter.note(english: model.english))
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .task { await AssistantBriefCenter.shared.readPermission() }
             Divider()
             VStack(alignment: .leading, spacing: 10) {
                 Text(t("المظهر", "Appearance")).font(.system(size: 13, weight: .semibold))

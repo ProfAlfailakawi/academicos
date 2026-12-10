@@ -100,6 +100,9 @@ enum AcademicQuickOpen {
     static let calendar = "/app/calendar"
     static let projects = "/app/projects"
     static let upload = "/app/upload"
+    /// Not a section: the assistant sheet (Siri, Shortcuts, the Control, `academicos://open/__assistant`). Same value as
+    /// ShellScript.assistantID; the app opens the sheet for it and never hands it to the page.
+    static let assistant = "__assistant"
 
     /// «ما يحتاجني»: where the widget's reading points (the notices), else the notices.
     static func destination(_ b: AcademicBriefing?) -> String {

@@ -7,6 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A55157A00000000000000E01 /* AssistantText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F01 /* AssistantText.swift */; };
+		A55157A00000000000000E02 /* AssistantCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F02 /* AssistantCore.swift */; };
+		A55157A00000000000000E03 /* AssistantEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F03 /* AssistantEngine.swift */; };
+		A55157A00000000000000E04 /* AssistantBrief.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F04 /* AssistantBrief.swift */; };
+		A55157A00000000000000E05 /* AssistantView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F05 /* AssistantView.swift */; };
+		A55157A00000000000000E06 /* AcademicAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F06 /* AcademicAssistant.swift */; };
+		A55157A00000000000000E07 /* AcademicAssistantLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F07 /* AcademicAssistantLogic.swift */; };
 		8DD6BFE660E7F0EE84C90AC1 /* AcademicLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9367660F774ED89BB7883D86 /* AcademicLive.swift */; };
 		2779CB5E95CE487FD1F7F646 /* AcademicLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9367660F774ED89BB7883D86 /* AcademicLive.swift */; };
 		F1C8F288ADD435FC5E927352 /* AcademicLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 265A5C9B2478B3581298DCEF /* AcademicLiveActivity.swift */; };
@@ -80,6 +87,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A55157A00000000000000F01 /* AssistantText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantText.swift; sourceTree = "<group>"; };
+		A55157A00000000000000F02 /* AssistantCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantCore.swift; sourceTree = "<group>"; };
+		A55157A00000000000000F03 /* AssistantEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantEngine.swift; sourceTree = "<group>"; };
+		A55157A00000000000000F04 /* AssistantBrief.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantBrief.swift; sourceTree = "<group>"; };
+		A55157A00000000000000F05 /* AssistantView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantView.swift; sourceTree = "<group>"; };
+		A55157A00000000000000F06 /* AcademicAssistant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicAssistant.swift; sourceTree = "<group>"; };
+		A55157A00000000000000F07 /* AcademicAssistantLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicAssistantLogic.swift; sourceTree = "<group>"; };
 		9367660F774ED89BB7883D86 /* AcademicLive.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicLive.swift; sourceTree = "<group>"; };
 		265A5C9B2478B3581298DCEF /* AcademicLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicLiveActivity.swift; sourceTree = "<group>"; };
 		0250E9F2054356CD12E928A6 /* AcademicLiveController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicLiveController.swift; sourceTree = "<group>"; };
@@ -151,6 +165,7 @@
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
+				A55157A00000000000000B01 /* Assistant kit */,
 				1DE28AD7A1CB18C6DA827D4E /* Shared */,
 				B928C8189D3DEDD0B777B79C /* AcademicWidgets */,
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
@@ -192,8 +207,30 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 				EC7FF95C733CEED4F1497EF1 /* NativeKit */,
 				9D333768C58B2AFE8F3FACBB /* Screens */,
+				A55157A00000000000000B02 /* Assistant */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		A55157A00000000000000B01 /* Assistant kit */ = {
+			isa = PBXGroup;
+			children = (
+				A55157A00000000000000F01 /* AssistantText.swift */,
+				A55157A00000000000000F02 /* AssistantCore.swift */,
+				A55157A00000000000000F03 /* AssistantEngine.swift */,
+				A55157A00000000000000F04 /* AssistantBrief.swift */,
+				A55157A00000000000000F05 /* AssistantView.swift */,
+			);
+			name = "Assistant kit";
+			path = ../../assistant/Kit;
+			sourceTree = "<group>";
+		};
+		A55157A00000000000000B02 /* Assistant */ = {
+			isa = PBXGroup;
+			children = (
+				A55157A00000000000000F06 /* AcademicAssistant.swift */,
+			);
+			path = Assistant;
 			sourceTree = "<group>";
 		};
 		EC7FF95C733CEED4F1497EF1 /* NativeKit */ = {
@@ -231,6 +268,7 @@
 			children = (
 				7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */,
 				3468F96B864181C04013B29B /* AcademicModels.swift */,
+				A55157A00000000000000F07 /* AcademicAssistantLogic.swift */,
 			);
 			path = Logic;
 			sourceTree = "<group>";
@@ -400,6 +438,13 @@
 				369942C18346973D90FCE353 /* NotificationsScreen.swift in Sources */,
 				9FBE4B1E4713C7B42B1E5CFE /* CoursesScreen.swift in Sources */,
 				E7A930FA96FA6B337A891B1D /* AcademicModels.swift in Sources */,
+				A55157A00000000000000E01 /* AssistantText.swift in Sources */,
+				A55157A00000000000000E02 /* AssistantCore.swift in Sources */,
+				A55157A00000000000000E03 /* AssistantEngine.swift in Sources */,
+				A55157A00000000000000E04 /* AssistantBrief.swift in Sources */,
+				A55157A00000000000000E05 /* AssistantView.swift in Sources */,
+				A55157A00000000000000E06 /* AcademicAssistant.swift in Sources */,
+				A55157A00000000000000E07 /* AcademicAssistantLogic.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

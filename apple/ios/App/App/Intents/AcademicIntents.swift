@@ -80,6 +80,10 @@ struct AcademicShortcuts: AppShortcutsProvider {
         AppShortcut(intent: OpenAcademicScreenIntent(), phrases: [
             "Open \(\.$screen) in \(.applicationName)",
         ], shortTitle: "افتح قسمًا", systemImageName: "square.grid.2x2")
+        AppShortcut(intent: OpenAcademicAssistantIntent(), phrases: [
+            "Ask \(.applicationName)",
+            "Open the \(.applicationName) assistant",
+        ], shortTitle: "المساعد", systemImageName: "text.bubble")
     }
 }
 

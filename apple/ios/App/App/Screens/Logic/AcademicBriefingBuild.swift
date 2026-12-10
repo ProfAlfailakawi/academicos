@@ -69,53 +69,126 @@ enum AcademicLiveBuild {
     }
 }
 
-// MARK: Spotlight (generic labels only: no project title, no deadline title, no risk text)
+// MARK: Spotlight (the person's projects, deadlines and tasks, findable from the system search)
 //
-// A project's or a deadline's title is the student's own text and a risk message is about their work, so none of it is
-// handed to the system index. Spotlight gets at most two entries: the next deadline's distance in days, and a count.
+// Owner's decision (Dec 10 2026, «بحث واحد عبر التطبيقات»): Spotlight shows the person's own projects, deadlines and open
+// tasks by their titles, each opening its page. What stays out: risk messages, grades, notification text, people's names.
+// On iPhone and iPad the entries live in the app's own index, readable only while the device is unlocked; every entry
+// expires after 14 days, the list is replaced whenever the data changes, and signing out or switching account removes it
+// all (AcademicCompanion.forget). Dates are read as the Live Activity reads them (a date alone = the end of that day).
+// Pure Foundation: apple/NativeTests runs this very file.
 
 struct AcademicSpotItem: Equatable {
     var uid: String
     var title: String
     var detail: String
     var keywords: [String]
+    /// When the deadline or task falls (shown by Spotlight as the item's due date), if it has one.
+    var due: Date? = nil
 }
 
+/// Where a Spotlight result leads: a section the page published, then (for a project or a task) that project's own page.
 struct AcademicSpotTarget: Equatable {
     var destination: String
+    var page: String? = nil
 }
 
 enum AcademicSpot {
     static let prefix = "academicos:"
+    static let maxProjects = 40, maxTasks = 60, maxDeadlines = 30
 
-    static func items(from feed: APNoticeFeed, english: Bool, now: Date = Date()) -> [AcademicSpotItem] {
-        var out: [AcademicSpotItem] = []
-        let brand = english ? "AcademicOS — " : "أكاديمك — "
-        let days = feed.upcoming.prefix(30).compactMap { APDate.parse($0.date) }.map { APDate.daysLeft(to: $0, now: now) }.filter { $0 >= 0 }.min()
-        if let days {
-            out.append(AcademicSpotItem(uid: prefix + "deadline", title: brand + (english ? "Upcoming deadline" : "موعد تسليم قادم"),
-                                        detail: AcademicBriefingBuild.nextDeadline(daysLeft: days, english: english),
-                                        keywords: ["أكاديمك", "AcademicOS", english ? "deadline" : "موعد"]))
+    /// «اليوم», «غدًا», «بعد 3 أيام» (Latin digits), or nil for a moment already past.
+    static func when(_ date: Date, now: Date, english: Bool, calendar: Calendar = .current) -> String? {
+        guard date > now else { return nil }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        if english { return days == 0 ? "today" : days == 1 ? "tomorrow" : "in \(days) days" }
+        switch days {
+        case 0: return "اليوم"
+        case 1: return "غدًا"
+        case 2: return "بعد يومين"
+        case 3...10: return "بعد \(days) أيام"
+        default: return "بعد \(days) يومًا"
         }
-        let risky = Set(feed.risks.prefix(30).map(\.projectId).filter { AcademicIDs.isSafe($0) }).count
-        if risky > 0 {
-            out.append(AcademicSpotItem(uid: prefix + "risk", title: brand + (english ? "Projects to review" : "مشاريع تحتاج متابعة"),
-                                        detail: english ? "\(risky) \(risky == 1 ? "project" : "projects") need a look" : "\(risky) \(risky == 1 ? "مشروع" : "مشاريع") تحتاج نظرة",
-                                        keywords: ["أكاديمك", "AcademicOS", english ? "projects" : "مشاريع"]))
+    }
+
+    private static func isOpen(_ task: APTask) -> Bool {
+        !["done", "completed", "complete", "closed"].contains(task.status.lowercased())
+    }
+
+    static func items(from feed: APNoticeFeed, projects: [APProject] = [], english: Bool, now: Date = Date(), calendar: Calendar = .current) -> [AcademicSpotItem] {
+        let brand = english ? "AcademicOS" : "أكاديمك"
+        var out: [AcademicSpotItem] = []
+
+        // Projects: active ones first, by their own order.
+        let ordered = projects.filter { !$0.isCompleted } + projects.filter(\.isCompleted)
+        for p in ordered.prefix(maxProjects) where AcademicIDs.isSafe(p.id) {
+            let title = p.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            var parts = [english ? "Project" : "مشروع"]
+            if !p.course.isEmpty { parts.append(p.course) }
+            let final = p.finalDeadline.flatMap { AcademicLiveBuild.moment($0, calendar: calendar)?.due }
+            if p.isCompleted { parts.append(english ? "completed" : "مكتمل") }
+            else if let d = final, let w = when(d, now: now, english: english, calendar: calendar) {
+                parts.append((english ? "due " : "التسليم ") + w)
+            }
+            out.append(AcademicSpotItem(uid: prefix + "project:" + p.id, title: title.isEmpty ? parts[0] : title,
+                                        detail: parts.joined(separator: " · "),
+                                        keywords: [brand, english ? "project" : "مشروع", p.course].filter { !$0.isEmpty },
+                                        due: p.isCompleted ? nil : final))
+        }
+
+        // Deadlines still ahead, nearest first.
+        let ahead = feed.upcoming.prefix(120).compactMap { u -> (APUpcoming, Date)? in
+            guard AcademicIDs.isSafe(u.id), let m = AcademicLiveBuild.moment(u.date, calendar: calendar), m.due > now else { return nil }
+            return (u, m.due)
+        }.sorted { $0.1 < $1.1 }
+        for (u, d) in ahead.prefix(maxDeadlines) {
+            let project = u.projectId.flatMap { AcademicIDs.isSafe($0) ? $0 : nil }
+            let label = english ? "Deadline" : "موعد تسليم"
+            let title = u.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            out.append(AcademicSpotItem(uid: prefix + "due:" + u.id + (project.map { ":" + $0 } ?? ""),
+                                        title: title.isEmpty ? label : title,
+                                        detail: [label, when(d, now: now, english: english, calendar: calendar)].compactMap { $0 }.joined(separator: " · "),
+                                        keywords: [brand, english ? "deadline" : "موعد", english ? "due" : "تسليم"],
+                                        due: d))
+        }
+
+        // Open tasks of active projects.
+        var tasks = 0
+        for p in ordered where !p.isCompleted && AcademicIDs.isSafe(p.id) {
+            for t in p.tasks where tasks < maxTasks && isOpen(t) && AcademicIDs.isSafe(t.id) {
+                let title = t.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !title.isEmpty else { continue }
+                let due = t.dueDate.flatMap { AcademicLiveBuild.moment($0, calendar: calendar)?.due }
+                var parts = [english ? "Task" : "مهمة"]
+                if !p.title.isEmpty { parts[0] += english ? " in \(p.title)" : " في \(p.title)" }
+                if let due, let w = when(due, now: now, english: english, calendar: calendar) { parts.append(w) }
+                out.append(AcademicSpotItem(uid: prefix + "task:" + p.id + ":" + t.id, title: title,
+                                            detail: parts.joined(separator: " · "),
+                                            keywords: [brand, english ? "task" : "مهمة"], due: due))
+                tasks += 1
+            }
         }
         return out
     }
 
-    /// Where a Spotlight result leads: the calendar for a deadline, the projects for a risk. Only this file's own uids.
+    /// Where a Spotlight result leads. Only this file's own uids, and only ids made of safe characters.
     static func target(forUID uid: String) -> AcademicSpotTarget? {
         guard uid.hasPrefix(prefix) else { return nil }
-        // «deadline» and «risk» are the current entries; the `deadline:<id>` / `risk:<id>` forms are what an older build indexed.
         let rest = String(uid.dropFirst(prefix.count))
-        if rest == "deadline" { return AcademicSpotTarget(destination: "/app/calendar") }
-        if rest == "risk" { return AcademicSpotTarget(destination: "/app/projects") }
-        if rest.hasPrefix("deadline:"), AcademicIDs.isSafe(String(rest.dropFirst("deadline:".count))) { return AcademicSpotTarget(destination: "/app/calendar") }
-        if rest.hasPrefix("risk:"), AcademicIDs.isSafe(String(rest.dropFirst("risk:".count))) { return AcademicSpotTarget(destination: "/app/projects") }
-        return nil
+        let parts = rest.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard let kind = parts.first else { return nil }
+        let ids = Array(parts.dropFirst())
+        guard ids.allSatisfy(AcademicIDs.isSafe) else { return nil }
+        switch (kind, ids.count) {
+        // What an older build indexed: two generic entries, and before that one per deadline or risk.
+        case ("deadline", 0), ("deadline", 1): return AcademicSpotTarget(destination: "/app/calendar")
+        case ("risk", 0), ("risk", 1): return AcademicSpotTarget(destination: "/app/projects")
+        case ("project", 1): return AcademicSpotTarget(destination: "/app/projects", page: AcademicIDs.projectPath(ids[0]))
+        case ("task", 2): return AcademicSpotTarget(destination: "/app/projects", page: AcademicIDs.projectPath(ids[0]))
+        case ("due", 1): return AcademicSpotTarget(destination: "/app/calendar")
+        case ("due", 2): return AcademicSpotTarget(destination: "/app/calendar", page: AcademicIDs.projectPath(ids[1]))
+        default: return nil
+        }
     }
 }
 

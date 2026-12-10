@@ -57,6 +57,11 @@ final class ShellModel: ObservableObject {
         return out
     }
 
+    /// A route of the page itself (a project's page): not one of the dock's sections and not a native id.
+    static func isPageRoute(_ id: String, among destinations: [ShellNavItem]) -> Bool {
+        id.hasPrefix("/") && !destinations.contains { $0.id == id }
+    }
+
     func label(for id: String) -> String {
         if id == ShellScript.accountID { return ShellText.account }
         if id == ShellScript.searchID { return ShellText.search }
@@ -181,7 +186,11 @@ final class ShellModel: ObservableObject {
     func openSearch() { run("window.__nativeShell && window.__nativeShell.search()") }
 
     /// A destination asked for from outside the page (menu bar, ⌘ shortcut). Selected as a tap would be.
-    func open(_ id: String) { whenSignedIn { self.request = ShellRequest(id: id) } }
+    /// The assistant is native only: its sheet opens, and nothing goes to the page.
+    func open(_ id: String) {
+        if id == ShellScript.assistantID { AcademicAssistant.shared.present(); return }
+        whenSignedIn { self.request = ShellRequest(id: id) }
+    }
 
     func whenSignedIn(_ action: @escaping () -> Void) {
         if signedIn { action() } else { pending.append(action) }
@@ -380,6 +389,10 @@ struct WebSlot: UIViewControllerRepresentable {
 struct ShellRoot: View {
     @ObservedObject var model: ShellModel
     @ObservedObject private var native = AcademicNative.shared
+    @ObservedObject private var assistant = AcademicAssistant.shared
+    #if DEBUG
+    @State private var demoAssistant = false
+    #endif
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var curtain = true
@@ -408,6 +421,23 @@ struct ShellRoot: View {
         .tint(Color("ShellAccent"))
         .environment(\.layoutDirection, native.english ? .leftToRight : .rightToLeft)
         .environment(\.locale, KitConfig.locale(english: native.english))
+        // «المساعد»: text and cards over whatever is on screen (More, the sidebar, ⌘K, Siri, the Control).
+        .sheet(isPresented: $assistant.shown) {
+            AssistantSheet(host: assistant, briefFooter: AnyView(AcademicBriefFooter(english: native.english)))
+                .environment(\.locale, KitConfig.locale(english: native.english))
+        }
+        .onChange(of: model.signedIn) { signedIn in if !signedIn { assistant.shown = false } }
+        #if DEBUG
+        .sheet(isPresented: $demoAssistant) {
+            let request = AcademicAssistantDemo.request ?? ""
+            AssistantSheet(host: AcademicAssistantDemo(english: native.english),
+                           briefFooter: AnyView(AcademicBriefFooter(english: native.english)),
+                           firstRequest: request == "confirm" ? (native.english ? "mark all as read" : "اجعل كل التنبيهات مقروءة")
+                               : request == "answer" ? (native.english ? "what needs me?" : "شنو يبي مني؟") : nil)
+                .environment(\.locale, KitConfig.locale(english: native.english))
+        }
+        .onAppear { if AcademicAssistantDemo.request != nil { demoAssistant = true } }
+        #endif
     }
 
     private func lift(after delay: Double) {
@@ -464,6 +494,9 @@ struct TabsShell: View {
             guard let r else { return }
             if model.tabs.contains(where: { $0.id == r.id }) {
                 if selection == r.id { model.openDestination(r.id) } else { choose(r.id) }
+            } else if selection != ShellScript.moreID, ShellModel.isPageRoute(r.id, among: model.destinations) {
+                // A page of its own (a project, from the assistant or Spotlight): the tab on screen shows it.
+                model.openDestination(r.id)
             } else {
                 selection = ShellScript.moreID
                 morePath = [r.id]
@@ -514,12 +547,22 @@ struct MoreView: View {
                         }
                     }
                 }
-                if model.canSearch {
-                    Section {
+                Section {
+                    // A sheet, not a page: a plain row without the disclosure arrow.
+                    Button { AcademicAssistant.shared.present() } label: {
+                        ShellRow(item: ShellNavItem(id: ShellScript.assistantID, label: ShellText.assistant, badge: 0))
+                            .foregroundStyle(Color.primary)
+                    }
+                    if model.canSearch {
                         NavigationLink(value: ShellScript.searchID) {
                             ShellRow(item: ShellNavItem(id: ShellScript.searchID, label: ShellText.search, badge: 0))
                         }
                     }
+                }
+                Section {
+                    AssistantBriefControls(english: model.english)
+                } footer: {
+                    Text(AcademicBriefFooter.note(english: model.english))
                 }
                 Section {
                     NavigationLink(value: ShellScript.accountID) {
@@ -620,6 +663,8 @@ struct SplitShell: View {
                     }
                 }
                 Section {
+                    ShellRow(item: ShellNavItem(id: ShellScript.assistantID, label: ShellText.assistant, badge: 0))
+                        .tag(Optional(ShellScript.assistantID))
                     ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: ShellText.account, badge: 0), neutral: true)
                         .tag(Optional(ShellScript.accountID))
                 }
@@ -674,6 +719,7 @@ struct SplitShell: View {
 
     private func choose(_ id: String?) {
         guard let id else { return }
+        if id == ShellScript.assistantID { AcademicAssistant.shared.present(); return }
         if id != ShellScript.accountID && id == model.active { return }
         selectionHaptic()
         model.openDestination(id)
@@ -768,7 +814,7 @@ final class ShellHostingController: UIHostingController<ShellRoot> {
 // MARK: - Menu bar (Mac) and keyboard shortcuts (iPad, Mac)
 
 /// «انتقال» in the Mac menu bar, also listed when ⌘ is held on an iPad keyboard: ⌘1…⌘7 for the
-/// teacher's destinations, ⌘K for quick search. Rebuilt whenever the destinations change.
+/// teacher's destinations, ⌘K for the assistant and ⌘F for quick search. Rebuilt whenever the destinations change.
 @MainActor
 enum ShellMenu {
     static let identifier = UIMenu.Identifier(ShellBrand.menuID)
@@ -781,10 +827,15 @@ enum ShellMenu {
                          action: #selector(AppDelegate.shellOpen(_:)), input: "\(i + 1)",
                          modifierFlags: .command, propertyList: item.id)
         }
-        var tools: [UIMenuElement] = []
+        // ⌘K: the assistant. Quick search is ⌘F, as in the Mac app.
+        var tools: [UIMenuElement] = [
+            UIKeyCommand(title: ShellText.assistant, image: UIImage(systemName: ShellSymbols.symbol(for: ShellScript.assistantID)),
+                         action: #selector(AppDelegate.shellOpen(_:)), input: "k",
+                         modifierFlags: .command, propertyList: ShellScript.assistantID)
+        ]
         if model.canSearch {
             tools.append(UIKeyCommand(title: ShellText.search, image: UIImage(systemName: "magnifyingglass"),
-                                      action: #selector(AppDelegate.shellOpen(_:)), input: "k",
+                                      action: #selector(AppDelegate.shellOpen(_:)), input: "f",
                                       modifierFlags: .command, propertyList: ShellScript.searchID))
         }
         tools.append(UICommand(title: ShellText.account, image: UIImage(systemName: "person.crop.circle"),

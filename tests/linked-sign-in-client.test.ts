@@ -4,9 +4,16 @@ import { readFileSync } from "node:fs";
 import {
   IOS_IDENTITY_EVENT,
   IOS_IDENTITY_HANDLER,
+  LINKED_PROVIDERS_STORAGE_KEY,
   captureIdentityReturn,
+  forgetLinkedProvider,
+  readLinkedProviders,
+  rememberLinkedProvider,
+  visibleSignInProviders,
+  writeLinkedProviders,
   identityNoticeSearch,
   identitySurface,
+  linkingView,
   outcomeOf,
   parseIdentityNotice,
   takeBind,
@@ -104,4 +111,77 @@ test("iPhone shell: native sheet gated to iOS 17.4+, names match, webcredentials
   assert.ok(!/CURRENT_PROJECT_VERSION = 9;/.test(pbx), "build number bumped from 9");
   assert.ok(pbx.includes("IdentitySheet.swift in Sources"));
   assert.ok(pbx.includes("IdentitySheetLogic.swift in Sources"));
+});
+
+/* ── قرار المالك: الأزرار تظهر فقط لمزوّدٍ مربوطٍ على هذا الجهاز ───────────────────── */
+function memoryStorage() {
+  const map = new Map<string, string>();
+  return {
+    map,
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, String(v)),
+    removeItem: (k: string) => void map.delete(k),
+  };
+}
+const bothOn = { apple: true, google: true };
+
+test("device flag: no flag means no sign-in buttons, even with both providers enabled", () => {
+  const storage = memoryStorage();
+  assert.deepEqual(readLinkedProviders(storage), []);
+  assert.deepEqual(visibleSignInProviders("web", bothOn, readLinkedProviders(storage)), []);
+  assert.deepEqual(visibleSignInProviders("ios-sheet", bothOn, readLinkedProviders(storage)), [], "the iPhone sheet follows the same flag");
+});
+
+test("device flag: a linked provider shows its button only while the server enables it", () => {
+  const storage = memoryStorage();
+  rememberLinkedProvider("google", storage);
+  assert.deepEqual(visibleSignInProviders("web", bothOn, readLinkedProviders(storage)), ["google"]);
+  assert.deepEqual(visibleSignInProviders("ios-sheet", bothOn, readLinkedProviders(storage)), ["google"]);
+  assert.deepEqual(visibleSignInProviders("web", { apple: true, google: false }, readLinkedProviders(storage)), []);
+  assert.deepEqual(visibleSignInProviders("none", bothOn, readLinkedProviders(storage)), [], "Mac/Android never show them");
+  rememberLinkedProvider("apple", storage);
+  assert.deepEqual(visibleSignInProviders("web", bothOn, readLinkedProviders(storage)), ["apple", "google"]);
+});
+
+test("device flag: unlinking removes the button; an empty links list clears the flag", () => {
+  const storage = memoryStorage();
+  writeLinkedProviders(["apple", "google"], storage);
+  forgetLinkedProvider("apple", storage);
+  assert.deepEqual(visibleSignInProviders("web", bothOn, readLinkedProviders(storage)), ["google"]);
+  forgetLinkedProvider("google", storage);
+  assert.deepEqual(visibleSignInProviders("web", bothOn, readLinkedProviders(storage)), []);
+  assert.equal(storage.map.has(LINKED_PROVIDERS_STORAGE_KEY), false, "removed, not left as []");
+  writeLinkedProviders(["google"], storage);
+  writeLinkedProviders([], storage);
+  assert.equal(storage.map.has(LINKED_PROVIDERS_STORAGE_KEY), false);
+});
+
+test("device flag holds provider names only, never ids, emails, subjects or tokens", () => {
+  const storage = memoryStorage();
+  writeLinkedProviders(["google", "user@example.com", "sub-123", { provider: "apple" }, "apple", "google"], storage);
+  assert.equal(storage.map.get(LINKED_PROVIDERS_STORAGE_KEY), '["apple","google"]');
+  storage.map.set(LINKED_PROVIDERS_STORAGE_KEY, '["google","eyJhbGciOi.x.y","owner@academicos.example"]');
+  assert.deepEqual(readLinkedProviders(storage), ["google"]);
+  storage.map.set(LINKED_PROVIDERS_STORAGE_KEY, "not json");
+  assert.deepEqual(readLinkedProviders(storage), []);
+  const component = read("src/components/LinkedSignIn.tsx");
+  assert.match(component, /visibleSignInProviders\(surface, enabled, linkedHere\)/, "login buttons use the flag");
+  assert.match(component, /writeLinkedProviders\(rows\.map\(\(row\) => row\.provider\)\)/, "links list refreshes the flag with names only");
+  assert.match(component, /if \(result\.ok\) forgetLinkedProvider\(provider\)/, "unlink forgets");
+});
+
+test("accounts that may not link see no linking UI at all — no card, no rows, no disabled «ربط»", () => {
+  const base = { surface: "web" as const, loaded: true, available: true, reason: null, enabled: bothOn, hasNotice: false };
+  assert.equal(linkingView(base), "rows", "an ordinary signed-in user can link");
+  for (const reason of ["admin-excluded", "mfa-protected", "demo", "inactive", "unavailable"]) {
+    assert.equal(linkingView({ ...base, available: false, reason }), "hidden", reason);
+    assert.equal(linkingView({ ...base, available: false, reason, hasNotice: true }), "notice-only", `${reason}: one sentence at most`);
+  }
+  assert.equal(linkingView({ ...base, available: false }), "hidden", "refused without a reason is still hidden");
+  assert.equal(linkingView({ ...base, enabled: { apple: false, google: false } }), "hidden", "dark until configured");
+  assert.equal(linkingView({ ...base, surface: "none" }), "hidden", "Mac/Android");
+  assert.equal(linkingView({ ...base, loaded: false }), "hidden");
+  const component = read("src/components/LinkedSignIn.tsx");
+  assert.ok(!component.includes("!state.available}"), "link buttons are never rendered disabled for a refused account");
+  assert.match(component, /if \(view === "hidden"\) return null;/);
 });

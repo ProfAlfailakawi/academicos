@@ -25,8 +25,14 @@ import {
   currentIdentityEnv,
   fetchIdentityLinks,
   fetchIdentityProviders,
+  forgetLinkedProvider,
+  readLinkedProviders,
+  rememberLinkedProvider,
+  visibleSignInProviders,
+  writeLinkedProviders,
   identityNoticeSearch,
   identitySurface,
+  linkingView,
   outcomeOf,
   parseIdentityNotice,
   redeemIdentityTicket,
@@ -138,14 +144,20 @@ function useUrlNotice(): [Notice | null, (value: Notice | null) => void] {
 
 /** يحوّل تذكرة ورقة التطبيق إلى دخول. */
 async function signInWithNativeTicket(
+  provider: IdentityProvider,
   result: Extract<IdentityStartResult, { kind: "native-ticket" }>,
   signIn: (token: string) => Promise<void>,
 ): Promise<IdentityOutcome> {
   const redeemed = await redeemIdentityTicket(result.ticket, result.verifier);
   const token = String(redeemed.data?.customToken || "");
-  if (!redeemed.ok || !token) return outcomeOf(redeemed);
+  if (!redeemed.ok || !token) {
+    const outcome = outcomeOf(redeemed);
+    if (outcome === "not-linked") forgetLinkedProvider(provider);
+    return outcome;
+  }
   try {
     await signIn(token);
+    rememberLinkedProvider(provider);
     return "signed-in";
   } catch {
     return "failed";
@@ -173,7 +185,9 @@ export function LinkedSignInButtons() {
     };
   }, [surface]);
 
-  const shown = surface === "none" ? [] : IDENTITY_PROVIDERS.filter((provider) => enabled[provider]);
+  // قرار المالك: الأزرار لا تظهر إلا لمزوّدٍ مربوطٍ بحسابٍ على هذا الجهاز (علامة محلية، أسماء فقط).
+  const [linkedHere, setLinkedHere] = useState<IdentityProvider[]>(() => readLinkedProviders());
+  const shown = visibleSignInProviders(surface, enabled, linkedHere);
 
   async function start(provider: IdentityProvider) {
     setBusy(provider);
@@ -185,8 +199,11 @@ export function LinkedSignInButtons() {
       setBusy(null);
       return;
     }
-    const outcome = await signInWithNativeTicket(result, signInWithLinkedToken);
-    if (outcome !== "signed-in") setNotice({ outcome, provider });
+    const outcome = await signInWithNativeTicket(provider, result, signInWithLinkedToken);
+    if (outcome !== "signed-in") {
+      setNotice({ outcome, provider });
+      setLinkedHere(readLinkedProviders());
+    }
     setBusy(null);
   }
 
@@ -224,8 +241,11 @@ export function IdentityReturnPage() {
   const [pendingLink, setPendingLink] = useState<{ ticket: string; provider: IdentityProvider } | null>(null);
 
   const go = useCallback(
-    (path: string, outcome: IdentityOutcome, provider: IdentityProvider | null) =>
-      navigate(`${path}${identityNoticeSearch(outcome, provider)}`, { replace: true }),
+    (path: string, outcome: IdentityOutcome, provider: IdentityProvider | null) => {
+      // الخادم قال «غير مربوط»: الجهاز ينسى هذا المزوّد فيختفي زرّه.
+      if (outcome === "not-linked" && provider) forgetLinkedProvider(provider);
+      navigate(`${path}${identityNoticeSearch(outcome, provider)}`, { replace: true });
+    },
     [navigate],
   );
 
@@ -271,6 +291,7 @@ export function IdentityReturnPage() {
       if (!redeemed.ok || !token) return go("/login", outcomeOf(redeemed), provider);
       try {
         await signInWithLinkedToken(token);
+        rememberLinkedProvider(provider);
       } catch {
         return go("/login", "failed", provider);
       }
@@ -284,7 +305,11 @@ export function IdentityReturnPage() {
     const { ticket, provider } = pendingLink;
     setPendingLink(null);
     if (!user) return void go("/login", "session-ended", provider);
-    void confirmIdentityLink(ticket).then((result) => go("/app/settings", outcomeOf(result), provider));
+    void confirmIdentityLink(ticket).then((result) => {
+      const outcome = outcomeOf(result);
+      if (outcome === "linked" || outcome === "already-linked") rememberLinkedProvider(provider);
+      go("/app/settings", outcome, provider);
+    });
   }, [pendingLink, loading, user, go]);
 
   return (
@@ -303,7 +328,6 @@ type LinkRow = { provider: IdentityProvider; label: string; linkedAt: string; la
 export function LinkedAccountsCard({ className = "" }: { className?: string }) {
   const { t } = useI18n();
   const { confirmPassword } = useAuth();
-  const text = useIdentityText();
   const surface = useMemo(() => identitySurface(currentIdentityEnv()), []);
   const [state, setState] = useState<{
     loaded: boolean;
@@ -322,12 +346,14 @@ export function LinkedAccountsCard({ className = "" }: { className?: string }) {
     const result = await fetchIdentityLinks();
     if (!result.ok) return setState((s) => ({ ...s, loaded: true }));
     const data = result.data || {};
+    const rows: LinkRow[] = Array.isArray(data.links) ? data.links.filter((row: any) => isIdentityProvider(row?.provider)) : [];
+    writeLinkedProviders(rows.map((row) => row.provider));
     setState({
       loaded: true,
       available: data.available === true,
       reason: typeof data.reason === "string" ? (data.reason as IdentityOutcome) : null,
       providers: { apple: data.providers?.apple === true, google: data.providers?.google === true },
-      links: Array.isArray(data.links) ? data.links.filter((row: any) => isIdentityProvider(row?.provider)) : [],
+      links: rows,
     });
   }, []);
 
@@ -379,17 +405,31 @@ export function LinkedAccountsCard({ className = "" }: { className?: string }) {
     if (!provider) return;
     setBusy(provider);
     const result = await unlinkIdentity(provider);
+    if (result.ok) forgetLinkedProvider(provider);
     setUnlinkFor(null);
     setNotice({ outcome: result.ok ? "unlinked" : outcomeOf(result), provider });
     setBusy(null);
     await load();
   }
 
-  if (surface === "none" || !state.loaded) return null;
+  // قاعدة المالك: من لا يحقّ له الربط لا يرى واجهته أصلاً؛ سطرٌ واحد على الأكثر إن وُجدت رسالة.
+  const view = linkingView({
+    surface,
+    loaded: state.loaded,
+    available: state.available,
+    reason: state.reason,
+    enabled: state.providers,
+    hasNotice: Boolean(notice),
+  });
+  if (view === "hidden") return null;
+  if (view === "notice-only")
+    return (
+      <div className={className}>
+        <NoticeBox notice={notice} />
+      </div>
+    );
   const linked = new Map(state.links.map((row) => [row.provider, row]));
   const rows = IDENTITY_PROVIDERS.filter((provider) => state.providers[provider] || linked.has(provider));
-  if (!rows.length && !state.reason && !notice) return null;
-  if (state.reason === "demo" && !notice) return null;
 
   return (
     <Card className={className}>
@@ -398,10 +438,8 @@ export function LinkedAccountsCard({ className = "" }: { className?: string }) {
           <Link2 size={17} className="brand-text" />
           <h2 className="section-title">{t("identity.cardTitle")}</h2>
         </div>
-        <p className="body-copy mt-3">
-          {state.reason && state.reason !== "unavailable" ? text(state.reason, null) : t("identity.cardNote")}
-        </p>
-        {!state.reason && rows.length > 0 && (
+        <p className="body-copy mt-3">{t("identity.cardNote")}</p>
+        {rows.length > 0 && (
           <ul className="mt-4 space-y-2">
             {rows.map((provider) => {
               const row = linked.get(provider);
@@ -426,7 +464,7 @@ export function LinkedAccountsCard({ className = "" }: { className?: string }) {
                       provider={provider}
                       label={t(provider === "apple" ? "identity.linkApple" : "identity.linkGoogle")}
                       busy={busy === provider}
-                      disabled={busy !== null || !state.available}
+                      disabled={busy !== null}
                       onClick={() => void link(provider)}
                     />
                   )}

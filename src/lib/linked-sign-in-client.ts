@@ -108,6 +108,81 @@ export function takeBind(storage: Pick<Storage, "getItem" | "removeItem"> | null
 }
 
 /** ما يحمله العنوان بعد العودة: `?idp=<outcome>&provider=<p>`. */
+/* ── علامة الجهاز: أي المزوّدين مربوطٌ بحسابٍ استُعمل على هذا الجهاز ───────────────────────
+ * قرار المالك: لا تظهر أزرار أبل/قوقل في شاشة الدخول إلا لمزوّدٍ مربوطٍ بحسابٍ على هذا الجهاز.
+ * المخزَّن أسماء المزوّدين فقط ("apple" / "google") — لا معرّف ولا بريد ولا sub ولا رمز.
+ * تُحدَّث بعد ربطٍ ناجح، وبعد دخولٍ مربوطٍ ناجح، وكلما جُلبت قائمة الروابط؛ وتُحذف عند فكّ الربط،
+ * وتُمحى حين تعود القائمة فارغة. هذه علامة عرضٍ فقط؛ قواعد الخادم لا تتغيّر بها. */
+export const LINKED_PROVIDERS_STORAGE_KEY = "academicos.linkedProviders";
+type FlagStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export function deviceStorage(): FlagStorage | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readLinkedProviders(storage: FlagStorage | null = deviceStorage()): IdentityProvider[] {
+  try {
+    const parsed = JSON.parse(storage?.getItem(LINKED_PROVIDERS_STORAGE_KEY) || "[]");
+    if (!Array.isArray(parsed)) return [];
+    return IDENTITY_PROVIDER_ORDER.filter((p) => parsed.includes(p));
+  } catch {
+    return [];
+  }
+}
+
+export function writeLinkedProviders(providers: readonly unknown[], storage: FlagStorage | null = deviceStorage()) {
+  const clean = IDENTITY_PROVIDER_ORDER.filter((p) => providers.includes(p));
+  try {
+    if (!clean.length) storage?.removeItem(LINKED_PROVIDERS_STORAGE_KEY);
+    else storage?.setItem(LINKED_PROVIDERS_STORAGE_KEY, JSON.stringify(clean));
+  } catch {
+    /* تخزينٌ ممتلئ أو محظور: لا أزرار، وهذا هو الوضع الآمن */
+  }
+  return clean;
+}
+
+export const rememberLinkedProvider = (provider: IdentityProvider, storage: FlagStorage | null = deviceStorage()) =>
+  writeLinkedProviders([...readLinkedProviders(storage), provider], storage);
+
+export const forgetLinkedProvider = (provider: IdentityProvider, storage: FlagStorage | null = deviceStorage()) =>
+  writeLinkedProviders(readLinkedProviders(storage).filter((p) => p !== provider), storage);
+
+/** أزرار شاشة الدخول = ما فعّله الخادم ∩ ما رُبط على هذا الجهاز (والسطح يسمح). */
+export function visibleSignInProviders(
+  surface: IdentitySurface,
+  enabled: Record<IdentityProvider, boolean>,
+  linkedHere: readonly IdentityProvider[],
+): IdentityProvider[] {
+  if (surface === "none") return [];
+  return IDENTITY_PROVIDER_ORDER.filter((p) => enabled[p] && linkedHere.includes(p));
+}
+
+const IDENTITY_PROVIDER_ORDER: IdentityProvider[] = ["apple", "google"];
+
+/**
+ * قاعدة المالك: الحساب الذي لا يحقّ له الربط (أدوار الإدارة، التحقق بخطوتين، الحساب التجريبي،
+ * الموقوف، أو أي رفض) لا يرى واجهة الربط إطلاقاً: لا بطاقة ولا صفوف ولا أزرار «ربط» معطّلة.
+ * يبقى له سطرٌ واحد فقط إن عاد من تدفّقٍ برسالة (notice).
+ */
+export type LinkingView = "hidden" | "notice-only" | "rows";
+export function linkingView(input: {
+  surface: IdentitySurface;
+  loaded: boolean;
+  available: boolean;
+  reason: string | null;
+  enabled: Record<IdentityProvider, boolean>;
+  hasNotice: boolean;
+}): LinkingView {
+  if (input.surface === "none" || !input.loaded) return "hidden";
+  const anyEnabled = IDENTITY_PROVIDER_ORDER.some((p) => input.enabled[p]);
+  if (!input.available || input.reason || !anyEnabled) return input.hasNotice ? "notice-only" : "hidden";
+  return "rows";
+}
+
 export function parseIdentityNotice(search: string): { outcome: IdentityOutcome; provider: IdentityProvider | null } | null {
   const params = new URLSearchParams(search);
   const outcome = params.get("idp");

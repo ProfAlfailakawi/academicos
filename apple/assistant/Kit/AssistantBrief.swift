@@ -37,6 +37,24 @@ final class AssistantBriefCenter: ObservableObject {
     static let prefix = "assistant.brief."
     /// The BGTaskScheduler identifier (listed in Info.plist under BGTaskSchedulerPermittedIdentifiers).
     private(set) var refreshID: String?
+    /// The background refresh is not armed for a brief closer than this (the data the app has now is used).
+    static let refreshLead: TimeInterval = 90 * 60
+
+    /// One reschedule (or forget) at a time: each new one cancels the last and waits for it to stop before touching the
+    /// pending requests, and an older run stops adding as soon as a newer one has started.
+    private var generation = 0
+    private var running: Task<Void, Never>?
+
+    /// One request per day: a brief re-added for the same morning replaces the earlier one, never doubles it.
+    static func requestID(for fire: Date, calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: fire)
+        return prefix + String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// The morning the background refresh should come before: the first one at least `refreshLead` ahead.
+    static func refreshTarget(_ fires: [Date], now: Date) -> Date? {
+        fires.first { $0.timeIntervalSince(now) >= refreshLead }
+    }
 
     func readPermission() async {
         let s = await UNUserNotificationCenter.current().notificationSettings()
@@ -75,12 +93,36 @@ final class AssistantBriefCenter: ObservableObject {
 
     /// Replaces the pending briefs with ones built from the app's latest data. Call after every data change.
     func reschedule() async {
+        await serialized { gen in await self.apply(gen) }
+    }
+
+    /// Cancels the run in flight, waits for it to stop, then runs `work` as the newest generation.
+    private func serialized(_ work: @escaping @MainActor (Int) async -> Void) async {
+        generation += 1
+        let gen = generation
+        let previous = running
+        previous?.cancel()
+        let task = Task { @MainActor in
+            await previous?.value
+            guard gen == self.generation else { return }
+            await work(gen)
+        }
+        running = task
+        await task.value
+    }
+
+    private func current(_ gen: Int) -> Bool { gen == generation && !Task.isCancelled }
+
+    private func apply(_ gen: Int) async {
         let center = UNUserNotificationCenter.current()
         let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.prefix) }
+        guard current(gen) else { return }
         center.removePendingNotificationRequests(withIdentifiers: old)
         guard settings.enabled, let source else { scheduleRefresh(before: nil); return }
         let fires = settings.fireDates(from: Date(), count: Self.mornings)
         for (i, fire) in fires.enumerated() {
+            // Turned off, signed out or superseded while this ran: add nothing more.
+            guard current(gen), settings.enabled else { return }
             guard let text = source.brief(at: fire, first: i == 0) else { continue }
             let content = UNMutableNotificationContent()
             content.title = text.title
@@ -89,28 +131,29 @@ final class AssistantBriefCenter: ObservableObject {
             content.threadIdentifier = "assistant.brief"
             content.interruptionLevel = .active
             let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
-            let id = Self.prefix + String(Int(fire.timeIntervalSince1970))
+            let id = Self.requestID(for: fire)
             try? await center.add(UNNotificationRequest(identifier: id, content: content,
                                                         trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
         }
-        scheduleRefresh(before: fires.first)
+        guard current(gen), settings.enabled else { return }
+        scheduleRefresh(before: Self.refreshTarget(fires, now: Date()))
     }
 
-    /// Signed out or another account: nothing of the last person stays pending, and the switch goes off.
+    /// Signed out or another account: nothing of the last person stays pending, and the switch goes off. A reschedule in
+    /// flight is cancelled and waited for before the removal, so none of its requests can land afterwards.
     func forget() {
         settings.enabled = false
         settings.save()
-        let center = UNUserNotificationCenter.current()
-        let prefix = Self.prefix
-        center.getPendingNotificationRequests { requests in
-            let ids = requests.map(\.identifier).filter { $0.hasPrefix(prefix) }
-            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
-        }
-        center.getDeliveredNotifications { delivered in
-            let ids = delivered.map(\.request.identifier).filter { $0.hasPrefix(prefix) }
-            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
-        }
         scheduleRefresh(before: nil)
+        Task { await self.serialized { _ in await Self.removeAll() } }
+    }
+
+    private static func removeAll() async {
+        let center = UNUserNotificationCenter.current()
+        let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
+        center.removePendingNotificationRequests(withIdentifiers: pending)
+        let delivered = await center.deliveredNotifications().map(\.request.identifier).filter { $0.hasPrefix(prefix) }
+        center.removeDeliveredNotifications(withIdentifiers: delivered)
     }
 
     /// The system's notification settings for this app (when the person said no to the prompt earlier).
@@ -146,7 +189,8 @@ final class AssistantBriefCenter: ObservableObject {
         #if os(iOS)
         guard let id = refreshID else { return }
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: id)
-        guard settings.enabled, let fire else { return }
+        // Not re-armed for a brief less than 90 minutes away (refreshTarget already skips to the next morning).
+        guard settings.enabled, let fire, fire.timeIntervalSinceNow >= Self.refreshLead else { return }
         let request = BGAppRefreshTaskRequest(identifier: id)
         request.earliestBeginDate = max(Date().addingTimeInterval(15 * 60), fire.addingTimeInterval(-90 * 60))
         try? BGTaskScheduler.shared.submit(request)

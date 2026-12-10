@@ -69,8 +69,11 @@ final class NoticesData: ObservableObject {
             AcademicCompanion.shared.update(AcademicBriefingBuild.make(feed: v, account: native.account, role: native.role, english: native.english))
             AcademicCompanion.shared.updateLive(upcoming: v.upcoming, english: native.english)
             AcademicAssistant.shared.record(feed: v, at: savedAt ?? Date())
+            // The account this reading belongs to: if someone signs out or another account signs in while the projects
+            // load, nothing of this one is indexed for the next.
+            guard let account = native.account else { return }
             await ProjectsData.shared.load()
-            guard native.isSignedIn else { return }
+            guard native.isSignedIn, native.account == account else { return }
             AcademicCompanion.shared.index(AcademicSpot.items(from: v, projects: ProjectsData.shared.projects, english: native.english))
         }
     }

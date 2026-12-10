@@ -233,6 +233,27 @@ final class AcademicBriefTests: XCTestCase {
         XCTAssertTrue(AcademicBrief.compose(f, at: at(9, 19), english: false, withAttention: false, calendar: calendar).hasPrefix("مساء الخير"))
     }
 
+    func testOldNumbersAreNeverStatedAsToday() {
+        // Numbers read at 07:00 on the 9th, with two deadlines on the 10th and attention pending.
+        let f = facts([AcademicBriefDue(due: at(10, 12), hasTime: true), AcademicBriefDue(due: at(10, 15), hasTime: true)], attention: 2)
+        // The next morning (24 h later): still fresh, counts and attention are said.
+        XCTAssertEqual(AcademicBrief.notification(f, at: at(10, 7), first: true, english: false, calendar: calendar),
+                       "صباح الخير — عندك مهمتان مستحقتان اليوم، أقربها الساعة 12:00 م. عنصران يحتاجان انتباهك.")
+        // A later morning in the schedule: fresh numbers but not the next brief, so no attention.
+        XCTAssertFalse(AcademicBrief.notification(f, at: at(10, 7), first: false, english: false, calendar: calendar).contains("انتباهك"))
+        // More than 36 h old at that morning: no counts at all, only a hedged line.
+        let late = AcademicBrief.notification(f, at: at(10, 19, 1), first: true, english: false, calendar: calendar)
+        XCTAssertEqual(late, "مساء الخير — افتح أكاديمك لترى ما يستحق اليوم.")
+        for stale in [at(11, 7), at(15, 7)] {
+            let ar = AcademicBrief.notification(f, at: stale, first: true, english: false, calendar: calendar)
+            XCTAssertEqual(ar, "صباح الخير — افتح أكاديمك لترى ما يستحق اليوم.")
+            XCTAssertNil(ar.rangeOfCharacter(from: .decimalDigits), "no number from old data")
+            XCTAssertEqual(AcademicBrief.notification(f, at: stale, first: false, english: true, calendar: calendar),
+                           "Good morning — Open AcademicOS to see what is due today.")
+        }
+        XCTAssertEqual(AcademicBrief.freshFor, 36 * 3600)
+    }
+
     func testFactsComeFromTheSameDeadlinesAsTheWidget() {
         let now = at(9, 7)
         let feed = APNoticeFeed(

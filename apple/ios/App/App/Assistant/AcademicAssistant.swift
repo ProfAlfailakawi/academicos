@@ -72,9 +72,8 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
 
     func brief(at fire: Date, first: Bool) -> (title: String, body: String)? {
         guard let facts = AcademicBrief.load(account: native.account) else { return nil }
-        // What needs attention changes by the hour: it is said only for the next morning, and only from recent numbers.
-        let fresh = first && fire.timeIntervalSince(facts.updatedAt) < 36 * 3600
-        return (AcademicBrief.title(english: english), AcademicBrief.compose(facts, at: fire, english: english, withAttention: fresh))
+        // Stale numbers (older than 36 h at that morning) become a hedged line; attention only for the next morning.
+        return (AcademicBrief.title(english: english), AcademicBrief.notification(facts, at: fire, first: first, english: english))
     }
 
     func refreshForBrief() async {

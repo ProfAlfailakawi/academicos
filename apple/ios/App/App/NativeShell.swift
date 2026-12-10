@@ -814,7 +814,7 @@ final class ShellHostingController: UIHostingController<ShellRoot> {
 // MARK: - Menu bar (Mac) and keyboard shortcuts (iPad, Mac)
 
 /// «انتقال» in the Mac menu bar, also listed when ⌘ is held on an iPad keyboard: ⌘1…⌘7 for the
-/// teacher's destinations, ⌘K for quick search. Rebuilt whenever the destinations change.
+/// teacher's destinations, ⌘K for the assistant and ⌘F for quick search. Rebuilt whenever the destinations change.
 @MainActor
 enum ShellMenu {
     static let identifier = UIMenu.Identifier(ShellBrand.menuID)

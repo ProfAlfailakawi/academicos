@@ -1,8 +1,13 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 // MARK: - The assistant sheet (shared kit: copy as it is; the app supplies an AssistantHost)
 //
-// Text and cards only: nothing is spoken, nothing plays. The first card is the app's «ملخص اليوم». A read-only answer
+// Text and cards only: nothing is spoken or played by the app (VoiceOver, when the person runs it, reads new cards). The first card is the app's «ملخص اليوم». A read-only answer
 // shows at once; a screen opens only when its button is tapped; a change shows what will happen and runs only after
 // «تأكيد», with «إلغاء» beside it. What the person types stays on the device.
 
@@ -67,7 +72,7 @@ final class AssistantSession: ObservableObject {
             let matcher = AssistantMatcher(actions: host.actions(), destinations: host.destinations())
             let result = await AssistantEngine.plan(for: text, matcher: matcher)
             lastEngine = result.engine
-            if let plan = result.plan { entries.append(.card(await host.card(for: plan))) } else { entries.append(.card(notUnderstood())) }
+            if let plan = result.plan { add(await host.card(for: plan)) } else { add(notUnderstood()) }
             busy = false
         }
     }
@@ -80,7 +85,7 @@ final class AssistantSession: ObservableObject {
         entries.append(.said(UUID(), action.chip(english: english)))
         busy = true
         Task {
-            entries.append(.card(await host.card(for: plan)))
+            add(await host.card(for: plan))
             busy = false
         }
     }
@@ -95,9 +100,26 @@ final class AssistantSession: ObservableObject {
         Task {
             let result = await host.perform(checked)
             decisions[card.id] = .confirmed
-            entries.append(.card(result))
+            add(result)
             if result.tone == .done { KitHaptics.success() } else if result.tone == .problem { KitHaptics.error() }
         }
+    }
+
+    /// A new card joins the conversation, and VoiceOver reads it out (title, then text) without moving focus.
+    private func add(_ card: AssistantCard) {
+        entries.append(.card(card))
+        Self.announce(card.text.isEmpty ? card.title : card.title + ". " + card.text)
+    }
+
+    static func announce(_ text: String) {
+        #if os(iOS)
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: text)
+        #elseif os(macOS)
+        guard let window = NSApp.keyWindow else { return }
+        NSAccessibility.post(element: window, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        #endif
     }
 
     func cancel(_ card: AssistantCard) {
@@ -147,6 +169,7 @@ struct AssistantSheet: View {
                                               onOpen: open, onConfirm: { _ in }, onCancel: { _ in })
                         } else {
                             ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+                                .accessibilityLabel(say("يُعدّ ملخص اليوم", "Preparing today's brief"))
                         }
                         ForEach(session.entries) { entry in
                             switch entry {
@@ -160,6 +183,7 @@ struct AssistantSheet: View {
                         }
                         if session.busy {
                             ProgressView().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+                                .accessibilityLabel(say("يعمل على طلبك", "Working on your request"))
                         }
                         Color.clear.frame(height: 1).id("end")
                     }
@@ -234,7 +258,7 @@ struct AssistantSheet: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(KitTheme.accent)
-                .disabled(session.draft.trimmingCharacters(in: .whitespaces).isEmpty || session.busy)
+                .disabled(session.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || session.busy)
                 .accessibilityLabel(say("إرسال", "Send"))
             }
             .padding(.horizontal, 16)
@@ -307,6 +331,7 @@ struct AssistantCardView: View {
                 Text(card.title)
                     .font(KitTheme.headline())
                     .foregroundStyle(KitTheme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
             }
             if !card.text.isEmpty {
@@ -363,7 +388,8 @@ struct AssistantCardView: View {
         if let target = row.target {
             Button { onOpen(target) } label: { content }.buttonStyle(.plain)
         } else {
-            content
+            // One element for VoiceOver: "title, detail".
+            content.accessibilityElement(children: .combine)
         }
     }
 

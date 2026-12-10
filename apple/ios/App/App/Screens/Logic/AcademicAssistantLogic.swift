@@ -237,6 +237,22 @@ enum AcademicBrief {
         return text
     }
 
+    /// Numbers older than this are not stated as today's: deadlines may have been added, moved or handed in since.
+    static let freshFor: TimeInterval = 36 * 3600
+
+    /// The notification's text for the brief due at `fire`. Counts are said only while the kept numbers are fresh for that
+    /// morning; otherwise a hedged line that sends the person to the app, never stale numbers. What needs attention changes
+    /// by the hour, so it is said only for the very next brief.
+    static func notification(_ facts: AcademicBriefFacts, at fire: Date, first: Bool, english: Bool, calendar: Calendar = .current) -> String {
+        guard fire.timeIntervalSince(facts.updatedAt) <= freshFor else { return stale(at: fire, english: english, calendar: calendar) }
+        return compose(facts, at: fire, english: english, withAttention: first, calendar: calendar)
+    }
+
+    static func stale(at fire: Date, english: Bool, calendar: Calendar = .current) -> String {
+        greeting(hour: calendar.component(.hour, from: fire), english: english) + " — "
+            + (english ? "Open AcademicOS to see what is due today." : "افتح أكاديمك لترى ما يستحق اليوم.")
+    }
+
     static func title(english: Bool) -> String { english ? "Today's brief" : "ملخص اليوم" }
 
     // MARK: Kept on this device

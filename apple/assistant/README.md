@@ -12,7 +12,7 @@ user data anywhere new. First used in أكاديمك (`apple/ios/App`, `apple/ma
 | `AssistantCore.swift` | Types: `AssistantAction` (id, kind answer/open/change, words, phrases, required params), `AssistantPlan`, `AssistantCard`, `AssistantTarget`. `AssistantMatcher`: the deterministic matcher (scores words and phrases, picks a screen, reads a time) and `validate(_:)`, which every plan passes before anything runs. `AssistantBriefSettings`. |
 | `AssistantEngine.swift` | Chooses the engine at run time: Apple's on-device Foundation Models with one tool whose argument schema is the allow-list (anyOf ids/screens), only when the model is available **and** supports the text's language; otherwise the matcher. Model output is validated by the same `validate`. 6 s timeout, then rules. |
 | `AssistantView.swift` | `AssistantHost` protocol, `AssistantSession`, `AssistantSheet` (text field, chips, cards, «تأكيد» / «إلغاء» for changes). Uses the family Kit tokens (`KitTheme`, `KitMotion`, `KitPress`). |
-| `AssistantBrief.swift` | `AssistantBriefCenter`: permission, user time (default 7:00), the next seven mornings as local notifications, background refresh (BGAppRefreshTask) before the first one, `forget()` on sign-out. `AssistantBriefControls`: toggle + time picker for a settings screen. |
+| `AssistantBrief.swift` | `AssistantBriefCenter`: permission, user time (default 7:00), the next seven mornings as local notifications (one request id per day, `assistant.brief.yyyy-MM-dd`; reschedules are serialized, the newest wins), background refresh (BGAppRefreshTask) at least 90 min before the next brief, `forget()` on sign-out (cancels any reschedule in flight first). `AssistantBriefControls`: toggle + time picker for a settings screen. |
 
 The kit depends only on SwiftUI, UserNotifications, BackgroundTasks (iOS) and the app's existing Kit design tokens.
 
@@ -22,11 +22,12 @@ The kit depends only on SwiftUI, UserNotifications, BackgroundTasks (iOS) and th
    screens, state). Example: `apple/ios/App/App/Screens/Logic/AcademicAssistantLogic.swift` (`AcademicAssistantCatalog`).
    Mark every action that changes something as `.change`: it only runs after «تأكيد».
 2. **The brief's words** (pure): facts kept without titles or personal text, and a composer for no data / one / many.
+   Numbers older than 36 h at the brief's time are not stated; a hedged line sends the person to the app instead.
    Example: `AcademicBrief` in the same file.
 3. **A host** conforming to `AssistantHost` and `AssistantBriefSource`: builds cards from the app's own data (never from
    model text), performs confirmed changes, and opens places only through the shell's validated paths. Example:
    `apple/ios/App/App/Assistant/AcademicAssistant.swift`.
-4. **Entry points**: a row in «المزيد» (and the iPad/Mac sidebar), ⌘K, an App Shortcut (`OpenAcademicAssistantIntent`), optionally
+4. **Entry points**: a row in «المزيد» and the iPad sidebar, an item in the Mac Go menu, ⌘K, an App Shortcut (`OpenAcademicAssistantIntent`), optionally
    a Control. Present the sheet with `AssistantSheet(host:briefFooter:)`.
 5. **Wiring**: in `didFinishLaunching` set `AssistantBriefCenter.shared.source` and call
    `registerBackgroundRefresh(id:)`; add the id to `BGTaskSchedulerPermittedIdentifiers` and `fetch` to

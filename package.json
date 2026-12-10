@@ -13,7 +13,8 @@
     "fast-uri": "^3.1.7",
     "@grpc/grpc-js": "^1.14.5",
     "braces": "^3.0.3",
-    "@opentelemetry/core": "^2.8.0"
+    "@opentelemetry/core": "^2.8.0",
+    "tar": "^8.0.2"
   },
   "scripts": {
     "dev": "tsx server.ts",

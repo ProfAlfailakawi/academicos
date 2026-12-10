@@ -42,7 +42,7 @@ enum AcademicAssistantCatalog {
             id: brief, kind: .answer, chipArabic: "ملخص اليوم", chipEnglish: "Today's brief", symbol: "sun.max",
             words: ["ملخص": 1.5, "ملخصي": 1.5, "اليوم": 0.7, "يومي": 0.6, "summary": 1.5, "brief": 1.2, "overview": 1.2, "today": 0.7],
             phrases: ["ملخص اليوم", "شنو عندي اليوم", "وش عندي اليوم", "ايش عندي اليوم", "شو عندي اليوم", "ماذا لدي اليوم",
-                      "شلون يومي", "what do i have today", "whats on today", "what is on today", "my day", "todays brief", "brief me"],
+                      "شلون يومي", "what do i have today", "what's on today", "what is on today", "my day", "today's brief", "brief me"],
             summary: "A short written summary of today: tasks due today, the next deadline, what needs attention.",
             suggested: true))
 
@@ -51,17 +51,18 @@ enum AcademicAssistantCatalog {
             words: ["يحتاجني": 2.0, "يحتاج": 1.2, "تحتاج": 1.2, "انتباه": 1.2, "انتباهي": 1.2, "مطلوب": 1.2, "متاخر": 1.0,
                     "عاجل": 1.0, "ينتظرني": 1.2, "need": 1.5, "attention": 1.2, "pending": 1.2, "urgent": 1.0, "overdue": 1.0],
             phrases: ["ما الذي يحتاجني", "ما يحتاجني", "شنو يبي مني", "وش يبي مني", "وش المطلوب مني", "شنو المطلوب مني",
-                      "ايش المطلوب مني", "what needs me", "what needs my attention", "whats pending", "anything urgent"],
+                      "ايش المطلوب مني", "what needs me", "what needs my attention", "what's pending", "anything urgent"],
             summary: "What needs the person now: decisions, risks, notices and deadlines that ask for action.",
             suggested: true))
 
         out.append(AssistantAction(
             id: deadlines, kind: .answer, chipArabic: "مواعيدي", chipEnglish: "My deadlines", symbol: "calendar",
             words: ["مواعيد": 1.6, "موعد": 1.5, "تسليم": 1.3, "ديدلاين": 1.6, "متى": 0.6, "باقي": 0.6, "واجب": 0.6, "واجبات": 0.6,
-                    "تكليف": 0.6, "تكاليف": 0.6, "قادم": 0.4, "اسبوع": 0.4, "تقويم": 0.8,
-                    "deadline": 1.6, "due": 1.3, "upcoming": 1.0, "submission": 1.0, "calendar": 0.8, "when": 0.5, "week": 0.4],
+                    "تكليف": 0.6, "تكاليف": 0.6, "قادم": 0.4, "اسبوع": 0.4, "تقويم": 0.8, "مهمه": 1.0, "مهام": 1.0,
+                    "deadline": 1.6, "due": 1.3, "upcoming": 1.0, "submission": 1.0, "calendar": 0.8, "when": 0.5, "week": 0.4,
+                    "task": 1.0, "assignment": 0.6],
             phrases: ["متى التسليم", "متى موعد التسليم", "كم باقي على التسليم", "وش عندي هالاسبوع", "شنو عندي هالاسبوع",
-                      "whats due", "what is due", "when is it due", "my deadlines"],
+                      "what's due", "what is due", "when is it due", "my deadlines"],
             summary: "The upcoming deadlines, nearest first.",
             suggested: true))
 
@@ -77,7 +78,7 @@ enum AcademicAssistantCatalog {
             out.append(AssistantAction(
                 id: projects, kind: .answer, chipArabic: "مشاريعي", chipEnglish: "My projects", symbol: "folder",
                 words: ["مشروع": 1.5, "مشاريع": 1.5, "مشاريعي": 1.5, "project": 1.5],
-                phrases: ["مشاريعي", "my projects"],
+                phrases: [],
                 summary: "The person's projects with their next step.",
                 suggested: true))
         }
@@ -118,8 +119,8 @@ enum AcademicAssistantCatalog {
             phrases: [], params: [.time], requires: [.time],
             summary: "Sets the time of the daily morning brief (and turns it on). Needs a time."))
 
-        var on = briefNames; on.merge(["شغل": 0.6, "فعل": 0.6, "تشغيل": 0.6, "ذكرني": 0.8, "يوميا": 0.6, "كل يوم": 0.6, "ملخص": 0.5,
-                                       "turn on": 0.6, "enable": 0.8, "remind": 0.8, "every day": 0.6, "daily": 0.6]) { $1 }
+        var on = briefNames; on.merge(["شغل": 1.0, "فعل": 1.0, "تشغيل": 1.0, "ذكرني": 0.8, "يوميا": 0.6, "كل يوم": 0.6, "ملخص": 0.5,
+                                       "turn on": 1.0, "enable": 1.0, "remind": 0.8, "every day": 0.6, "daily": 0.6]) { $1 }
         out.append(AssistantAction(
             id: briefOn, kind: .change, chipArabic: "شغّل ملخص الصباح", chipEnglish: "Turn on the morning brief", symbol: "sunrise",
             words: on,
@@ -215,7 +216,7 @@ enum AcademicBrief {
     /// The brief for `moment` (the time it is read or delivered): the greeting, today's tasks (and the earliest one's time),
     /// or the nearest deadline, then what needs attention when those numbers are fresh for that moment.
     static func compose(_ facts: AcademicBriefFacts, at moment: Date, english: Bool, withAttention: Bool, calendar: Calendar = .current) -> String {
-        let dues = facts.dues.filter { $0.due > moment }
+        let dues = facts.dues.filter { $0.due > moment }.sorted { $0.due < $1.due }
         let today = dues.filter { calendar.isDate($0.due, inSameDayAs: moment) }
         var first: String
         if !today.isEmpty {

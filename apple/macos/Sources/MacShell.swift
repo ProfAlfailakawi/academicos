@@ -154,8 +154,11 @@ final class ShellModel: ObservableObject {
         run("window.__nativeShell && window.__nativeShell.search()")
     }
 
-    /// A destination asked for from outside the page (menu bar, ⌘ shortcut, Spotlight).
-    func open(_ id: String) { whenSignedIn { self.request = ShellRequest(id: id) } }
+    /// A destination asked for from outside the page (menu bar, ⌘ shortcut, Spotlight). The assistant is a sheet.
+    func open(_ id: String) {
+        if id == ShellScript.assistantID { AcademicAssistant.shared.present(); return }
+        whenSignedIn { self.request = ShellRequest(id: id) }
+    }
 
     func whenSignedIn(_ action: @escaping () -> Void) {
         if signedIn { action() } else { pending.append(action) }
@@ -179,8 +182,9 @@ final class ShellModel: ObservableObject {
 
 // MARK: - What lives outside the window, on the Mac
 
-/// The Mac has no widget or Live Activity target: what leaves the window here is Spotlight (the person's own deadlines
-/// and risks, erased with the account), the Dock badge and the menu bar's status (MacMenuBar.swift, in memory). No audio, no speech.
+/// The Mac has no widget or Live Activity target: what leaves the window here is Spotlight (the person's own projects,
+/// deadlines and open tasks, erased with the account), the morning brief (local notifications, off unless turned on),
+/// the Dock badge and the menu bar's status (MacMenuBar.swift, in memory). No audio, no speech.
 @MainActor
 final class AcademicCompanion {
     static let shared = AcademicCompanion()
@@ -200,9 +204,10 @@ final class AcademicCompanion {
     func updateLive(upcoming: [APUpcoming], english: Bool) {}
 
     func index(_ items: [AcademicSpotItem]) {
-        let mapped = items.prefix(60).map { i -> CSSearchableItem in
+        let mapped = items.prefix(AcademicSpot.maxProjects + AcademicSpot.maxDeadlines + AcademicSpot.maxTasks).map { i -> CSSearchableItem in
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = i.title; a.contentDescription = i.detail; a.keywords = i.keywords
+            if let due = i.due { a.dueDate = due }
             let it = CSSearchableItem(uniqueIdentifier: i.uid, domainIdentifier: Self.spotlightDomain, attributeSet: a)
             it.expirationDate = Date().addingTimeInterval(14 * 24 * 3600)
             return it
@@ -217,6 +222,7 @@ final class AcademicCompanion {
         NSApp?.dockTile.badgeLabel = nil
         MacMenuStatus.shared.set(nil)
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }
+        AcademicAssistant.shared.forget()
     }
 
     /// A Spotlight result of this app: opens its destination once the person is signed in.
@@ -226,7 +232,9 @@ final class AcademicCompanion {
               let target = AcademicSpot.target(forUID: uid) else { return }
         let shell = ShellModel.shared
         shell.whenSignedIn {
-            if let ok = AcademicLink.allowed(target.destination, among: shell.destinations.map(\.id)) { shell.open(ok) }
+            guard let ok = AcademicLink.allowed(target.destination, among: shell.destinations.map(\.id)) else { return }
+            // A project or a task opens its own page; a deadline its section.
+            if let page = target.page.flatMap(APNotices.safeTarget) { shell.open(page) } else { shell.open(ok) }
         }
     }
 }

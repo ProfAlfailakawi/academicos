@@ -17,6 +17,7 @@ extension ShellModel {
     /// A sidebar row, a menu command, a ⌘ shortcut.
     func choose(_ id: String?) {
         guard let id else { return }
+        if id == ShellScript.assistantID { AcademicAssistant.shared.present(); return }
         if id != ShellScript.accountID, id == active, AcademicNative.shared.showsNative(for: id) != nil { return }
         openDestination(id)
     }
@@ -28,6 +29,7 @@ struct MacRoot: View {
     @ObservedObject var model: ShellModel
     @ObservedObject var bridge: MacWebHost
     @ObservedObject private var native = AcademicNative.shared
+    @ObservedObject private var assistant = AcademicAssistant.shared
     @State private var visibility: NavigationSplitViewVisibility = .detailOnly
     @AppStorage("mac.sidebar.hidden") private var sidebarHidden = false
     @State private var curtain = true
@@ -79,6 +81,13 @@ struct MacRoot: View {
         .onChange(of: model.pageReady) { _, ready in if ready { lift(after: 0.25) } }
         .onChange(of: bridge.failure) { _, f in if f != nil { lift(after: 0) } }
         .onReceive(model.$request) { r in if let r { model.choose(r.id) } }
+        // «المساعد» (⌘K): text and cards; nothing changes before «تأكيد».
+        .sheet(isPresented: $assistant.shown) {
+            AssistantSheet(host: assistant, briefFooter: AnyView(AcademicBriefFooter(english: model.english)))
+                .frame(minWidth: 520, idealWidth: 580, minHeight: 560, idealHeight: 700)
+                .environment(\.locale, AcademicLocale.locale(english: model.english))
+        }
+        .onChange(of: model.signedIn) { _, signedIn in if !signedIn { assistant.shown = false } }
     }
 
     private func lift(after delay: Double) {

@@ -196,6 +196,9 @@ export function Layout() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        // Inside an Apple app build that has the native assistant, ⌘K belongs to the app (its search is ⌘F there).
+        const root = document.documentElement;
+        if (root.hasAttribute("data-native-shell") && root.hasAttribute("data-native-assistant")) return;
         event.preventDefault();
         setPaletteOpen((v) => !v);
       }

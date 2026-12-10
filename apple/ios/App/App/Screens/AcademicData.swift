@@ -63,11 +63,15 @@ final class NoticesData: ObservableObject {
             return APNoticeFeed(records: records, risks: d.0, upcoming: d.1)
         }
         native.unread = feed.value?.records.filter { ($0.readAt ?? "").isEmpty }.count ?? native.unread
-        // What leaves the app: the widget's reading and the deadlines for Spotlight (the same merged list the screen shows).
-        if let v = feed.value {
+        // What leaves the app: the widget's reading, the Live Activity, the morning brief's numbers (kept on this device),
+        // and Spotlight (the deadlines here; for a student also the projects and their open tasks).
+        if case .loaded(let v, _, let savedAt) = feed.state {
             AcademicCompanion.shared.update(AcademicBriefingBuild.make(feed: v, account: native.account, role: native.role, english: native.english))
-            AcademicCompanion.shared.index(AcademicSpot.items(from: v, english: native.english))
             AcademicCompanion.shared.updateLive(upcoming: v.upcoming, english: native.english)
+            AcademicAssistant.shared.record(feed: v, at: savedAt ?? Date())
+            await ProjectsData.shared.load()
+            guard native.isSignedIn else { return }
+            AcademicCompanion.shared.index(AcademicSpot.items(from: v, projects: ProjectsData.shared.projects, english: native.english))
         }
     }
 

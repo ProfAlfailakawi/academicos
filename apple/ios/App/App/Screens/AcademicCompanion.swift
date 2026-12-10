@@ -12,6 +12,10 @@ import UserNotifications
 final class AcademicCompanion {
     static let shared = AcademicCompanion()
     static let spotlightDomain = "academicos.data"
+    /// The person's projects, deadlines and tasks live in their own index, readable only while the device is unlocked.
+    /// (Builds before Dec 2026 wrote two generic entries to the default index; they are removed on the first indexing.)
+    private static let spotlight = CSSearchableIndex(name: "academicos.private", protectionClass: .complete)
+    private var legacySpotlightCleared = false
     private var lastBriefing: AcademicBriefing?
     private var activity: NSUserActivity?
     private var bag = Set<AnyCancellable>()
@@ -77,22 +81,30 @@ final class AcademicCompanion {
         AcademicLive.end()
         AcademicShared.clear()
         WidgetCenter.shared.reloadAllTimelines()
+        Self.spotlight.deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }
         activity?.invalidate(); activity = nil
+        AcademicAssistant.shared.forget()
     }
 
     // MARK: Spotlight (what the person's own screens already hold; the previous list goes first)
 
     func index(_ items: [AcademicSpotItem]) {
-        let mapped = items.prefix(60).map { i -> CSSearchableItem in
+        let mapped = items.prefix(AcademicSpot.maxProjects + AcademicSpot.maxDeadlines + AcademicSpot.maxTasks).map { i -> CSSearchableItem in
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = i.title; a.contentDescription = i.detail; a.keywords = i.keywords
+            if let due = i.due { a.dueDate = due }
             let it = CSSearchableItem(uniqueIdentifier: i.uid, domainIdentifier: Self.spotlightDomain, attributeSet: a)
             it.expirationDate = Date().addingTimeInterval(14 * 24 * 3600)
             return it
         }
-        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in
-            if !mapped.isEmpty { CSSearchableIndex.default().indexSearchableItems(mapped) { _ in } }
+        if !legacySpotlightCleared {
+            legacySpotlightCleared = true
+            CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }
+        }
+        let index = Self.spotlight
+        index.deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in
+            if !mapped.isEmpty { index.indexSearchableItems(mapped) { _ in } }
         }
     }
 
@@ -124,7 +136,9 @@ final class AcademicCompanion {
     /// `academicos://open/<id>` (widgets): opens a destination once the person is signed in. Unknown ids are ignored.
     func handle(url: URL) -> Bool {
         guard url.scheme == AcademicLink.scheme else { return false }
-        if let id = AcademicLink.destination(from: url) { open(id) }
+        if let id = AcademicLink.destination(from: url) {
+            if id == AcademicQuickOpen.assistant { AcademicAssistant.shared.present() } else { open(id) }
+        }
         return true
     }
 
@@ -152,12 +166,12 @@ final class AcademicCompanion {
         shell.whenSignedIn { if let ok = AcademicLink.allowed(id, among: shell.destinations.map(\.id)) { shell.open(ok) } }
     }
 
+    /// A Spotlight result: its section must be one this account has; a project or a task then opens its own page.
     private func go(_ target: AcademicSpotTarget) {
         let shell = ShellModel.shared
         shell.whenSignedIn {
             guard let ok = AcademicLink.allowed(target.destination, among: shell.destinations.map(\.id)) else { return }
-            shell.open(ok)
-            AcademicCompanion.afterOpen(target)
+            if let page = target.page.flatMap(APNotices.safeTarget) { shell.open(page) } else { shell.open(ok) }
         }
     }
 }
@@ -177,9 +191,3 @@ extension AcademicNotify {
     }
 }
 
-// MARK: What a Spotlight result opens beyond the destination
-
-extension AcademicCompanion {
-    /// A deadline opens the calendar and a risk opens the projects; the page itself shows the detail.
-    static func afterOpen(_ target: AcademicSpotTarget) {}
-}

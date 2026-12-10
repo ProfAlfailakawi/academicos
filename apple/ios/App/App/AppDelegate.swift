@@ -11,6 +11,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if #available(iOS 17.0, *) { try? Tips.configure() }
         // Widget buttons, Control Center controls and Siri open sections through the same validated link as a widget tap.
         AcademicIntentRouter.handler = { id in _ = AcademicCompanion.shared.handle(url: AcademicLink.url(id)) }
+        // The morning brief: its words come from the app's data; a background refresh (registered now, as iOS requires)
+        // tries fresher data shortly before it, and the last known data is used otherwise.
+        AssistantBriefCenter.shared.source = AcademicAssistant.shared
+        AssistantBriefCenter.shared.registerBackgroundRefresh(id: AcademicAssistant.refreshTaskID)
         return true
     }
 

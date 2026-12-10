@@ -37,17 +37,54 @@ final class AcademicCompanionTests: XCTestCase {
         XCTAssertEqual(AcademicBriefingBuild.nextDeadline(daysLeft: 0, english: true), "A deadline is today or overdue")
     }
 
-    func testSpotlightHoldsGenericLabelsOnlyAndRoutesBackToThePage() {
-        let items = AcademicSpot.items(from: feed(), english: false, now: now)
-        XCTAssertEqual(items.map(\.uid), ["academicos:deadline", "academicos:risk"])
+    /// Owner's decision (Dec 10 2026): Spotlight finds the person's projects, deadlines and open tasks by their titles, each
+    /// opening its own page. Risk messages and notification text never go there.
+    func testSpotlightIndexesProjectsDeadlinesAndTasksAndOpensTheirPages() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let projects = [
+            APProject(id: "p1", title: "بحث التخرج", course: "ENG 101", finalDeadline: "2026-12-20",
+                      tasks: [APTask(id: "t1", title: "مراجعة المصادر", dueDate: "2026-12-08", status: "todo"),
+                              APTask(id: "t2", title: "مهمة منتهية", dueDate: nil, status: "done"),
+                              APTask(id: "t3", title: "  ", dueDate: nil),
+                              APTask(id: "../t4", title: "مسار غريب", dueDate: nil)]),
+            APProject(id: "p2", title: "مشروع قديم", status: "completed", tasks: [APTask(id: "t9", title: "لا تظهر", dueDate: nil)]),
+            APProject(id: "bad id", title: "معرّف غير آمن"),
+        ]
+        var f = feed()
+        f.upcoming = [APUpcoming(id: "u1", title: "ورقة نهائية", date: "2026-12-09T08:00:00.000Z", projectId: "p1"),
+                      APUpcoming(id: "u0", title: "اختبار قصير", date: "2026-12-07"),
+                      APUpcoming(id: "bad/id", title: "x", date: "2026-12-09T08:00:00.000Z"),
+                      APUpcoming(id: "old", title: "فات", date: "2026-12-01")]
+        let items = AcademicSpot.items(from: f, projects: projects, english: false, now: now, calendar: utc)
+        XCTAssertEqual(items.map(\.uid), ["academicos:project:p1", "academicos:project:p2", "academicos:due:u0",
+                                          "academicos:due:u1:p1", "academicos:task:p1:t1"])
+        XCTAssertEqual(items.map(\.title), ["بحث التخرج", "مشروع قديم", "اختبار قصير", "ورقة نهائية", "مراجعة المصادر"])
+        XCTAssertEqual(items[0].detail, "مشروع · ENG 101 · التسليم بعد 14 يومًا")
+        XCTAssertEqual(items[1].detail, "مشروع · مكتمل")
+        XCTAssertEqual(items[2].detail, "موعد تسليم · غدًا")
+        XCTAssertEqual(items[3].detail, "موعد تسليم · بعد 3 أيام")
+        XCTAssertEqual(items[4].detail, "مهمة في بحث التخرج · بعد يومين")
+        XCTAssertNil(items[1].due, "a completed project has no due date in Spotlight")
         let text = items.map { $0.title + " " + $0.detail + " " + $0.keywords.joined(separator: " ") }.joined(separator: " ")
-        for secret in ["مشروع تجريبي", "ورقة", "خطر", "p9", "u1"] { XCTAssertFalse(text.contains(secret), "no title or risk text in Spotlight: \(secret)") }
+        for kept in ["خطر", "مهمة منتهية", "لا تظهر", "مسار غريب", "معرّف غير آمن", "فات"] { XCTAssertFalse(text.contains(kept), kept) }
+        let english = AcademicSpot.items(from: f, projects: projects, english: true, now: now, calendar: utc)
+        XCTAssertEqual(english[0].detail, "Project · ENG 101 · due in 14 days")
+        XCTAssertEqual(english[2].detail, "Deadline · tomorrow")
+
+        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:project:p1"), AcademicSpotTarget(destination: "/app/projects", page: "/app/project/p1"))
+        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:task:p1:t1"), AcademicSpotTarget(destination: "/app/projects", page: "/app/project/p1"))
+        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:due:u1:p1"), AcademicSpotTarget(destination: "/app/calendar", page: "/app/project/p1"))
+        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:due:u0"), AcademicSpotTarget(destination: "/app/calendar"))
+        // What older builds indexed still opens its section.
         XCTAssertEqual(AcademicSpot.target(forUID: "academicos:deadline")?.destination, "/app/calendar")
         XCTAssertEqual(AcademicSpot.target(forUID: "academicos:risk")?.destination, "/app/projects")
-        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:deadline:u1")?.destination, "/app/calendar", "an entry an older build indexed still opens")
+        XCTAssertEqual(AcademicSpot.target(forUID: "academicos:deadline:u1")?.destination, "/app/calendar")
         XCTAssertEqual(AcademicSpot.target(forUID: "academicos:risk:p9")?.destination, "/app/projects")
-        XCTAssertNil(AcademicSpot.target(forUID: "academicos:risk:../x"))
-        XCTAssertNil(AcademicSpot.target(forUID: "other:deadline:u1"))
+        for bad in ["academicos:risk:../x", "academicos:project:../x", "academicos:project:p1/../../admin", "academicos:task:p1",
+                    "academicos:project", "academicos:other:p1", "other:project:p1"] {
+            XCTAssertNil(AcademicSpot.target(forUID: bad), bad)
+        }
     }
 
     func testHandoffIsTheSectionOnlyAndSameOrigin() {

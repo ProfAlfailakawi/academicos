@@ -67,6 +67,21 @@ struct OpenAcademicProjectsIntent: AppIntent {
     }
 }
 
+/// «المساعد»: the assistant sheet. Text and cards only (nothing is spoken), and nothing changes before «تأكيد» there.
+@available(iOS 16.0, *)
+struct OpenAcademicAssistantIntent: AppIntent {
+    static let title: LocalizedStringResource = "المساعد في أكاديمك"
+    static let description = IntentDescription("يفتح المساعد: اكتب طلبك فيظهر الجواب بطاقات، ولا يتغيّر شيء قبل أن تضغط «تأكيد».")
+    static var openAppWhenRun: Bool { true }
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
+
+    func perform() async throws -> some IntentResult {
+        await MainActor.run { AcademicIntentRouter.open(AcademicQuickOpen.assistant) }
+        return .result()
+    }
+}
+
 /// «حلّل واجبًا»: the page where a new assignment is added (only where the account has it). Nothing is uploaded by itself.
 @available(iOS 16.0, *)
 struct OpenAcademicUploadIntent: AppIntent {

@@ -117,13 +117,21 @@ struct AssistantSheet: View {
     @StateObject private var session: AssistantSession
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var typing: Bool
     /// Extra rows under the brief card (the brief's switch and time).
     private let briefFooter: AnyView?
+    /// Debug builds only (screenshots): a request typed as soon as the sheet opens.
+    private let firstRequest: String?
 
-    init(host: AssistantHost, briefFooter: AnyView? = nil) {
+    init(host: AssistantHost, briefFooter: AnyView? = nil, firstRequest: String? = nil) {
         _session = StateObject(wrappedValue: AssistantSession(host: host))
         self.briefFooter = briefFooter
+        #if DEBUG
+        self.firstRequest = firstRequest
+        #else
+        self.firstRequest = nil
+        #endif
     }
 
     private var english: Bool { session.english }
@@ -147,7 +155,7 @@ struct AssistantSheet: View {
                             case .card(let card):
                                 AssistantCardView(card: card, decision: session.decisions[card.id], english: english, footer: nil,
                                                   onOpen: open, onConfirm: session.confirm, onCancel: session.cancel)
-                                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
                             }
                         }
                         if session.busy {
@@ -158,11 +166,11 @@ struct AssistantSheet: View {
                     .padding(16)
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)
-                    .animation(.easeOut(duration: 0.22), value: session.entries)
+                    .animation(KitMotion.animation(KitMotion.quick, reduce: reduceMotion), value: session.entries)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: session.entries.count) { _ in
-                    withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo("end", anchor: .bottom) }
+                    withAnimation(KitMotion.animation(KitMotion.quick, reduce: reduceMotion)) { proxy.scrollTo("end", anchor: .bottom) }
                 }
             }
             .background(KitBackdrop().ignoresSafeArea())
@@ -183,6 +191,7 @@ struct AssistantSheet: View {
         .task {
             await session.start()
             await AssistantBriefCenter.shared.readPermission()
+            if let firstRequest, session.entries.isEmpty { session.draft = firstRequest; session.send() }
             // With a keyboard at hand (iPad, Mac) the field is ready at once; on iPhone the brief stays in view.
             if sizeClass == .regular { typing = true }
         }
@@ -192,15 +201,19 @@ struct AssistantSheet: View {
         VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    // Suggestions are neutral: the one action in the app's colour is sending (or «تأكيد» on a card).
                     ForEach(session.chips) { action in
                         Button { session.choose(action) } label: {
                             Label(action.chip(english: english), systemImage: action.symbol)
                                 .font(.subheadline.weight(.medium))
-                                .padding(.horizontal, 12).padding(.vertical, 7)
-                                .background(Capsule().fill(KitTheme.accent.opacity(0.12)))
-                                .foregroundStyle(KitTheme.accent)
+                                .foregroundStyle(KitTheme.textPrimary)
+                                .padding(.horizontal, KitTheme.Space.m).padding(.vertical, KitTheme.Space.s)
+                                .background(Capsule().fill(KitTheme.surface))
+                                .overlay(Capsule().strokeBorder(KitTheme.separator, lineWidth: 0.8))
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(KitPress())
                         .disabled(session.busy)
                     }
                 }
@@ -211,11 +224,13 @@ struct AssistantSheet: View {
                     .focused($typing)
                     .submitLabel(.send)
                     .onSubmit { session.send() }
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(KitTheme.surface))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(KitTheme.separator, lineWidth: 0.8))
+                    .padding(.horizontal, KitTheme.Space.m).padding(.vertical, KitTheme.Space.m)
+                    .background(RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous).fill(KitTheme.surface))
+                    .overlay(RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous).strokeBorder(KitTheme.separator, lineWidth: 0.8))
                 Button { session.send() } label: {
                     Image(systemName: "arrow.up.circle.fill").font(.system(size: 32))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(KitTheme.accent)
@@ -253,7 +268,7 @@ struct AssistantBubble: View {
             .font(.body)
             .foregroundStyle(.white)
             .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(KitTheme.accent))
+            .background(RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous).fill(KitTheme.brand))
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.leading, 48)
             .accessibilityLabel(text)
@@ -342,7 +357,8 @@ struct AssistantCardView: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, KitTheme.Space.s)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
         if let target = row.target {
             Button { onOpen(target) } label: { content }.buttonStyle(.plain)
@@ -354,10 +370,12 @@ struct AssistantCardView: View {
     @ViewBuilder private var linkButtons: some View {
         ForEach(card.links) { link in
             Button { onOpen(link.target) } label: {
-                Text(link.title).font(.subheadline.weight(.semibold)).padding(.horizontal, 4)
+                Text(link.title).font(.subheadline.weight(.semibold)).padding(.horizontal, KitTheme.Space.xs)
+                    .frame(minHeight: 32)
             }
             .buttonStyle(.bordered)
-            .tint(KitTheme.accent)
+            .tint(KitTheme.textPrimary)
+            .frame(minHeight: 44)
         }
     }
 
@@ -369,7 +387,8 @@ struct AssistantCardView: View {
                     Text(say("تأكيد", "Confirm")).font(.body.weight(.semibold)).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(KitTheme.accent)
+                // The brand colour in both appearances: white text stays readable in dark mode too.
+                .tint(KitTheme.brand)
                 Button { onCancel(card) } label: {
                     Text(say("إلغاء", "Cancel")).font(.body.weight(.semibold)).frame(maxWidth: .infinity)
                 }

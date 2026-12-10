@@ -6,3 +6,5 @@
 "My projects in ${applicationName}" = "مشاريعي في ${applicationName}";
 "Analyze an assignment in ${applicationName}" = "حلّل واجبًا في ${applicationName}";
 "Open ${screen} in ${applicationName}" = "افتح ${screen} في ${applicationName}";
+"Ask ${applicationName}" = "اسأل ${applicationName}";
+"Open the ${applicationName} assistant" = "افتح مساعد ${applicationName}";

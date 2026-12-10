@@ -73,9 +73,10 @@ enum AcademicLiveBuild {
 //
 // Owner's decision (Dec 10 2026, «بحث واحد عبر التطبيقات»): Spotlight shows the person's own projects, deadlines and open
 // tasks by their titles, each opening its page. What stays out: risk messages, grades, notification text, people's names.
-// The index is protected (NSFileProtectionComplete on iOS: unreadable while the device is locked), every entry expires
-// after 14 days, the list is replaced whenever the data changes, and signing out or switching account removes it all
-// (AcademicCompanion.forget). Pure Foundation: apple/NativeTests runs this very file.
+// On iPhone and iPad the entries live in the app's own index, readable only while the device is unlocked; every entry
+// expires after 14 days, the list is replaced whenever the data changes, and signing out or switching account removes it
+// all (AcademicCompanion.forget). Dates are read as the Live Activity reads them (a date alone = the end of that day).
+// Pure Foundation: apple/NativeTests runs this very file.
 
 struct AcademicSpotItem: Equatable {
     var uid: String
@@ -124,20 +125,21 @@ enum AcademicSpot {
             let title = p.title.trimmingCharacters(in: .whitespacesAndNewlines)
             var parts = [english ? "Project" : "مشروع"]
             if !p.course.isEmpty { parts.append(p.course) }
+            let final = p.finalDeadline.flatMap { AcademicLiveBuild.moment($0, calendar: calendar)?.due }
             if p.isCompleted { parts.append(english ? "completed" : "مكتمل") }
-            else if let d = p.finalDate, let w = when(d, now: now, english: english, calendar: calendar) {
+            else if let d = final, let w = when(d, now: now, english: english, calendar: calendar) {
                 parts.append((english ? "due " : "التسليم ") + w)
             }
             out.append(AcademicSpotItem(uid: prefix + "project:" + p.id, title: title.isEmpty ? parts[0] : title,
                                         detail: parts.joined(separator: " · "),
                                         keywords: [brand, english ? "project" : "مشروع", p.course].filter { !$0.isEmpty },
-                                        due: p.isCompleted ? nil : p.finalDate))
+                                        due: p.isCompleted ? nil : final))
         }
 
         // Deadlines still ahead, nearest first.
         let ahead = feed.upcoming.prefix(120).compactMap { u -> (APUpcoming, Date)? in
-            guard AcademicIDs.isSafe(u.id), let d = APDate.parse(u.date), d > now else { return nil }
-            return (u, d)
+            guard AcademicIDs.isSafe(u.id), let m = AcademicLiveBuild.moment(u.date, calendar: calendar), m.due > now else { return nil }
+            return (u, m.due)
         }.sorted { $0.1 < $1.1 }
         for (u, d) in ahead.prefix(maxDeadlines) {
             let project = u.projectId.flatMap { AcademicIDs.isSafe($0) ? $0 : nil }
@@ -156,7 +158,7 @@ enum AcademicSpot {
             for t in p.tasks where tasks < maxTasks && isOpen(t) && AcademicIDs.isSafe(t.id) {
                 let title = t.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !title.isEmpty else { continue }
-                let due = APDate.parse(t.dueDate)
+                let due = t.dueDate.flatMap { AcademicLiveBuild.moment($0, calendar: calendar)?.due }
                 var parts = [english ? "Task" : "مهمة"]
                 if !p.title.isEmpty { parts[0] += english ? " in \(p.title)" : " في \(p.title)" }
                 if let due, let w = when(due, now: now, english: english, calendar: calendar) { parts.append(w) }

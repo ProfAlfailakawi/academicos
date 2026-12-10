@@ -12,6 +12,7 @@ struct AcademicWidgetsBundle: WidgetBundle {
         if #available(iOS 18.0, *) {
             AcademicNeedsControl()
             AcademicCalendarControl()
+            AcademicAssistantControl()
         }
     }
 }
@@ -202,5 +203,21 @@ struct AcademicCalendarControl: ControlWidget {
         }
         .displayName("مواعيدي")
         .description("يفتح تقويم مواعيدك في أكاديمك.")
+    }
+}
+
+/// Control Center, Lock Screen and Action button: the assistant sheet. Nothing shows anywhere until the person adds it,
+/// so the app's own screens stay as they are.
+@available(iOS 18.0, *)
+struct AcademicAssistantControl: ControlWidget {
+    static let kind = "com.dralfailakawi.academicos.assistant-control"
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenAcademicAssistantIntent()) {
+                Label("اسأل أكاديمك", systemImage: "text.bubble")
+            }
+        }
+        .displayName("اسأل أكاديمك")
+        .description("يفتح المساعد في أكاديمك: اكتب طلبك وتظهر الإجابة بطاقات.")
     }
 }

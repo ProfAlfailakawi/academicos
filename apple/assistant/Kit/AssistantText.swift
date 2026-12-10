@@ -110,6 +110,8 @@ enum AssistantText {
         return out
     }()
 
+    private static let minuteWords: [String: Int] = ["fifteen": 15, "thirty": 30, "oclock": 0, "ثلاثين": 30, "وثلاثين": 30]
+
     private static let afternoonWords: Set<String> = Set(["مساء", "مسا", "المساء", "المسا", "بالليل", "الليل", "ليلا", "العصر", "عصرا", "الظهر", "ظهرا", "م", "pm", "evening", "afternoon", "night"].map(normalize))
     private static let morningWords: Set<String> = Set(["صباحا", "الصبح", "صبح", "الصباح", "صباح", "الفجر", "ص", "am", "morning"].map(normalize))
 
@@ -117,10 +119,14 @@ enum AssistantText {
     static func time(in text: String) -> (hour: Int, minute: Int)? {
         let words = normalize(text).split(separator: " ").map(String.init)
         var hour: Int?, minute = 0, index = 0
-        // «6:30», «18:05»
+        // «6:30», «18:05», «6:30pm»
         for (i, w) in words.enumerated() where hour == nil {
             let parts = w.split(separator: ":", omittingEmptySubsequences: false)
-            if parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), parts[1].count == 2 { hour = h; minute = m; index = i }
+            guard parts.count == 2, let h = Int(parts[0]), parts[0].count <= 2 else { continue }
+            let mm = parts[1].prefix(2), suffix = parts[1].dropFirst(2)
+            guard mm.count == 2, let m = Int(mm), suffix.isEmpty || suffix == "am" || suffix == "pm" else { continue }
+            hour = suffix == "pm" && h < 12 ? h + 12 : suffix == "am" && h == 12 ? 0 : h
+            minute = m; index = i
         }
         // «الساعة 7», «7am» or «سبعة»
         if hour == nil {
@@ -138,6 +144,12 @@ enum AssistantText {
         guard var h = hour else { return nil }
         let after = Array(words.dropFirst(index + 1))
         let tail = after.joined(separator: " ")
+        // «six thirty», «seven fifteen», «7 45»
+        if let next = after.first, minute == 0 {
+            if let m = minuteWords[next] { minute = m }
+            else if next.count == 2, let m = Int(next), (0...59).contains(m), next.allSatisfy(\.isASCII) { minute = m }
+            else if next == "forty", after.dropFirst().first == "five" { minute = 45 }
+        }
         // Fractions of the hour, as people say them.
         if tail.hasPrefix("ونص") || tail.hasPrefix("و نص") || tail.hasPrefix("والنصف") || tail.hasPrefix("ونصف") || words.contains("half") {
             minute = 30

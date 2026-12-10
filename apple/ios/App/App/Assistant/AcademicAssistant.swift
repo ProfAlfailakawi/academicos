@@ -14,6 +14,8 @@ import ActivityKit
 final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSource {
     static let shared = AcademicAssistant()
     typealias C = AcademicAssistantCatalog
+    /// The brief's background refresh (Info.plist: BGTaskSchedulerPermittedIdentifiers).
+    static let refreshTaskID = "com.dralfailakawi.academicos.brief-refresh"
 
     /// The sheet is on screen.
     @Published var shown = false
@@ -58,9 +60,13 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
     // MARK: Data the brief is built from (recorded whenever the notices load)
 
     /// Called by NoticesData after every reading: the brief's numbers are kept for the next mornings, which are rescheduled.
-    func record(feed: APNoticeFeed) {
+    /// `at` is when that reading came from the server (an old one kept on the device keeps its own time).
+    func record(feed: APNoticeFeed, at: Date) {
         guard let account = native.account else { return }
-        AcademicBrief.save(AcademicBrief.facts(feed: feed, account: account, english: english))
+        var facts = AcademicBrief.facts(feed: feed, account: account, english: english)
+        facts.updatedAt = min(at, Date())
+        AcademicBrief.save(facts)
+        // Rescheduled every time (cheap): the seven mornings ahead roll forward whenever the app reads the data.
         if AssistantBriefCenter.shared.settings.enabled { Task { await AssistantBriefCenter.shared.reschedule() } }
     }
 
@@ -140,8 +146,15 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
             return AssistantCard(symbol: "checkmark.circle", title: say("تم", "Done"),
                                  text: say("كل تنبيهاتك مقروءة الآن.", "All your notifications are read now."), tone: .done)
         case C.hideLive:
+            // What «إخفاء» on the card itself does (HideAcademicLiveCardIntent): this deadline's card stays hidden.
             #if canImport(ActivityKit) && os(iOS)
-            if #available(iOS 17.0, *) { _ = try? await HideAcademicLiveCardIntent().perform() }
+            if #available(iOS 16.2, *) {
+                let running = Activity<AcademicLiveAttributes>.activities
+                if let due = running.first(where: { $0.activityState == .active })?.content.state.due {
+                    UserDefaults.standard.set(AcademicLiveDismissal.token(due), forKey: AcademicLiveDismissal.key)
+                }
+                for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
+            }
             #endif
             return AssistantCard(symbol: "checkmark.circle", title: say("تم", "Done"),
                                  text: say("أُخفيت بطاقة الموعد من شاشة القفل.", "The deadline card is hidden from the Lock Screen."), tone: .done)
@@ -166,6 +179,7 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
         }
     }
 
+    /// Every place goes through the shell's own request, as a tap in «المزيد» or the sidebar would.
     func open(_ target: AssistantTarget) {
         switch target {
         case .destination(let id):
@@ -177,7 +191,7 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
             guard let safe = APNotices.safeTarget(path) else { return }
             shell.whenSignedIn { self.shell.open(safe) }
         case .search:
-            shell.whenSignedIn { self.shell.openSearch() }
+            shell.whenSignedIn { if self.shell.canSearch { self.shell.open(ShellScript.searchID) } }
         }
     }
 
@@ -245,6 +259,11 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
     }
 
     private func projectsCard() async -> AssistantCard {
+        // The list is a student's (GET /api/projects); another role's projects stay on their page.
+        guard APRole.isStudent(native.role) else {
+            return openCard(AcademicQuickOpen.projects, title: say("المشاريع", "Projects"), symbol: "folder",
+                            text: say("مشاريع حسابك في صفحتها.", "Your account's projects are on their page."))
+        }
         await ProjectsData.shared.load()
         let active = ProjectsData.shared.projects.filter { !$0.isCompleted }
         let n = active.count
@@ -255,7 +274,8 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
         let now = Date()
         card.rows = active.prefix(4).compactMap { p in
             guard let path = AcademicIDs.projectPath(p.id) else { return nil }
-            let detail = p.finalDate.flatMap { AcademicSpot.when($0, now: now, english: english) }.map { say("التسليم ", "due ") + $0 } ?? "\(p.progress)%"
+            let final = p.finalDeadline.flatMap { AcademicLiveBuild.moment($0)?.due }
+            let detail = final.flatMap { AcademicSpot.when($0, now: now, english: english) }.map { say("التسليم ", "due ") + $0 } ?? "\(p.progress)%"
             return AssistantRow(title: p.title.isEmpty ? say("مشروع", "Project") : p.title, detail: detail, target: .page(path))
         }
         if has(AcademicQuickOpen.projects) {
@@ -270,8 +290,9 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
                              links: [AssistantLink(title: say("افتح", "Open"), target: .destination(id))])
     }
 
-    private func markReadCard() -> AssistantCard {
-        let n = unread
+    private func markReadCard() -> AssistantCard { markReadCard(unread: unread) }
+
+    func markReadCard(unread n: Int) -> AssistantCard {
         guard n > 0 else {
             return AssistantCard(symbol: "checkmark.circle", title: say("لا شيء غير مقروء", "Nothing unread"),
                                  text: say("كل تنبيهاتك مقروءة.", "All your notifications are already read."), tone: .done)
@@ -330,3 +351,82 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
                       text: say("هذا غير متاح لحسابك الآن.", "This isn't available for your account right now."), tone: .warning)
     }
 }
+
+// MARK: - The brief's switch, under «ملخص اليوم» in the sheet (iPad and the Mac have no «المزيد»)
+
+struct AcademicBriefFooter: View {
+    let english: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: KitTheme.Space.s) {
+            AssistantBriefControls(english: english, title: english ? "Send me this every morning" : "أرسله لي كل صباح")
+        }
+    }
+
+    /// Under the switch in «المزيد».
+    static func note(english: Bool) -> String {
+        english ? "A short written summary of your day, as a notification at the time you choose. It is written on this device from your own data."
+                : "ملخص مكتوب قصير ليومك يصلك تنبيهًا في الوقت الذي تختاره، ويُكتب على جهازك من بياناتك."
+    }
+}
+
+#if DEBUG
+// MARK: - Screenshots only (debug builds): the sheet with fixed data, without an account
+//
+// Launch with `-assistantDemo` (brief card), `-assistantDemo confirm` (a change waiting for «تأكيد») or
+// `-assistantDemo answer` (a read-only answer). Not compiled into release builds; nothing here runs a change.
+@MainActor
+final class AcademicAssistantDemo: AssistantHost {
+    static var request: String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-assistantDemo") else { return nil }
+        return i + 1 < args.count ? args[i + 1] : ""
+    }
+
+    typealias C = AcademicAssistantCatalog
+    let english: Bool
+    init(english: Bool) { self.english = english }
+    private func say(_ ar: String, _ en: String) -> String { english ? en : ar }
+    private let screens = ["/app/dashboard", "/app/notifications", "/app/calendar", "/app/projects", "/app/upload"]
+
+    func actions() -> [AssistantAction] {
+        C.actions(C.Context(destinations: screens, canSearch: true, liveShowing: true, briefOn: true, unread: 3))
+    }
+    func destinations() -> [AssistantDestination] {
+        zip(screens, english ? ["Home", "Notifications", "Calendar", "My projects", "Upload"]
+                             : ["الرئيسية", "التنبيهات", "التقويم", "مشاريعي", "رفع واجب"]).map { AssistantDestination(id: $0, label: $1) }
+    }
+
+    func briefCard() async -> AssistantCard {
+        let cal = Calendar.current, now = Date(), today = cal.startOfDay(for: now)
+        func at(_ day: Int, _ h: Int) -> Date { cal.date(byAdding: .hour, value: day * 24 + h, to: today)! }
+        let facts = AcademicBriefFacts(account: "demo", updatedAt: now, attention: 2,
+                                       dues: [AcademicBriefDue(due: at(0, 23), hasTime: true), AcademicBriefDue(due: at(0, 22), hasTime: true)])
+        var card = AssistantCard(symbol: "sun.max", title: AcademicBrief.title(english: english),
+                                 text: AcademicBrief.compose(facts, at: at(0, 7), english: english, withAttention: true))
+        card.rows = [AssistantRow(title: say("تقرير المختبر", "Lab report"), detail: say("اليوم 10:00 م", "today 10:00 PM"), target: nil),
+                     AssistantRow(title: say("عرض مشروع التخرج", "Capstone presentation"), detail: say("اليوم 11:00 م", "today 11:00 PM"), target: nil),
+                     AssistantRow(title: say("ورقة بحثية", "Research paper"), detail: say("بعد 3 أيام", "in 3 days"), target: nil)]
+        card.links = [AssistantLink(title: say("افتح التقويم", "Open calendar"), target: .destination("/app/calendar"))]
+        return card
+    }
+
+    func card(for plan: AssistantPlan) async -> AssistantCard {
+        switch plan.action {
+        case C.markRead: return AcademicAssistant.shared.markReadCard(unread: 3)
+        case C.needs:
+            return AssistantCard(symbol: "bell.badge", title: say("ما يحتاجك الآن", "What needs you now"),
+                                 text: AcademicBriefingBuild.attention(2, english: english) + ".",
+                                 rows: [AssistantRow(title: say("تقرير المختبر", "Lab report"), detail: say("موعد", "Deadline"), target: nil),
+                                        AssistantRow(title: say("ملاحظات المشرف على الفصل الثاني", "Supervisor notes on chapter 2"),
+                                                     detail: say("قرار", "Decision"), target: nil)],
+                                 links: [AssistantLink(title: say("افتح ما يحتاجني", "Open what needs me"), target: .destination("/app/notifications"))])
+        default: return await briefCard()
+        }
+    }
+
+    func perform(_ plan: AssistantPlan) async -> AssistantCard {
+        AssistantCard(symbol: "checkmark.circle", title: say("تم", "Done"), text: say("(عرض تجريبي: لم يتغير شيء.)", "(Demo: nothing changed.)"), tone: .done)
+    }
+    func open(_ target: AssistantTarget) {}
+}
+#endif

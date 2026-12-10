@@ -83,6 +83,7 @@ struct AssistantMatcher {
         let stems = AssistantText.stems(text)
         guard !stems.isEmpty || normalized.count > 2 else { return [] }
         let named = screen(in: stems)
+        let timed = AssistantText.time(in: text) != nil
         var out: [(action: AssistantAction, score: Double, order: Int)] = []
         for (i, p) in prepared.enumerated() {
             var score = 0.0
@@ -90,8 +91,11 @@ struct AssistantMatcher {
                 score += weight
             }
             for phrase in p.phrases where normalized.contains(" " + phrase + " ") { score += 3 }
-            // A screen named in the text is what an «open» needs: «التقويم» alone opens the calendar.
-            if p.action.requires.contains(.screen), named != nil { score += 1 }
+            // A screen named in the text is what an «open» needs: «التقويم» alone opens the calendar, and «افتح التقويم»
+            // (the action's own word with a screen) is an explicit request that outweighs an answer about that screen.
+            if p.action.requires.contains(.screen), named != nil { score += score > 0 ? 4 : 1 }
+            // A time of day helps an action that needs one, but only when its own words are there too.
+            if p.action.requires.contains(.time), timed, score > 0 { score += 1 }
             if score >= 1 { out.append((p.action, score, i)) }
         }
         return out.sorted { $0.score != $1.score ? $0.score > $1.score : $0.order < $1.order }.map { ($0.action, $0.score) }

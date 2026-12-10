@@ -14,6 +14,7 @@ enum ShellText {
     static var more: String { say("المزيد", "More") }
     static var search: String { say("بحث سريع", "Quick search") }
     static var account: String { say("الحساب والإعدادات", "Account & settings") }
+    static var assistant: String { say("المساعد", "Assistant") }
     static var goMenu: String { say("انتقال", "Go") }
 }
 
@@ -58,6 +59,8 @@ enum ShellScript {
     static let moreID = "__more"
     static let accountID = "__account"
     static let searchID = "__search"
+    /// The assistant sheet (native only: never sent to the page). Same value as AcademicQuickOpen.assistant.
+    static let assistantID = "__assistant"
     /// Read at document start so a reload keeps the right chrome hidden.
     static var placement: ShellPlacement = .bare
     private static var handler: Handler?
@@ -96,6 +99,8 @@ enum ShellScript {
       var MH = window.webkit && window.webkit.messageHandlers;
       if (!MH || !MH.nativeShell) return;
       var root = document.documentElement;
+      // This build has the native assistant: the page leaves ⌘K to the app while its chrome is up (src/components/Layout.tsx).
+      root.setAttribute('data-native-assistant', '');
       // The web app publishes its own destinations (src/native/nativeNav.ts):
       //   window.__nativeNav = { items:[{id,label,badge,symbol,tab,group}], active, themePref, search }
       //   window.__nativeNavActions = { open(id), account(), search() }
@@ -172,6 +177,7 @@ enum ShellSymbols {
         case ShellScript.searchID: return "magnifyingglass"
         case ShellScript.moreID: return "ellipsis.circle"
         case ShellScript.accountID: return "person.crop.circle"
+        case ShellScript.assistantID: return "text.bubble"
         default: return ShellModel.shared.destinations.first { $0.id == id }?.symbol ?? "square.grid.2x2"
         }
     }

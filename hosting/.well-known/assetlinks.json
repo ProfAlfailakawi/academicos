@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "kw.edu.academicos.app",
+      "sha256_cert_fingerprints": [
+        "D0:63:FC:8F:C8:59:71:7F:6B:9C:D2:42:50:F1:DB:DB:A0:91:D6:AE:20:0C:AC:E8:71:35:96:F3:22:5C:44:4E",
+        "DF:5C:26:2C:8F:92:98:A9:B1:53:D0:34:D5:33:12:AB:70:AD:1E:D7:EB:C0:A4:E8:3B:C7:49:11:90:C3:C7:E3"
+      ]
+    }
+  }
+]

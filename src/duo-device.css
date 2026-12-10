@@ -184,6 +184,10 @@ html[data-device="duo"] .app-sidebar--mobile .mobile-menu-close { top: calc(.75r
     height: var(--duo-in-t); display: flex; align-items: center; pointer-events: none;
     font-size: 22px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); direction: ltr;
   }
+  /* Arabic UI: the app's Arabic name (as in the native shell and <title>), not the Latin one. */
+  html[lang="ar"][data-device="duo"][data-shell="app"] .app-shell .app-topbar::before {
+    content: "أكاديمك"; letter-spacing: 0; direction: rtl;
+  }
   html[data-device="duo"][data-shell="app"] .app-shell .mobile-dock {
     left: 0 !important; right: 0 !important; margin-inline: auto;  /* !important: see above */
     width: min(420px, calc(100% - 32px));

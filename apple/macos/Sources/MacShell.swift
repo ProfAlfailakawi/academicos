@@ -70,6 +70,7 @@ final class ShellModel: ObservableObject {
         if (dict["kind"] as? String) == "ready" {
             if !pageReady { pageReady = true }
             pushPendingTheme()
+            syncSplitSearch(force: true)
             return
         }
         AcademicNative.shared.receive(dict["data"])
@@ -96,12 +97,23 @@ final class ShellModel: ObservableObject {
         let a = dict["active"] as? String
         if a != active { active = a }
         placement = signedIn ? .split : .bare
+        syncSplitSearch()
         if !wasSignedIn && signedIn {
             pageReady = true
             let queue = pending
             pending = []
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { queue.forEach { $0() } }
         }
+    }
+
+    /// The window toolbar's «بحث» (shown whenever search is offered, beside the signed-in sidebar) stands in for
+    /// the page header's copy: one search per screen (html[data-split-search], ShellTabRail.splitSearch).
+    private var splitSearchApplied = false
+    private func syncSplitSearch(force: Bool = false) {
+        let on = ShellTabRail.splitSearch(sidebarShown: true, canSearch: canSearch, signedIn: signedIn)
+        guard force || on != splitSearchApplied else { return }
+        splitSearchApplied = on
+        run(ShellTabRail.splitSearchScript(on))
     }
 
     // MARK: Theme (auto / light / dark)

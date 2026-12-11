@@ -26,7 +26,7 @@ export function CoursePane({ course, onStudentLink, inline = false }: { course: 
   return (
     <section key={course.id} className="course-pane rounded-2xl border hairline bg-[var(--panel)] p-4" aria-label={`${course.code} · ${course.title}`}>
       {!inline && <>
-      <div className="eyebrow"><bdi>{course.code}</bdi> · L{course.aiPolicy.level} · {course.term || t("prof2.termUnknown")}</div>
+      <div className="eyebrow"><bdi>{course.code}</bdi>{` · L${course.aiPolicy.level} · `}{course.term || t("prof2.termUnknown")}</div>
       <h2 className="section-title mt-1 break-words" dir="auto">{course.title}</h2>
       <p className="text-meta muted leading-6 mt-2" dir="auto">{course.aiPolicy.summary}</p>
       <div className="flex flex-wrap gap-2 mt-3">

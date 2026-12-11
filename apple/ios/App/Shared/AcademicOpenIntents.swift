@@ -100,22 +100,19 @@ struct OpenAcademicUploadIntent: AppIntent {
 #if canImport(ActivityKit) && os(iOS)
 import ActivityKit
 
-/// «إخفاء» inside the deadline Live Activity: ends the card now and keeps this deadline's card hidden (AcademicLiveDismissal).
-/// Runs in the app's process, in the background: the app does not open.
+/// «سلّمت» inside the deadline Live Activity: ends the card now and keeps this deadline's card hidden (AcademicLiveDismissal).
+/// It hides the CARD only: it never marks anything submitted and touches no project, submission or grade.
+/// Runs in the app's process, in the background: the app does not open. The widget extension has no handler and does nothing.
 @available(iOS 17.0, *)
 struct HideAcademicLiveCardIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "إخفاء بطاقة الموعد"
-    static let description = IntentDescription("يخفي بطاقة الموعد القادم من شاشة القفل.")
+    static let description = IntentDescription("يخفي بطاقة الموعد القادم من شاشة القفل دون تغيير أي شيء في مشروعك أو تسليمك.")
     static var isDiscoverable: Bool { false }
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .background }
 
     func perform() async throws -> some IntentResult {
-        let running = Activity<AcademicLiveAttributes>.activities
-        if let due = running.first?.content.state.due {
-            UserDefaults.standard.set(AcademicLiveDismissal.token(due), forKey: AcademicLiveDismissal.key)
-        }
-        for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
+        await AcademicLiveHideHook.handler?()
         return .result()
     }
 }

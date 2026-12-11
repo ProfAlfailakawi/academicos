@@ -147,6 +147,8 @@ export interface ProjectDNA {
   course: string;
   instructor?: string;
   projectType: string;
+  /** Optional: how the owner classes this deadline (assignment, project or defense), for its Live Activity wording. */
+  submissionType?: "assignment" | "project" | "defense";
   academicDomain: string;
   language?: string;
   complexity: "low" | "medium" | "high";
@@ -249,6 +251,10 @@ export interface DashboardSummary {
     date: string;
     type: string;
     projectId?: string;
+    /** The final deadline's submission type, when its owner chose one (assignment, project or defense). */
+    kind?: "assignment" | "project" | "defense";
+    /** The person already handed this project in. */
+    received?: boolean;
   }[];
   risks: {
     projectId: string;

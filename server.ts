@@ -154,6 +154,13 @@ import { registerProcessEvidenceRoutes } from "./src/server/routes/process-evide
 import { registerRubricRoutes } from "./src/server/routes/rubric";
 import { registerInstructorRoutes } from "./src/server/routes/instructor";
 import { registerNativePushRoutes } from "./src/server/routes/native-push";
+import { registerAcademicLiveOpenRoutes, registerAcademicLiveSessionRoutes } from "./src/server/routes/academic-live";
+import { createAcademicLive } from "./src/server/academic-live-service";
+import { createWakeBooker } from "./src/server/live-tasks";
+import { isSubmissionType } from "./src/server/academic-live";
+import { liveChangeHook } from "./src/server/db";
+import { GoogleAuth } from "google-auth-library";
+import { createApnsSender } from "./src/server/apns-push";
 import { registerTeacherRequestRoutes } from "./src/server/routes/teacher-requests";
 import { registerPublicShareRoutes } from "./src/server/routes/public-share";
 import { registerLtiRoutes } from "./src/server/routes/lti";
@@ -2195,6 +2202,19 @@ async function startServer() {
     (req as any).appLocale = parseAcceptLanguage(req.header("accept-language")) || "en";
     next();
   });
+  // بطاقة الموعد الحيّة: الإيقاظ (OIDC من Cloud Tasks) وإلغاء التسجيل بإثبات الرمز نفسه؛ لا رمز App Check لديهما.
+  const googleAuth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
+  const academicLive = createAcademicLive({
+    db: () => getAppFirestore(),
+    listProjects: (userId, tenantId) => firestoreStore.listProjects(userId, tenantId),
+    listSubmissions: (userId, tenantId) => firestoreStore.listLiveSubmissions(userId, tenantId),
+    sender: createApnsSender(),
+    book: createWakeBooker({ accessToken: async () => String((await googleAuth.getAccessToken()) || "") }),
+    log: (message, detail) => console.warn(`[AcademicLive] ${message}`, detail instanceof Error ? detail.message : detail ?? ""),
+  });
+  liveChangeHook.notify = (change) => void academicLive.noteProjectChanged(change).catch(() => undefined);
+  const liveRouteDeps = { live: academicLive, authenticate: authenticate as any, isDemo: (req: AuthenticatedRequest) => req.actor?.tenantId === DEMO_TENANT_ID };
+  registerAcademicLiveOpenRoutes(app, liveRouteDeps);
   app.use("/api", apiRateLimit);
   // LTI 1.3 endpoints are called by the LMS, not our client, so they sit
   // before the App Check gate (inert until LTI_* is configured).
@@ -3672,6 +3692,25 @@ async function startServer() {
     cleanField,
   });
   registerNativePushRoutes(app, { authenticate });
+  registerAcademicLiveSessionRoutes(app, liveRouteDeps);
+  // اختيار اختياري لنوع التسليم (واجب / مشروع / مناقشة) لنص البطاقة الحيّة؛ لا يغيّر أي سجل أكاديمي آخر.
+  app.patch(
+    "/api/projects/:id/submission-type",
+    authenticate,
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const a = req.actor!;
+        const raw = req.body?.submissionType;
+        if (raw !== null && !isSubmissionType(raw))
+          return res.status(400).json({ error: "Invalid submission type", code: "SUBMISSION_TYPE_INVALID" });
+        const updated = await firestoreStore.setSubmissionType(String(req.params.id), a.userId, a.tenantId, raw);
+        if (!updated) return res.status(404).json({ error: "Project not found", code: "PROJECT_NOT_FOUND" });
+        res.json({ success: true, submissionType: raw ?? null });
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
   app.get(
     "/api/notifications",
     authenticate,

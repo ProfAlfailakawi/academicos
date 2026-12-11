@@ -1,0 +1,46 @@
+[
+  {
+    "name": "assignment-with-time",
+    "state": {
+      "due": 818258400,
+      "hasTime": true,
+      "others": 1,
+      "arabic": false,
+      "kind": "assignment",
+      "received": false
+    }
+  },
+  {
+    "name": "defense-arabic",
+    "state": {
+      "due": 818258400,
+      "hasTime": true,
+      "others": 0,
+      "arabic": true,
+      "kind": "defense",
+      "received": false
+    }
+  },
+  {
+    "name": "date-only-no-kind",
+    "state": {
+      "due": 818330400,
+      "hasTime": false,
+      "others": 2,
+      "arabic": true,
+      "kind": null,
+      "received": false
+    }
+  },
+  {
+    "name": "received",
+    "state": {
+      "due": 818258400,
+      "hasTime": true,
+      "others": 0,
+      "arabic": true,
+      "kind": "project",
+      "received": true
+    }
+  }
+]

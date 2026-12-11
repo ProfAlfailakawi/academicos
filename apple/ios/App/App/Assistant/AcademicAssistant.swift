@@ -145,16 +145,8 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
             return AssistantCard(symbol: "checkmark.circle", title: say("تم", "Done"),
                                  text: say("كل تنبيهاتك مقروءة الآن.", "All your notifications are read now."), tone: .done)
         case C.hideLive:
-            // What «إخفاء» on the card itself does (HideAcademicLiveCardIntent): this deadline's card stays hidden.
-            #if canImport(ActivityKit) && os(iOS)
-            if #available(iOS 16.2, *) {
-                let running = Activity<AcademicLiveAttributes>.activities
-                if let due = running.first(where: { $0.activityState == .active })?.content.state.due {
-                    UserDefaults.standard.set(AcademicLiveDismissal.token(due), forKey: AcademicLiveDismissal.key)
-                }
-                for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
-            }
-            #endif
+            // What «سلّمت» on the card itself does (HideAcademicLiveCardIntent): this deadline's card stays hidden.
+            await AcademicLive.hide()
             return AssistantCard(symbol: "checkmark.circle", title: say("تم", "Done"),
                                  text: say("أُخفيت بطاقة الموعد من شاشة القفل.", "The deadline card is hidden from the Lock Screen."), tone: .done)
         case C.briefOn, C.briefTime:

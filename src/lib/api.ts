@@ -63,6 +63,7 @@ import type {
   WorkspaceArtifact,
   WorkspaceArtifactVersion,
 } from "../types";
+import { syncAndroidLive } from "../native/androidLive";
 import { deviceTrustHeaders } from "./device-trust";
 import { isPlatformUpdating, PLATFORM_UPDATING_CODE, showUpdatingNotice, updatingMessage } from "./updating-notice";
 
@@ -739,7 +740,11 @@ export const api = {
       `/api/search?q=${encodeURIComponent(q)}`,
     ),
   dashboard: () =>
-    request<{ success: true; summary: DashboardSummary }>("/api/dashboard"),
+    request<{ success: true; summary: DashboardSummary }>("/api/dashboard").then((r) => {
+      // Android: the deadline card follows the dashboard (a no-op in the browser and on iPhone).
+      syncAndroidLive(r.summary?.upcoming ?? [], document.documentElement.lang || "ar");
+      return r;
+    }),
   learningBrain: () =>
     request<{ success: true; brain: LearningBrain }>("/api/intelligence/brain"),
   missionControl: () =>
@@ -898,6 +903,12 @@ export const api = {
     }>(
       `/api/projects/${encodeURIComponent(projectId)}/writer/section/${encodeURIComponent(artifactId)}/action`,
       { method: "POST", body: JSON.stringify(body) },
+    ),
+  /** Optional label for the deadline card on the Lock Screen; changes nothing else on the project. */
+  setSubmissionType: (projectId: string, submissionType: "assignment" | "project" | "defense" | null) =>
+    request<{ success: true; submissionType: string | null }>(
+      `/api/projects/${encodeURIComponent(projectId)}/submission-type`,
+      { method: "PATCH", body: JSON.stringify({ submissionType }) },
     ),
   updateTask: (projectId: string, taskId: string, status: string) =>
     request<{ success: true; project: ProjectDNA }>(

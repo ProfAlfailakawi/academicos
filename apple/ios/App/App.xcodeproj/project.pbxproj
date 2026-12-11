@@ -64,6 +64,12 @@
 		B8BC242E726EB2CD6AEEF14C /* AcademicCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29791D33B0603FFE5251C73A /* AcademicCompanion.swift */; };
 		3E8216746309660DD41A699F /* AcademicBriefingBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */; };
 		C70675ADC463B7DF6570AC20 /* AcademicWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A55157A0000000000000D51 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A0000000000000C01 /* LiveKitCore.swift */; };
+		A55157A0000000000000D52 /* LiveKitOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A0000000000000C02 /* LiveKitOutbox.swift */; };
+		A55157A0000000000000D53 /* LiveKitCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A0000000000000C03 /* LiveKitCoordinator.swift */; };
+		A55157A0000000000000D54 /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A0000000000000C04 /* LiveKitViews.swift */; };
+		A55157A0000000000000E51 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A0000000000000C01 /* LiveKitCore.swift */; };
+		A55157A0000000000000E54 /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A0000000000000C04 /* LiveKitViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -149,6 +155,10 @@
 		29791D33B0603FFE5251C73A /* AcademicCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicCompanion.swift; sourceTree = "<group>"; };
 		7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicBriefingBuild.swift; sourceTree = "<group>"; };
 		27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AcademicWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A55157A0000000000000C01 /* LiveKitCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveKitCore.swift; sourceTree = "<group>"; };
+		A55157A0000000000000C02 /* LiveKitOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveKitOutbox.swift; sourceTree = "<group>"; };
+		A55157A0000000000000C03 /* LiveKitCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveKitCoordinator.swift; sourceTree = "<group>"; };
+		A55157A0000000000000C04 /* LiveKitViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveKitViews.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -174,6 +184,7 @@
 			isa = PBXGroup;
 			children = (
 				A55157A00000000000000B01 /* Assistant kit */,
+				A55157A0000000000000C00 /* LiveActivityKit */,
 				1DE28AD7A1CB18C6DA827D4E /* Shared */,
 				B928C8189D3DEDD0B777B79C /* AcademicWidgets */,
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
@@ -221,6 +232,18 @@
 				A55157A00000000000000B02 /* Assistant */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		A55157A0000000000000C00 /* LiveActivityKit */ = {
+			isa = PBXGroup;
+			children = (
+				A55157A0000000000000C01 /* LiveKitCore.swift */,
+				A55157A0000000000000C02 /* LiveKitOutbox.swift */,
+				A55157A0000000000000C03 /* LiveKitCoordinator.swift */,
+				A55157A0000000000000C04 /* LiveKitViews.swift */,
+			);
+			name = LiveActivityKit;
+			path = ../../LiveActivityKit/Sources;
 			sourceTree = "<group>";
 		};
 		A55157A00000000000000B01 /* Assistant kit */ = {
@@ -426,6 +449,10 @@
 				C0FFEE7A0000000000000005 /* AcademicIntents.swift in Sources */,
 				B8BC242E726EB2CD6AEEF14C /* AcademicCompanion.swift in Sources */,
 				8DD6BFE660E7F0EE84C90AC1 /* AcademicLive.swift in Sources */,
+				A55157A0000000000000D51 /* LiveKitCore.swift in Sources */,
+				A55157A0000000000000D52 /* LiveKitOutbox.swift in Sources */,
+				A55157A0000000000000D53 /* LiveKitCoordinator.swift in Sources */,
+				A55157A0000000000000D54 /* LiveKitViews.swift in Sources */,
 				C3F351183EFD3B12011D394F /* AcademicLiveController.swift in Sources */,
 				3E8216746309660DD41A699F /* AcademicBriefingBuild.swift in Sources */,
 				BED86A6F05E4EA98FF599AC8 /* OfflineBanner.swift in Sources */,
@@ -470,6 +497,8 @@
 			files = (
 				D74A7FA468A1C82BDEB827B6 /* AcademicWidgets.swift in Sources */,
 				2779CB5E95CE487FD1F7F646 /* AcademicLive.swift in Sources */,
+				A55157A0000000000000E51 /* LiveKitCore.swift in Sources */,
+				A55157A0000000000000E54 /* LiveKitViews.swift in Sources */,
 				F1C8F288ADD435FC5E927352 /* AcademicLiveActivity.swift in Sources */,
 				EAE7D64F9456CE0F2A4ADCF6 /* AcademicBriefing.swift in Sources */,
 				0A4F6B95CA5185E7723647D4 /* AcademicShared.swift in Sources */,
@@ -635,7 +664,7 @@
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -662,7 +691,7 @@
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -686,7 +715,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = AcademicWidgets/AcademicWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AcademicWidgets/Info.plist;
@@ -714,7 +743,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = AcademicWidgets/AcademicWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = AcademicWidgets/Info.plist;

@@ -49,23 +49,50 @@ enum AcademicBriefingBuild {
 // Only a real moment from the deadlines the person's own screen already holds. No title travels to the Lock Screen.
 
 enum AcademicLiveBuild {
-    /// When a deadline falls: a stated time as it is, a date alone as the end of that day (in the person's calendar).
+    /// A stated time carries its zone (`Z` or `+03:00`); anything else is a date, whatever follows it.
+    private static func hasZone(_ s: String) -> Bool {
+        guard s.count > 10 else { return false }
+        if s.hasSuffix("Z") || s.hasSuffix("z") { return true }
+        let tail = s.suffix(6)
+        return tail.range(of: #"^[+-]\d{2}:?\d{2}$"#, options: .regularExpression) != nil
+            || s.suffix(5).range(of: #"^[+-]\d{4}$"#, options: .regularExpression) != nil
+    }
+
+    /// When a deadline falls: a time with a zone as it is, a date alone (or a time with no zone, which the server also reads as
+    /// a date) as the end of that day in the person's calendar. The server's `liveMoment` does the same and a contract test
+    /// pins them together.
     static func moment(_ raw: String, calendar: Calendar = .current) -> (due: Date, hasTime: Bool)? {
         let s = raw.trimmingCharacters(in: .whitespaces)
         guard s.count >= 10 else { return nil }
-        if s.count > 10, let d = APDate.parse(s) { return (d, true) }
+        if hasZone(s), let d = APDate.parse(s) { return (d, true) }
         let p = s.prefix(10).split(separator: "-").compactMap { Int($0) }
         guard p.count == 3, let day = calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2])),
+              calendar.component(.day, from: day) == p[2], calendar.component(.month, from: day) == p[1],
               let end = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
         return (end.addingTimeInterval(-1), false)
     }
 
+    /// Which entries speak for a deadline: a project's final date, and the milestones of a project not yet handed in.
+    private static func entries(_ upcoming: [APUpcoming], calendar: Calendar) -> [(due: Date, hasTime: Bool, kind: String?, received: Bool)] {
+        let handedIn = Set(upcoming.filter { $0.received }.compactMap { $0.projectId })
+        return upcoming.prefix(60).compactMap { u -> (due: Date, hasTime: Bool, kind: String?, received: Bool)? in
+            guard !(u.type == "milestone" && u.projectId.map(handedIn.contains) == true), let m = moment(u.date, calendar: calendar) else { return nil }
+            return (m.due, m.hasTime, u.type == "milestone" ? nil : u.kind, u.received)
+        }
+    }
+
     /// The Live Activity to show now, or nil when no deadline falls inside the window (then any running one ends).
     static func state(upcoming: [APUpcoming], english: Bool, now: Date = Date(), calendar: Calendar = .current) -> AcademicLiveState? {
-        let all = upcoming.prefix(60).compactMap { moment($0.date, calendar: calendar) }.filter { $0.due > now }.sorted { $0.due < $1.due }
+        let all = entries(upcoming, calendar: calendar).filter { !$0.received && $0.due > now }.sorted { $0.due < $1.due }
         guard let first = all.first, first.due.timeIntervalSince(now) <= AcademicLiveRules.window else { return nil }
         let others = all.dropFirst().filter { $0.due.timeIntervalSince(now) <= AcademicLiveRules.lookahead }.count
-        return AcademicLiveState(due: first.due, hasTime: first.hasTime, others: others, arabic: !english)
+        return AcademicLiveState(due: first.due, hasTime: first.hasTime, others: others, arabic: !english, kind: first.kind)
+    }
+
+    /// The deadlines the person has handed in that are still ahead: a card following one of them says «received» and goes.
+    static func received(upcoming: [APUpcoming], english: Bool, now: Date = Date(), calendar: Calendar = .current) -> [AcademicLiveState] {
+        entries(upcoming, calendar: calendar).filter { $0.received && $0.due > now }
+            .map { AcademicLiveState(due: $0.due, hasTime: $0.hasTime, others: 0, arabic: !english, kind: $0.kind, received: true) }
     }
 }
 

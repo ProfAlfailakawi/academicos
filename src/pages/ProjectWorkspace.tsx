@@ -340,6 +340,25 @@ export function ProjectWorkspace() {
               <span aria-hidden="true">·</span>
               <span>{project.academicDomain}</span>
               <StatusPill status={project.status} />
+              {project.deadlines?.final && (
+                <select
+                  className="rounded-md border bg-transparent px-2 py-1 text-xs"
+                  aria-label={t("pw.submissionType")}
+                  value={project.submissionType || ""}
+                  onChange={async (event) => {
+                    const value = event.target.value as "" | "assignment" | "project" | "defense";
+                    const before = project;
+                    setProject({ ...project, submissionType: value || undefined });
+                    try { await api.setSubmissionType(project.id, value || null); }
+                    catch { setProject(before); }
+                  }}
+                >
+                  <option value="">{t("pw.submissionType")}</option>
+                  <option value="assignment">{t("pw.submissionType.assignment")}</option>
+                  <option value="project">{t("pw.submissionType.project")}</option>
+                  <option value="defense">{t("pw.submissionType.defense")}</option>
+                </select>
+              )}
             </span>
           }
           actions={

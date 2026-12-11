@@ -54,8 +54,8 @@ final class AcademicCompanion {
     }
 
     private func syncLive() {
-        guard ShellModel.shared.signedIn else { AcademicLive.end(); return }
-        AcademicLive.sync(AcademicLiveBuild.state(upcoming: liveUpcoming, english: liveEnglish))
+        guard ShellModel.shared.signedIn else { AcademicLive.forget(); return }
+        AcademicLive.sync(upcoming: liveUpcoming, english: liveEnglish)
     }
 
     // MARK: A new reading
@@ -78,7 +78,7 @@ final class AcademicCompanion {
         AcademicLiveDismissal.clear()
         lastBriefing = nil
         liveUpcoming = []
-        AcademicLive.end()
+        AcademicLive.forget()
         AcademicShared.clear()
         WidgetCenter.shared.reloadAllTimelines()
         Self.spotlight.deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }

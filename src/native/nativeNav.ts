@@ -5,6 +5,8 @@
  * للحساب الداخل، وحين تُختار يستدعي الدالة نفسها التي يستدعيها زرّها في الموقع.
  * في المتصفح لا أثر لشيء من هذا (لا يقرؤه أحد).
  */
+import { isAppleNativeShell } from "../lib/platform";
+
 export type NativeNavItem = {
   id: string;
   label: string;
@@ -44,6 +46,8 @@ export function publishNativeNav(state: NativeNavState | null, actions?: NativeN
   const w = window as any;
   const next = state ?? { items: [] };
   w.__nativeNav = { ...next, themePref: next.themePref ?? themePref };
+  /* داخل تطبيق iOS يأتي الغلاف الأصلي بعد لحظة من نشر الوجهات: نعلّم الجذر فورًا كي لا يومض شريط الموقع (iPhone Duo). */
+  if (isAppleNativeShell()) document.documentElement.toggleAttribute("data-native-pending", next.items.length > 0);
   if (actions) w.__nativeNavActions = actions;
   try {
     window.dispatchEvent(new Event("native-nav"));

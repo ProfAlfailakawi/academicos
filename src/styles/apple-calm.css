@@ -58,7 +58,7 @@ body:has([role="dialog"][aria-modal="true"]) .mobile-add-button { visibility: hi
   }
 }
 
-/* 4 — Native date/time fields and menus follow the app's theme and type. */
+/* 4 — Date fields and menus follow the app's theme and type. */
 :root { color-scheme: light; accent-color: var(--brand); }
 :root.dark { color-scheme: dark; }
 .app-main select,
@@ -80,16 +80,37 @@ body:has([role="dialog"][aria-modal="true"]) .mobile-add-button { visibility: hi
 }
 html[dir="ltr"] .app-main select,
 html[dir="ltr"] [role="dialog"] select { background-position: right 0.85rem center; }
-.app-main input:is([type="date"], [type="time"], [type="datetime-local"]),
-[role="dialog"] input:is([type="date"], [type="time"], [type="datetime-local"]) {
-  min-height: 44px;
+/* Date fields (components/ui/DateField): our own face, the native picker on top. */
+.date-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 48px;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
+  background: var(--panel);
   color: var(--ink);
-  background-color: var(--panel);
+  text-align: start;
 }
-input::-webkit-calendar-picker-indicator { opacity: 0.55; cursor: pointer; }
+.date-field:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+.date-field__icon { flex: none; color: var(--brand); }
+.date-field__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.5; }
+.date-field__label { font-size: 12px; color: var(--muted); }
+.date-field__value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.date-field__value[data-empty] { color: var(--muted); font-weight: 400; }
+.date-field > input {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px; /* no iOS zoom on focus */
+}
 
 /* 5 — Primary buttons waiting for input stay readable (not a washed-out ghost). */
 .ui-button.brand-bg:disabled,

@@ -17,6 +17,8 @@ export interface AuthenticatedRequest extends Request {
     impersonationExpiresAt?: number;
     mfa?: boolean;
     authTime?: number;
+    /** firebase.sign_in_provider of the ID token ("password", "custom", …). */
+    signInProvider?: string;
     emailVerified?: boolean;
   };
 }

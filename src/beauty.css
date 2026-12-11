@@ -22,6 +22,8 @@
 .demo-pill .demo-pill__role { color: var(--demo-ink) !important; font-size: 12px; min-width: 0; max-width: 8.5rem; text-overflow: ellipsis; }
 .demo-pill .demo-pill__flask { color: var(--demo-ink); }
 .demo-pill .demo-pill__reset { color: var(--demo-ink); }
+.demo-pill.demo-chip { gap: 4px; min-height: 36px; padding: 0 !important; padding-inline-start: 10px !important; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.demo-chip__exit { width: 36px; height: 44px; margin-block: -4px; color: inherit; }
 
 /* ---- Rail shell (600–1023): lit, labelled-by-shape, calmer ---------------- */
 @media (min-width: 600px) and (max-width: 1023.98px),

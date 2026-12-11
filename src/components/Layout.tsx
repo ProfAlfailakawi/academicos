@@ -630,6 +630,22 @@ export function Layout() {
               </div>
             </div>
           </div>
+          {demo && (
+            /* On phones the role pill below is hidden: one small chip says this is a demo and leaves it. */
+            <div className="demo-pill demo-chip sm:hidden inline-flex items-center rounded-full border">
+              <FlaskConical size={13} aria-hidden="true" />
+              <span role="status" title={t("demo.badgeAria")}>{t("demo.badge")}</span>
+              <button
+                type="button"
+                onClick={() => void endDemo()}
+                aria-label={t("demo.exit")}
+                title={t("demo.exit")}
+                className="demo-chip__exit focus-ring grid place-items-center rounded-full"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+          )}
           <button
             onClick={() => setPaletteOpen(true)}
             data-rail-dup="search"

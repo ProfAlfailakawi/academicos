@@ -8,11 +8,14 @@ import React, {
 } from "react";
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   getIdTokenResult,
   multiFactor,
   onIdTokenChanged,
+  reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
@@ -38,6 +41,13 @@ interface AuthState {
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   resendVerification: () => Promise<void>;
+  /**
+   * «حسابٌ واحد»: يدخل بالرمز المخصص الذي أصدره الخادم لحسابٍ ربط أبل أو قوقل.
+   * الرمز لا يحمل أي مطالبة؛ الدور يُقرأ من سجل الحساب كالعادة.
+   */
+  signInWithLinkedToken: (customToken: string) => Promise<void>;
+  /** يؤكّد كلمة مرور الحساب الحالي (قبل ربط أبل أو قوقل) فيتجدّد وقت الدخول في رمز الجلسة. */
+  confirmPassword: (password: string) => Promise<void>;
   /** True while this tab is inside an isolated demo tenant. */
   demo: boolean;
   demoAvailable: boolean;
@@ -297,6 +307,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       resetPassword: async (email) => {
         const auth = requireFirebase();
         await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+      },
+      signInWithLinkedToken: async (customToken) => {
+        const auth = requireFirebase();
+        await signInWithCustomToken(auth, customToken);
+      },
+      confirmPassword: async (password) => {
+        const auth = requireFirebase();
+        const current = auth.currentUser;
+        if (!current?.email) throw Object.assign(new Error("No signed-in account"), { code: "auth/no-current-user" });
+        await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, password));
+        await current.getIdToken(true);
       },
       resendVerification: async () => {
         const auth = requireFirebase();

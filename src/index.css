@@ -53,6 +53,16 @@
   --insight: #7b4fa0;
   /* أصغر حجم نص مسموح به في الواجهة (12px). */
   --text-meta: 0.75rem;
+  /* «حسابٌ واحد»: ألوان زرّي أبل وقوقل كما تفرضها إرشاداتهما (لا تُستعمل لغيرهما). */
+  --idp-apple-bg: #000000;
+  --idp-apple-fg: #ffffff;
+  --idp-google-bg: #ffffff;
+  --idp-google-fg: #1f1f1f;
+  --idp-google-line: #747775;
+  --idp-g-blue: #4285f4;
+  --idp-g-green: #34a853;
+  --idp-g-yellow: #fbbc05;
+  --idp-g-red: #ea4335;
 }
 
 :root.dark {
@@ -82,6 +92,11 @@
   --accent-ink: var(--accent);
   --info: #86bcd6;
   --insight: #c4a6e6;
+  --idp-apple-bg: #ffffff;
+  --idp-apple-fg: #000000;
+  --idp-google-bg: #131314;
+  --idp-google-fg: #e3e3e3;
+  --idp-google-line: #8e918f;
 }
 
 * { box-sizing: border-box; }
@@ -373,6 +388,24 @@ html[dir="rtl"] .app-sidebar { box-shadow: -12px 0 38px rgba(20, 24, 43, .035); 
     var(--bg);
 }
 .auth-card { box-shadow: var(--shadow-lg); }
+/* «حسابٌ واحد»: زرّا الدخول بأبل وقوقل، بالحجم نفسه، أبل أولاً (إرشادات المزوّدَين). */
+.idp-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.5rem; }
+.idp-button {
+  min-height: 44px; min-width: 0; padding: 0 0.875rem; border-radius: var(--radius-xl, 10px);
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  font-size: 0.875rem; font-weight: 600; line-height: 1.2; border: 1px solid transparent;
+  transition: opacity var(--m-dur-1, 120ms) var(--m-ease, ease);
+}
+.idp-button:disabled { opacity: 0.6; }
+.idp-button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idp-button--apple { background: var(--idp-apple-bg); color: var(--idp-apple-fg); }
+.idp-button--google { background: var(--idp-google-bg); color: var(--idp-google-fg); border-color: var(--idp-google-line); }
+.idp-g-blue { fill: var(--idp-g-blue); }
+.idp-g-green { fill: var(--idp-g-green); }
+.idp-g-yellow { fill: var(--idp-g-yellow); }
+.idp-g-red { fill: var(--idp-g-red); }
+.idp-divider { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); font-size: var(--text-meta); }
+.idp-divider::before, .idp-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 /* Below lg the desktop brand panel is hidden; keep its soft gradient + paper grid as a
    quiet, text-free backdrop behind the login card so phones are not flatter. */
 @media (max-width: 1023px) {

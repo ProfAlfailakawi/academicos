@@ -25,6 +25,8 @@
 		33A4944D5E214F5EA274879E /* NativeShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC5FB64D9F8444ABED6C987 /* NativeShell.swift */; };
 		805A5461259E0CA7E2D8C8E7 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36EF40E1C0FC69C7A0AEB8B0 /* NativeBridge.swift */; };
 		6CA183D59E46AD669B8E7186 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2047B674A9A0E164288AD79D /* MainViewController.swift */; };
+		1D3A7C2E0B5F4A6100C0FFEE /* IdentitySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D3A7C2E0B5F4A6200C0FFEE /* IdentitySheet.swift */; };
+		1D3A7C2E0B5F4A6300C0FFEE /* IdentitySheetLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D3A7C2E0B5F4A6400C0FFEE /* IdentitySheetLogic.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -104,6 +106,8 @@
 		ACC5FB64D9F8444ABED6C987 /* NativeShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeShell.swift; sourceTree = "<group>"; };
 		36EF40E1C0FC69C7A0AEB8B0 /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridge.swift; sourceTree = "<group>"; };
 		2047B674A9A0E164288AD79D /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
+		1D3A7C2E0B5F4A6200C0FFEE /* IdentitySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentitySheet.swift; sourceTree = "<group>"; };
+		1D3A7C2E0B5F4A6400C0FFEE /* IdentitySheetLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentitySheetLogic.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -189,6 +193,7 @@
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				2047B674A9A0E164288AD79D /* MainViewController.swift */,
+				1D3A7C2E0B5F4A6200C0FFEE /* IdentitySheet.swift */,
 				02EF54D2459FC995898D20A8 /* NetworkWatcher.swift */,
 				5C0A11D0A0C0DE0000000002 /* ShellCore.swift */,
 				ACC5FB64D9F8444ABED6C987 /* NativeShell.swift */,
@@ -269,6 +274,7 @@
 				7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */,
 				3468F96B864181C04013B29B /* AcademicModels.swift */,
 				A55157A00000000000000F07 /* AcademicAssistantLogic.swift */,
+				1D3A7C2E0B5F4A6400C0FFEE /* IdentitySheetLogic.swift */,
 			);
 			path = Logic;
 			sourceTree = "<group>";
@@ -422,6 +428,8 @@
 				33A4944D5E214F5EA274879E /* NativeShell.swift in Sources */,
 				805A5461259E0CA7E2D8C8E7 /* NativeBridge.swift in Sources */,
 				6CA183D59E46AD669B8E7186 /* MainViewController.swift in Sources */,
+				1D3A7C2E0B5F4A6100C0FFEE /* IdentitySheet.swift in Sources */,
+				1D3A7C2E0B5F4A6300C0FFEE /* IdentitySheetLogic.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				AD72849706D5D5112929EA03 /* KitAPI.swift in Sources */,

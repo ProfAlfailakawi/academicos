@@ -506,10 +506,29 @@ struct APUpcoming: Codable, Hashable {
     var title: String
     var date: String
     var projectId: String?
-    init(id: String, title: String, date: String, projectId: String? = nil) { self.id = id; self.title = title; self.date = date; self.projectId = projectId }
+    /// `deadline` (a project's final date) or `milestone`.
+    var type: String?
+    /// The submission type the person chose for this deadline (`assignment`, `project`, `defense`), if any.
+    var kind: String?
+    /// The person already handed this project in.
+    var received: Bool
+    init(id: String, title: String, date: String, projectId: String? = nil, type: String? = nil, kind: String? = nil, received: Bool = false) {
+        self.id = id; self.title = title; self.date = date; self.projectId = projectId
+        self.type = type; self.kind = AcademicLiveKind.known(kind); self.received = received
+    }
     init?(json o: [String: Any]) {
         guard let id = APJSON.s(o, "id") else { return nil }
-        self.init(id: id, title: APJSON.s(o, "title") ?? "", date: APJSON.s(o, "date") ?? "", projectId: APJSON.s(o, "projectId"))
+        self.init(id: id, title: APJSON.s(o, "title") ?? "", date: APJSON.s(o, "date") ?? "", projectId: APJSON.s(o, "projectId"),
+                  type: APJSON.s(o, "type"), kind: APJSON.s(o, "kind"), received: APJSON.b(o, "received") ?? false)
+    }
+    // Older cached copies have none of the new keys.
+    private enum CodingKeys: String, CodingKey { case id, title, date, projectId, type, kind, received }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), title: try c.decodeIfPresent(String.self, forKey: .title) ?? "",
+                  date: try c.decodeIfPresent(String.self, forKey: .date) ?? "", projectId: try c.decodeIfPresent(String.self, forKey: .projectId),
+                  type: try c.decodeIfPresent(String.self, forKey: .type), kind: try c.decodeIfPresent(String.self, forKey: .kind),
+                  received: try c.decodeIfPresent(Bool.self, forKey: .received) ?? false)
     }
 }
 

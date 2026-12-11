@@ -7,6 +7,7 @@ import {
 import { getAppFirestore } from "./firebase-services";
 import { DemoSandbox } from "./demoSandbox";
 import { getAuth } from "firebase-admin/auth";
+import { FieldValue } from "firebase-admin/firestore";
 import type {
   ControlPlaneData,
   CourseAssignmentRecord,
@@ -106,6 +107,17 @@ export const COLLECTIONS = {
  */
 function db(): any {
   return DemoSandbox.currentFirestore() || getAppFirestore();
+}
+
+/**
+ * Told after the stored projects, memberships or submissions change, so the deadline Live Activity can look again
+ * (academic-live-service). It only passes the ids on: it never reads or writes a record, never throws, and is silent in
+ * a demo sandbox.
+ */
+export const liveChangeHook: { notify?: (change: { userIds: string[]; projectId?: string; tenantId?: string }) => void } = {};
+function noteLiveChange(change: { userIds: string[]; projectId?: string; tenantId?: string }) {
+  if (DemoSandbox.currentFirestore()) return;
+  try { liveChangeHook.notify?.(change); } catch { /* the Live Activity must never fail a save */ }
 }
 
 function firestoreSafe<T>(value: T): T {
@@ -427,7 +439,24 @@ export const firestoreStore = {
       timestamp: new Date().toISOString(),
     });
     await batch.commit();
+    noteLiveChange({ userIds: [persisted.userId], projectId: persisted.id, tenantId: persisted.tenantId });
     return persisted;
+  },
+  /**
+   * The person's own choice of what kind of submission a project is (assignment, project or defense), for the Live Activity's
+   * wording. One optional field on that one project: nothing else on the record changes, no revision, no version snapshot, and
+   * existing projects stay as they are until their owner picks. `null` clears it.
+   */
+  async setSubmissionType(projectId: string, userId: string, tenantId: string, type: "assignment" | "project" | "defense" | null) {
+    const ref = db().collection(COLLECTIONS.projects).doc(projectId);
+    const doc = await ref.get();
+    if (!doc.exists) return null;
+    const current = doc.data() as ProjectDNA;
+    if (current.tenantId !== tenantId || current.userId !== userId) return null;
+    if (type) await ref.update({ submissionType: type });
+    else await ref.update({ submissionType: FieldValue.delete() });
+    noteLiveChange({ userIds: [userId], projectId, tenantId });
+    return { ...current, ...(type ? { submissionType: type } : {}), ...(type ? {} : { submissionType: undefined }) } as ProjectDNA;
   },
   async updateProject(
     project: ProjectDNA,
@@ -489,6 +518,7 @@ export const firestoreStore = {
       undefined,
       { summary, revision: persisted.revision },
     );
+    noteLiveChange({ userIds: [persisted.userId], projectId: persisted.id, tenantId: persisted.tenantId });
     return persisted;
   },
   async listProjectVersions(
@@ -708,7 +738,23 @@ export const firestoreStore = {
       undefined,
       { memberId: member.id, status: member.status, role: member.role },
     );
+    noteLiveChange({ userIds: [String((member as any).userId || "")], projectId: member.projectId, tenantId: member.tenantId });
     return member;
+  },
+  /**
+   * What the Live Activity needs from a person's submissions: only which project, its status and when. One capped query;
+   * never the files, answers or grades the record also holds.
+   */
+  async listLiveSubmissions(userId: string, tenantId: string) {
+    const snap = await db()
+      .collection(COLLECTIONS.courseSubmissions)
+      .where("studentId", "==", userId)
+      .limit(100)
+      .get();
+    return snap.docs
+      .map((d) => d.data() as CourseSubmissionRecord)
+      .filter((x) => x.tenantId === tenantId)
+      .map((x) => ({ projectId: String(x.projectId), status: String(x.status || ""), submittedAtMs: Date.parse(String(x.submittedAt || "")) || 0 }));
   },
   async saveAudit(
     audit: SubmissionAudit,
@@ -803,6 +849,7 @@ export const firestoreStore = {
         auditStatus: persisted.audit.status,
       },
     );
+    noteLiveChange({ userIds: [persisted.studentId], projectId: persisted.projectId, tenantId: persisted.tenantId });
     return persisted;
   },
   async getProjectSubmission(
@@ -2086,6 +2133,12 @@ export async function buildDashboard(
   tenantId: string,
 ): Promise<DashboardSummary> {
   const list = await firestoreStore.listProjects(userId, tenantId);
+  // Which projects the person already handed in: the deadline cards say «received» for those. A failure here only hides that.
+  const handedIn = new Set<string>(
+    await firestoreStore.listLiveSubmissions(userId, tenantId)
+      .then((rows) => rows.filter((r) => r.status !== "returned").map((r) => r.projectId))
+      .catch(() => []),
+  );
   const now = Date.now();
   const sevenDays = now + 7 * 86400000;
   return {
@@ -2115,6 +2168,8 @@ export async function buildDashboard(
                 date: p.deadlines.final,
                 type: "deadline",
                 projectId: p.id,
+                ...(p.submissionType ? { kind: p.submissionType } : {}),
+                ...(handedIn.has(p.id) ? { received: true } : {}),
               },
             ]
           : []),

@@ -46,4 +46,83 @@ final class AcademicLiveTests: XCTestCase {
         XCTAssertEqual(s.spent(now: s.due), 1)
         XCTAssertEqual(s.spent(now: s.due.addingTimeInterval(-AcademicLiveRules.window)), 0, accuracy: 0.0001)
     }
+
+    // MARK: Submission type, received, dates and the server's contract
+
+    func testAZonelessTimeIsADateAloneJustLikeTheServerReadsIt() throws {
+        let m = try XCTUnwrap(AcademicLiveBuild.moment("2026-12-06T18:00:00", calendar: cal))
+        XCTAssertFalse(m.hasTime, "no zone: the server reads a date alone, so the phone does too")
+        XCTAssertEqual(cal.component(.hour, from: m.due), 23)
+        XCTAssertTrue(try XCTUnwrap(AcademicLiveBuild.moment("2026-12-06T18:00:00+03:00", calendar: cal)).hasTime)
+        XCTAssertTrue(try XCTUnwrap(AcademicLiveBuild.moment("2026-12-06T18:00:00.000Z", calendar: cal)).hasTime)
+        XCTAssertNil(AcademicLiveBuild.moment("2026-13-45", calendar: cal))
+    }
+
+    func testTheChosenKindRidesTheFinalDeadlineAndNeverATitle() throws {
+        let final = APUpcoming(id: "a", title: "ورقة نهائية سرية", date: "2026-12-06T14:00:00.000Z", projectId: "p", type: "deadline", kind: "defense")
+        let mile = APUpcoming(id: "b", title: "س", date: "2026-12-06T13:00:00.000Z", projectId: "p", type: "milestone", kind: "project")
+        let s = try XCTUnwrap(AcademicLiveBuild.state(upcoming: [mile, final], english: false, now: now, calendar: cal))
+        XCTAssertEqual(s.kind, nil, "the nearest one is the milestone, which has no kind")
+        let only = try XCTUnwrap(AcademicLiveBuild.state(upcoming: [final], english: false, now: now, calendar: cal))
+        XCTAssertEqual(only.kind, "defense")
+        XCTAssertEqual(AcademicLiveWords.title(only), "مناقشة")
+        XCTAssertEqual(AcademicLiveKind.known("<script>"), nil, "only the three kinds exist")
+        XCTAssertFalse(AcademicLiveWords.spoken(only).contains("ورقة"))
+        XCTAssertEqual(AcademicLiveWords.title(AcademicLiveState(due: now, hasTime: true, others: 0, arabic: false, kind: "assignment")), "Assignment")
+    }
+
+    func testHandedInEndsTheCardAndItsMilestonesSayNothing() throws {
+        let final = APUpcoming(id: "a", title: "x", date: "2026-12-06T14:00:00.000Z", projectId: "p", type: "deadline", received: true)
+        let mile = APUpcoming(id: "b", title: "y", date: "2026-12-06T13:30:00.000Z", projectId: "p", type: "milestone")
+        XCTAssertNil(AcademicLiveBuild.state(upcoming: [final, mile], english: false, now: now, calendar: cal), "a handed-in project starts no card")
+        let r = AcademicLiveBuild.received(upcoming: [final, mile], english: false, now: now, calendar: cal)
+        XCTAssertEqual(r.count, 1); XCTAssertTrue(r[0].received)
+        XCTAssertEqual(AcademicLiveWords.title(r[0]), "تم الاستلام")
+        let other = APUpcoming(id: "c", title: "z", date: "2026-12-06T16:00:00.000Z", projectId: "q", type: "deadline")
+        XCTAssertNotNil(AcademicLiveBuild.state(upcoming: [final, other], english: false, now: now, calendar: cal), "another project still counts")
+    }
+
+    func testAnOlderStateStillDecodes() throws {
+        let old = #"{"due": 786000000, "hasTime": true, "others": 2, "arabic": true}"#.data(using: .utf8)!
+        let s = try JSONDecoder().decode(AcademicLiveState.self, from: old)
+        XCTAssertEqual(s.kind, nil); XCTAssertFalse(s.received); XCTAssertEqual(s.others, 2)
+        let odd = #"{"due": 1, "kind": 7, "received": "yes"}"#.data(using: .utf8)
+        XCTAssertNotNil(odd.flatMap { try? JSONDecoder().decode(AcademicLiveState.self, from: $0) } ?? nil, "a bad optional field must not drop the card")
+    }
+
+    func testTheCachedUpcomingListFromBeforeStillDecodes() throws {
+        let old = #"[{"id":"a","title":"t","date":"2026-12-06","projectId":"p"}]"#.data(using: .utf8)!
+        let list = try JSONDecoder().decode([APUpcoming].self, from: old)
+        XCTAssertEqual(list.first?.received, false); XCTAssertNil(list.first?.kind)
+    }
+
+    /// `tests/academic-live.test.ts` writes these states from the server's own builder; the app must read every one.
+    func testTheServerContractDecodes() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("academic-live-contract.json")
+        let data = try Data(contentsOf: url)
+        struct Case: Decodable { var name: String; var state: AcademicLiveState }
+        let cases = try JSONDecoder().decode([Case].self, from: data)
+        XCTAssertEqual(cases.count, 4)
+        let byName = Dictionary(uniqueKeysWithValues: cases.map { ($0.name, $0.state) })
+        XCTAssertEqual(byName["assignment-with-time"]?.kind, "assignment")
+        XCTAssertEqual(byName["assignment-with-time"]?.arabic, false)
+        XCTAssertEqual(byName["assignment-with-time"]?.others, 1)
+        XCTAssertEqual(byName["defense-arabic"]?.due, APDate.parse("2026-12-06T14:00:00.000Z"))
+        XCTAssertEqual(byName["date-only-no-kind"]?.kind, nil)
+        XCTAssertEqual(byName["date-only-no-kind"]?.hasTime, false)
+        XCTAssertEqual(byName["received"]?.received, true)
+        XCTAssertEqual(AcademicLiveWords.title(try XCTUnwrap(byName["received"])), "تم الاستلام")
+        // The state the server sends is the state the phone would build for the same deadline.
+        let phone = try XCTUnwrap(AcademicLiveBuild.state(upcoming: [APUpcoming(id: "a", title: "", date: "2026-12-06T14:00:00.000Z", type: "deadline", kind: "defense")],
+                                                           english: false, now: APDate.parse("2026-12-06T12:00:00.000Z")!, calendar: cal))
+        XCTAssertEqual(phone, byName["defense-arabic"])
+    }
+
+    func testHidingTheCardOnlyRemembersTheDeadline() {
+        let due = Date(timeIntervalSince1970: 1_800_000_000)
+        let state = AcademicLiveState(due: due, hasTime: true, others: 0, arabic: true)
+        XCTAssertFalse(AcademicLiveDismissal.decide(state, hidden: AcademicLiveDismissal.token(due)).show)
+        XCTAssertTrue(AcademicLiveDismissal.decide(state, hidden: "1").show)
+        XCTAssertNil(AcademicLiveDismissal.decide(nil, hidden: "x").hidden)
+    }
 }

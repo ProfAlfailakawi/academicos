@@ -76,6 +76,8 @@ const ALLOWED: Record<string, RegExp[]> = {
     /^\/api\/courses$/,
     new RegExp(`^/api/courses/${ID}/join-codes$`),
     /^\/api\/faculty\/copilot$/,
+    // Deadline Live Activity: the phone hands its push tokens to the server through the signed-in page.
+    /^\/api\/academic-live\/(register|start-token)$/,
   ],
   PATCH: [
     // Announcements reach the list as `announcement:<uuid>` (listNotifications), and the page marks them like any other.

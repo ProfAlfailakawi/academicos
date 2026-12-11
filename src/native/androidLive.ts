@@ -1,0 +1,51 @@
+/**
+ * بطاقة الموعد على أندرويد: الصفحة تمرّر إلى إضافة Capacitor «AcademicLive» (google/android) قائمة المواعيد القادمة من
+ * لوحة التحكم، فتُبقي إشعارًا واحدًا بعدّ تنازلي. لا عناوين ولا أسماء ولا درجات تغادر الصفحة: التاريخ والنوع (واجب/مشروع/مناقشة)
+ * و«تم التسليم» ومعرّف المشروع فقط. في المتصفح وفي iPhone لا يفعل شيئًا.
+ */
+type UpcomingItem = { date?: string; type?: string; kind?: string; received?: boolean; projectId?: string };
+type LivePlugin = { sync?: (o: { items: unknown[]; locale: string }) => unknown; clear?: () => unknown };
+
+function plugin(): LivePlugin | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: { AcademicLive?: LivePlugin } } }).Capacitor;
+    if (!cap?.isNativePlatform?.() || cap.getPlatform?.() !== "android") return null;
+    return cap.Plugins?.AcademicLive ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export const androidLiveAvailable = () => plugin() !== null;
+
+/** The payload the plugin gets: the titles of the dashboard's entries are dropped here, before anything leaves the page. */
+export function androidLiveItems(upcoming: UpcomingItem[]) {
+  return upcoming.slice(0, 60).map((u) => ({
+    date: String(u.date || "").slice(0, 40),
+    type: u.type === "milestone" ? "milestone" : "deadline",
+    kind: u.kind === "assignment" || u.kind === "project" || u.kind === "defense" ? u.kind : "",
+    received: u.received === true,
+    projectId: String(u.projectId || "").slice(0, 120),
+  }));
+}
+
+function quiet(call: () => unknown) {
+  try {
+    const result = call() as { catch?: (fn: () => void) => unknown } | undefined;
+    if (result && typeof result.catch === "function") result.catch(() => {});
+  } catch {
+    /* the card is an extra: it never fails the page */
+  }
+}
+
+export function syncAndroidLive(upcoming: UpcomingItem[], locale: string) {
+  const p = plugin();
+  if (p?.sync) quiet(() => p.sync!({ items: androidLiveItems(upcoming), locale: locale === "en" ? "en" : "ar" }));
+}
+
+/** Signed out or another account: nothing of the last person stays in the notification shade. */
+export function clearAndroidLive() {
+  const p = plugin();
+  if (p?.clear) quiet(() => p.clear!());
+}

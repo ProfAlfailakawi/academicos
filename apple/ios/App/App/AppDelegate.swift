@@ -15,6 +15,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // tries fresher data shortly before it, and the last known data is used otherwise.
         AssistantBriefCenter.shared.source = AcademicAssistant.shared
         AssistantBriefCenter.shared.registerBackgroundRefresh(id: AcademicAssistant.refreshTaskID)
+        // The deadline Live Activity: cleans up after a forced quit and receives the tokens of cards the server starts.
+        AcademicLive.start()
         return true
     }
 

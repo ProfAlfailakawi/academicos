@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { ArrowRight, Filter, FolderKanban, Plus } from "lucide-react";
+import { ArrowRight, ChevronDown, Filter, FolderKanban, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import type { ProjectDNA } from "../types";
 import { PageHeader } from "../components/PageHeader";
@@ -99,34 +99,62 @@ export function Projects() {
 }
 function ProjectCard({ p }: { p: ProjectDNA }) {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const to = `/app/project/${p.id}`;
+  const next = p.nextAction || t("projects.reviewWorkspace");
+  const detailsId = `project-details-${p.id}`;
   return (
-    <Link to={`/app/project/${p.id}`} className="focus-ring block">
-      <Card className="h-full hover:shadow-[var(--shadow)] transition-shadow">
-        <CardContent className="h-full flex flex-col">
-          <div className="flex justify-between gap-3">
-            <div className="h-10 w-10 rounded-xl tone-tile">
-              <FolderKanban size={17} />
-            </div>
+    <>
+      {/* Phone: summary first — progress, course, title, state; the rest on tap. */}
+      <Card className="sm:hidden">
+        <CardContent className="!p-3">
+          <Link to={to} className="focus-ring flex items-center gap-3 rounded-xl">
+            <DnaRing value={p.progress} size={44} stroke={4} ariaLabel={`${p.progress}%`} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs muted">{p.course}</span>
+              <h2 className="mt-1 line-clamp-2 text-sm font-semibold leading-6">{p.title}</h2>
+            </span>
+            <ArrowRight size={15} className="muted directional-icon shrink-0" />
+          </Link>
+          <div className="mt-1 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={detailsId}
+              onClick={() => setOpen((value) => !value)}
+              className="focus-ring -ms-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-xs font-semibold muted"
+            >
+              {t("support.details")}
+              <ChevronDown size={14} aria-hidden="true" className={open ? "rotate-180" : undefined} />
+            </button>
             <StatusPill status={p.status} />
           </div>
-          <div className="mt-5 text-xs muted">{p.course}</div>
-          <h2 className="section-title mt-1.5 line-clamp-2">{p.title}</h2>
-          <p className="body-copy mt-2 line-clamp-2">
-            {p.nextAction || t("projects.reviewWorkspace")}
+          <p id={detailsId} hidden={!open} className="body-copy border-t hairline pt-2">
+            {next}
           </p>
-          <div className="mt-auto pt-6">
-            <div className="flex items-center justify-between gap-3">
-              <DnaRing
-                value={p.progress}
-                size={40}
-                stroke={4}
-                ariaLabel={`${p.progress}%`}
-              />
-              <ArrowRight size={15} className="muted directional-icon" />
-            </div>
-          </div>
         </CardContent>
       </Card>
-    </Link>
+      <Link to={to} className="focus-ring hidden sm:block">
+        <Card className="h-full hover:shadow-[var(--shadow)] transition-shadow">
+          <CardContent className="h-full flex flex-col">
+            <div className="flex justify-between gap-3">
+              <div className="h-10 w-10 rounded-xl tone-tile">
+                <FolderKanban size={17} />
+              </div>
+              <StatusPill status={p.status} />
+            </div>
+            <div className="mt-5 text-xs muted">{p.course}</div>
+            <h2 className="section-title mt-1.5 line-clamp-2">{p.title}</h2>
+            <p className="body-copy mt-2 line-clamp-2">{next}</p>
+            <div className="mt-auto pt-6">
+              <div className="flex items-center justify-between gap-3">
+                <DnaRing value={p.progress} size={40} stroke={4} ariaLabel={`${p.progress}%`} />
+                <ArrowRight size={15} className="muted directional-icon" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </Link>
+    </>
   );
 }

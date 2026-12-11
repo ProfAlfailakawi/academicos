@@ -24,7 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { formatDate, formatDateTime, useI18n } from "../lib/i18n";
+import { formatDate, useI18n } from "../lib/i18n";
 import { runtimeEnumLabel } from "../lib/platform-locale";
 import type {
   CourseAssignmentRecord,
@@ -36,6 +36,7 @@ import { DialogFrame } from "../components/AppDialog";
 import { CohortInsightDialog } from "../components/course/CohortInsightDialog";
 import { Card, CardContent } from "../components/ui/card";
 import { StatusPill } from "../components/StatusPill";
+import { DateField } from "../components/ui/DateField";
 import { DnaHeat } from "../components/dna/DnaKit";
 import { FoldText } from "../components/VisualBits";
 import { localizedUiError } from "../lib/ui-error";
@@ -785,17 +786,13 @@ export function CourseOS() {
                   />
                 </Field>
                 <Field label={t("course.deadline")}>
-                  <input
+                  <DateField
                     type="datetime-local"
-                    lang={locale}
-                    dir="ltr"
-                    className="field"
+                    label={t("course.deadline")}
                     value={form.deadline}
-                    onChange={(e) =>
-                      setForm({ ...form, deadline: e.target.value })
-                    }
+                    onChange={(deadline) => setForm({ ...form, deadline })}
+                    className="w-full"
                   />
-                  <span className="block text-meta muted mt-1">{form.deadline ? formatDateTime(form.deadline, locale, { dateStyle: "full", timeStyle: "short" }) : t("ui.dateHintDMY")}</span>
                 </Field>
               </div>
               <Field label={t("course.instructions")}>

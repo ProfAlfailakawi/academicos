@@ -1,4 +1,5 @@
 import { TeacherAccountCard } from "../components/TeacherAccountCard";
+import { LinkedAccountsCard } from "../components/LinkedSignIn";
 import { Skeleton } from "../components/ui/Skeleton";
 import { AppDialog } from "../components/AppDialog";
 import { localizedUiError } from "../lib/ui-error";
@@ -41,7 +42,7 @@ export function Settings() {
   const location = useLocation();
   const { t, locale, meta, numerals, setNumerals, formatNumber } = useI18n();
   // تنظيم العرض فقط: كل البطاقات تبقى مركّبة وحقولها وحالتها كما هي، وتُخفى غير النشطة.
-  const [tab, setTab] = useState<SettingsTab>(() => (typeof window !== "undefined" && /(^|[#&])join=/.test(window.location.hash) ? "profile" : "look"));
+  const [tab, setTab] = useState<SettingsTab>(() => (typeof window !== "undefined" && /(^|[#&])join=/.test(window.location.hash) ? "profile" : typeof window !== "undefined" && /[?&]idp=/.test(window.location.search) ? "security" : "look"));
   const tabCls = (k: SettingsTab) => (k === tab ? "" : "hidden");
   const [deletionDialogOpen, setDeletionDialogOpen] = useState(false);
   const [deletionReason, setDeletionReason] = useState("");
@@ -535,6 +536,7 @@ export function Settings() {
             <p className="body-copy mt-3">{t("settings.academicSecurityNote")}</p>
           </CardContent>
         </Card>
+        <LinkedAccountsCard className={`lg:col-span-2 ${tabCls("security")}`} />
         <Card className={`lg:col-span-2 ${tabCls("security")}`}>
           <CardContent>
             <div className="flex items-center gap-2">

@@ -196,6 +196,34 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /**
+ * «حسابٌ واحد» (src/lib/linked-sign-in-client.ts): نداءٌ لا يرمي، يحمل ترويسات الصفحة نفسها
+ * (رمز Firebase إن وُجد وApp Check) ويرجع الحالة والجسم كما هما.
+ */
+export async function identityApiRequest(
+  method: string,
+  path: string,
+  body?: unknown,
+  options: { forceRefresh?: boolean } = {},
+): Promise<{ ok: boolean; status: number; data: any }> {
+  try {
+    const baseHeaders = new Headers({ Accept: "application/json" });
+    if (body !== undefined) baseHeaders.set("Content-Type", "application/json");
+    const headers = await authHeaders(baseHeaders, Boolean(options.forceRefresh));
+    const response = await fetch(path, {
+      method,
+      headers,
+      cache: "no-store",
+      credentials: "same-origin",
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const data = await response.json().catch(() => ({}));
+    return { ok: response.ok, status: response.status, data };
+  } catch {
+    return { ok: false, status: 0, data: { code: "failed" } };
+  }
+}
+
+/**
  * طلبٌ تنفّذه الشاشات الأصلية في تطبيق Apple (src/native/nativeData.ts): يمرّ من هنا لتصله ترويسات الصفحة
  * نفسها (رمز Firebase وApp Check وثقة الجهاز) دون أن يخرج شيء منها إلى Swift. القائمة المسموحة تُفحص قبل هذا.
  */

@@ -17,6 +17,9 @@ const PublicHome = lazy(() =>
 const Login = lazy(() =>
   import("./pages/Login").then((m) => ({ default: m.Login })),
 );
+const IdentityReturnPage = lazy(() =>
+  import("./components/LinkedSignIn").then((m) => ({ default: m.IdentityReturnPage })),
+);
 const MfaSetup = lazy(() =>
   import("./pages/MfaSetup").then((m) => ({ default: m.MfaSetup })),
 );
@@ -253,6 +256,7 @@ export default function App() {
           <Route path="/verify-evidence" element={<VerifyEvidence />} />
           <Route path="/login" element={<Login />} />
           <Route path="/mfa-setup" element={<MfaSetup />} />
+          <Route path="/auth/identity/:provider/return" element={<IdentityReturnPage />} />
           <Route path="/app" element={<ProtectedLayout />}>
             <Route index element={<HomeRoute />} />
             <Route path="search" element={<SearchWorkspace />} />

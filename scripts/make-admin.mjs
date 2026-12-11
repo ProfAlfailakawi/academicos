@@ -31,6 +31,9 @@ async function run() {
       ...currentClaims,
       role: role
     });
+    // Invalidate existing sessions and linked Apple/Google sign-ins, so a later
+    // demotion cannot revive a link made before the privileged grant.
+    await auth.revokeRefreshTokens(user.uid);
     
     console.log(`Successfully granted ${role} role to ${email}.`);
   } catch (error) {

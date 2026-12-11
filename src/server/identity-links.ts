@@ -408,8 +408,9 @@ const startPage = (bind: string, url: string) =>
 const PAGE_CSP =
   "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-/** صفحة البدء في ورقة التطبيق: تحفظ سرّ الربط في التبويب ثم تذهب إلى المزوّد. */
-export const START_SCRIPT = `(function(){var e=document.getElementById("idp");var b=e&&e.getAttribute("data-bind")||"";var u=e&&e.getAttribute("data-url")||"";if(!/^[A-Za-z0-9_-]{43}$/.test(b)||!/^https:\\/\\/(accounts\\.google\\.com|appleid\\.apple\\.com)\\//.test(u)){location.replace(${JSON.stringify(`${IDENTITY_APP_DONE_PATH}#error=failed`)});return}try{sessionStorage.setItem(${JSON.stringify(IDENTITY_BIND_STORAGE_KEY)},b)}catch(x){}location.replace(u)})();`;
+/** صفحة البدء في ورقة التطبيق: تحفظ سرّ الربط في التبويب ثم تذهب إلى المزوّد.
+ *  نصٌّ حرفيٌّ بالكامل (بلا قيمٍ مُدرجة)؛ الاختبار يتحقق أن المسار والمفتاح يطابقان الثوابت. */
+export const START_SCRIPT = `(function(){var e=document.getElementById("idp");var b=e&&e.getAttribute("data-bind")||"";var u=e&&e.getAttribute("data-url")||"";if(!/^[A-Za-z0-9_-]{43}$/.test(b)||!/^https:\\/\\/(accounts\\.google\\.com|appleid\\.apple\\.com)\\//.test(u)){location.replace("/app-handoff/done#error=failed");return}try{sessionStorage.setItem("academicos_idp_bind",b)}catch(x){}location.replace(u)})();`;
 
 /* ── المسارات ──────────────────────────────────────────────────────────────────── */
 /** القائمة الحرفية للمسارات (طريقةً ومساراً). الاختبار يقارنها بما سُجّل فعلاً. */

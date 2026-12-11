@@ -20,6 +20,7 @@ import {
   type ProviderSet,
 } from "../src/server/identity-links";
 import { readFileSync } from "node:fs";
+import { IDENTITY_APP_DONE_PATH, IDENTITY_BIND_STORAGE_KEY } from "../src/lib/linked-sign-in";
 
 /*
  * «حسابٌ واحد»: مزوّد هوية مزيّف بمفاتيح محلية (لا اتصال بأبل ولا قوقل ولا Firebase).
@@ -566,7 +567,7 @@ test("iPhone sheet: PKCE-bound ticket returned in the fragment of our https done
     assert.equal(page.status, 200);
     const bind = /data-bind="([^"]+)"/.exec(page.text)![1];
     const url = new URL(/data-url="([^"]+)"/.exec(page.text)![1].replace(/&amp;/g, "&"));
-    assert.ok(!/<script>/.test(page.text), "no inline script");
+    assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(page.text), "no inline script: every script tag loads from src");
     // the intent is single-use
     const again = await h.call("GET", `/api/auth/identity/app/start?challenge=${challenge}`);
     assert.equal(again.status, 302);
@@ -607,6 +608,8 @@ test("iPhone sheet: PKCE-bound ticket returned in the fragment of our https done
     const donePage = await h.call("GET", "/app-handoff/done");
     assert.ok(!donePage.text.includes("<script"));
     assert.ok(START_SCRIPT.includes("(accounts\\.google\\.com|appleid\\.apple\\.com)"), "the sheet only ever leaves for Apple or Google");
+    assert.ok(START_SCRIPT.includes(JSON.stringify(`${IDENTITY_APP_DONE_PATH}#error=failed`)), "literal done path matches the constant");
+    assert.ok(START_SCRIPT.includes(JSON.stringify(IDENTITY_BIND_STORAGE_KEY)), "literal storage key matches the constant");
   } finally {
     await h.close();
   }

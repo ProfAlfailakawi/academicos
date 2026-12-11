@@ -92,7 +92,13 @@ final class AcademicLiveNotifier {
                     .setTimeoutAfter(Math.max(1000, state.dueMs - nowMs))
                     .addAction(0, arabic ? "سلّمت" : "Done", hide);
         }
-        NotificationManagerCompat.from(c).notify(ID, b.build());
+        // Checked here as well as in canPost(): the permission may be withdrawn between the two.
+        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;
+        try {
+            NotificationManagerCompat.from(c).notify(ID, b.build());
+        } catch (SecurityException e) {
+            return false;
+        }
         return true;
     }
 }

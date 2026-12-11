@@ -50,7 +50,8 @@ registered device costs two small queries, and no task is booked for them.
 
 Firestore (`academicos-3991f`) is in a different Google project from Cloud Run (`tebyan-clean-2026-5f13b`), so Eventarc
 Firestore triggers cannot be used. The save paths in `db.ts` tell the dispatcher instead (`liveChangeHook`); edits made
-outside this server (the console, another service) are picked up by the 15-minute check.
+outside this server (the console, another service) are picked up by the 15-minute check. Writers that do not notify: an
+instructor marking a submission «returned» and project deletion; the card follows at the next heartbeat (at most 15 minutes).
 
 ## Optional submission type
 `PATCH /api/projects/:id/submission-type {submissionType: "assignment"|"project"|"defense"|null}` by the project's owner. It is

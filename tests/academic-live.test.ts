@@ -361,3 +361,74 @@ test("contract: the states the server builds, written for the app's own decoder 
   // The legacy shape (no kind, no received) must also stay decodable: written as a case the app test reads.
   assert.equal(cases.every((c) => Object.keys(c.state).length === 6), true);
 });
+
+// MARK: - submission type (store) and the wake route over HTTP
+
+import { DemoSandbox } from "../src/server/demoSandbox";
+import { firestoreStore } from "../src/server/db";
+import express from "express";
+import { registerAcademicLiveOpenRoutes } from "../src/server/routes/academic-live";
+
+test("setSubmissionType: owner only, 404 path for others, one field changes, no revision or version written", async () => {
+  const token = DemoSandbox.create(60_000);
+  await new Promise<void>((resolve, reject) => {
+    const ok = DemoSandbox.run(token, 60_000, () => {
+      (async () => {
+        const base: any = { id: "pst1", userId: "owner", tenantId: "t1", title: "ورقة", course: "c", projectType: "x", academicDomain: "d", status: "active", revision: 3, progress: 10, deadlines: { final: "2026-12-06", milestones: [] } };
+        await (DemoSandbox.currentFirestore() as any).collection("projects").doc("pst1").set(base);
+        const versionsBefore = Object.keys((DemoSandbox.currentFirestore() as any).stats()).length;
+        const countVersions = async () => (await (DemoSandbox.currentFirestore() as any).collection("artifactVersions").get()).docs.length;
+        const before = await countVersions();
+        assert.equal(await firestoreStore.setSubmissionType("pst1", "stranger", "t1", "defense"), null, "not the owner");
+        assert.equal(await firestoreStore.setSubmissionType("pst1", "owner", "other-tenant", "defense"), null, "another tenant");
+        assert.equal(await firestoreStore.setSubmissionType("missing", "owner", "t1", "defense"), null);
+        const raw = async () => (await (DemoSandbox.currentFirestore() as any).collection("projects").doc("pst1").get()).data();
+        assert.equal((await raw()).submissionType, undefined, "refused calls wrote nothing");
+        await firestoreStore.setSubmissionType("pst1", "owner", "t1", "defense");
+        const after = await raw();
+        assert.equal(after.submissionType, "defense");
+        assert.deepEqual({ ...after, submissionType: undefined }, { ...(await Promise.resolve({ ...base, revision: 3 })), submissionType: undefined }, "nothing else changed");
+        assert.equal(after.revision, 3);
+        assert.equal(await countVersions(), before, "no version snapshot");
+        await firestoreStore.setSubmissionType("pst1", "owner", "t1", null);
+        assert.equal((await raw()).submissionType, undefined);
+        void versionsBefore;
+      })().then(resolve, reject);
+    });
+    if (!ok) reject(new Error("no sandbox"));
+  });
+});
+
+test("wake route over HTTP: 401 without a token, 401 for a bad one, 403 for another caller, 204 for the signer", async () => {
+  let woke = 0;
+  const live: any = { reconcileUser: async () => void woke++, bookWake: async () => undefined };
+  const app = express();
+  registerAcademicLiveOpenRoutes(app, {
+    live, authenticate: ((_q: any, _r: any, n: any) => n()) as any, isDemo: () => false,
+    env: () => ({ LIVE_TRIGGER_SA: "sa@p.iam.gserviceaccount.com", LIVE_EVENTS_HOSTS: "app.example.com" }),
+    verify: async (t: string) => { if (t === "bad") throw new Error("sig"); return t === "good" ? claims() : claims({ email: "x@y.com" }); },
+  });
+  const server = app.listen(0);
+  try {
+    const port = (server.address() as any).port;
+    const call = (auth?: string) => fetch(`http://127.0.0.1:${port}/api/academic-live/wake`, {
+      method: "POST", headers: { "content-type": "application/json", ...(auth ? { authorization: `Bearer ${auth}` } : {}) }, body: JSON.stringify({ userId: "u1" }),
+    }).then((r) => r.status);
+    assert.equal(await call(), 401);
+    assert.equal(await call("bad"), 401);
+    assert.equal(await call("other"), 403);
+    assert.equal(woke, 0);
+    assert.equal(await call("good"), 204);
+    assert.equal(woke, 1);
+  } finally { server.close(); }
+});
+
+test("start token: another account cannot overwrite a device's registration without its token or key", async () => {
+  const h = liveHarness();
+  await h.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002" });
+  await assert.rejects(h.live.registerStartToken({ userId: "u2", tenantId: "t1" }, { token: TOKEN, deviceId: "device-0002" }), (e: any) => e.code === "FORBIDDEN");
+  // The same install (same push token) after an account switch is let through.
+  await h.live.registerStartToken({ userId: "u2", tenantId: "t1" }, { token: TOKEN2, deviceId: "device-0002" });
+  const docs = (await h.db.collection(LIVE_COLLECTIONS.startTokens).get()).docs;
+  assert.equal(docs[0].data().userId, "u2");
+});

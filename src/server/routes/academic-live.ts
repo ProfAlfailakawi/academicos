@@ -61,7 +61,9 @@ export function registerAcademicLiveOpenRoutes(app: Express, deps: Deps) {
 
   // A Cloud Task posts {userId}. Only the run's owner stays on the line (Cloud Run has CPU while a request is open); a
   // call that finds a run in progress leaves its user for that run and answers at once.
-  app.post("/api/academic-live/wake", wakeAuth, small, async (req, res) => {
+  // A ceiling far above Cloud Tasks' own dispatch rate (the queue allows 1 per second): it bounds a flood, never the tasks.
+  const wakeCeiling = rateLimit({ windowMs: 60_000, max: 300, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => callerKey(req as Request) });
+  app.post("/api/academic-live/wake", wakeCeiling, wakeAuth, small, async (req, res) => {
     const userId = typeof req.body?.userId === "string" && req.body.userId.length <= 128 ? req.body.userId : "";
     if (!userId) return void res.status(204).end();
     try {

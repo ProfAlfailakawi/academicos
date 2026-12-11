@@ -110,7 +110,12 @@ export function createAcademicLive(deps: LiveDeps) {
     if (mine.docs.filter((d: any) => d.id !== ref.id).length >= MAX_START_TOKENS_PER_USER) throw new LiveError("TOO_MANY");
     const existing = await ref.get();
     const current = existing.exists ? existing.data() : null;
-    // The same install under another account replaces the earlier person's registration; it is never shared.
+    // The same install under another account replaces the earlier registration, but only by someone who holds the earlier
+    // registration's own push token or device key: a stranger who knows a device id cannot overwrite it.
+    if (current && current.userId !== auth.userId) {
+      const sameKey = typeof body.deviceKey === "string" && current.keyHash && safeEqual(String(current.keyHash), sha(body.deviceKey));
+      if (!sameKey && !safeEqual(String(current.token || ""), String(body.token).toLowerCase())) throw new LiveError("FORBIDDEN");
+    }
     const presented = typeof body.deviceKey === "string" ? body.deviceKey : "";
     const keepKey = current && current.userId === auth.userId && presented && current.keyHash && safeEqual(String(current.keyHash), sha(presented));
     const deviceKey = keepKey ? undefined : randomBytes(24).toString("hex");

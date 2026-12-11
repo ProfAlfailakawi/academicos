@@ -56,3 +56,13 @@ test('native shell: account action, upload destination and split-view CSS cover 
   assert.match(css, /data-native-shell="split"\][^{]*\.app-sidebar--desktop\{display:none!important\}/);
   assert.match(css, /\.native-account-drawer\{display:block!important\}/);
 });
+
+test('iPhone Duo in the app: the page chrome steps aside, and «المقررات» is not the home page', () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const css = read('src/design/signature.css');
+  assert.match(css, /\[data-device="duo"\] body:not\(#x\) \.app-shell :is\(\.app-topbar,\.mobile-dock,\.app-sidebar--desktop\)/);
+  // The account drawer becomes the only home of theme, language and the demo role.
+  assert.match(css, /\.native-account-drawer \.drawer-quick\{display:grid!important\}/);
+  assert.match(read('src/App.tsx'), /<ProfessorOS view="courses" \/>/);
+  assert.doesNotMatch(read('apple/ios/App/App/NativeShell.swift'), /SidebarButton \{/);
+});

@@ -54,3 +54,35 @@ html[data-native-shell][data-split-search] [data-rail-dup="search"]{display:none
 
 /* Rail bar up (iPhone Duo closed): the web view already starts below it, so the page drops its own top safe gap. */
 html[data-duo-rail="1"]{--duo-native-safe-top:0px!important}
+
+/* ── iPhone Duo داخل التطبيق (قواعد Duo 1.0: ق11، ق12) ─────────────────────────
+   كل ما يقدّمه رأس الموقع له مقابل أصلي (التبويبات، الشريط الجانبي، شريط العنوان، «المزيد»، ودرج الحساب)،
+   فلا رأس ولا شريط سفلي ولا شريط جانبي من الصفحة في أي وضعية. `body:not(#x)` يغلب قواعد duo-device.css
+   التي تُظهر الكبسولة بـ!important. لا يمسّ iPhone العادي ولا iPad ولا Mac ولا الويب. */
+html:is([data-native-shell],[data-native-pending])[data-device="duo"] body:not(#x) .app-shell :is(.app-topbar,.mobile-dock,.app-sidebar--desktop),
+html:is([data-native-shell],[data-native-pending])[data-device="duo"] body:not(#x) .predictive-mobile-wrap{display:none!important}
+html:is([data-native-shell],[data-native-pending])[data-device="duo"] body:not(#x) .app-shell .app-content{margin-inline:0!important;width:100%!important}
+html[data-native-shell][data-device="duo"] body:not(#x) .app-shell .app-main{padding-bottom:calc(1.5rem + env(safe-area-inset-bottom,0px))!important}
+/* درج الحساب هو الآن مكان المظهر واللغة ودور العرض التجريبي على كل عرض (كانت مخفية من 640px). */
+html[data-native-shell][data-device="duo"] body:not(#x) .native-account-drawer .drawer-quick{display:grid!important}
+@media screen and (min-width:721px) and (max-width:1000px) and (min-height:520px) and (max-height:960px) and (orientation:landscape){
+  html[data-native-shell][data-device="duo"]:not(#_){--bar-h:0px}
+  /* صفحتا الكتاب تلتقيان عند المفصل: لا شريط جانبي يُحجز له مكان. */
+  html[data-native-shell][data-device="duo"] body:not(#x) .app-shell .app-main{padding-inline-start:calc(var(--pg-edge) + var(--sa-start))!important;padding-inline-end:calc(var(--pg-edge) + var(--sa-end))!important}
+}
+
+/* تبدّل تفاصيل المقرر في «كتاب مفتوح»: تلاشٍ هادئ، ولا حركة لمن طلب تقليلها. */
+@media (prefers-reduced-motion:no-preference){
+  .course-pane{animation:course-pane-in 200ms ease-out}
+}
+@keyframes course-pane-in{from{opacity:0}to{opacity:1}}
+
+/* ── «وضع الوقفة» (iPhone Duo نصف مفتوح، المفصل أفقي): تمرين المناقشة ─────── */
+.viva-stand{position:fixed;inset:0;z-index:48;background:var(--bg)}
+.viva-stand__show,.viva-stand__control{position:absolute;inset-inline:0;display:flex;flex-direction:column;overflow-y:auto;padding-inline:calc(16px + env(safe-area-inset-left,0px)) calc(16px + env(safe-area-inset-right,0px))}
+.viva-stand__show{top:0;height:var(--duo-fold-top);justify-content:safe center;text-align:center;gap:12px;padding-block:12px}
+.viva-stand__question{margin:0;font-size:clamp(1.5rem,5vw,2.25rem);font-weight:800;line-height:1.5}
+.viva-stand__control{top:var(--duo-fold-bottom);bottom:0;gap:8px;padding-block:12px calc(12px + env(safe-area-inset-bottom,0px))}
+.viva-stand__answer{flex:1;min-height:96px;resize:none}
+.viva-stand__actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px}
+.viva-stand__actions button{min-height:56px;font-size:1rem}

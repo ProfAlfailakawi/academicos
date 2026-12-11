@@ -84,6 +84,7 @@ struct AcademicContent: View {
         return ZStack {
             WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
                 .ignoresSafeArea(edges: railUp ? ignoredEdges.subtracting(.top) : ignoredEdges)
+                .duoTabLoading()
                 .accessibilityHidden(screen != nil)
                 .allowsHitTesting(screen == nil)
                 // A destination that stays web has no navigation bar of its own in the split view (the sidebar button is the shell's).

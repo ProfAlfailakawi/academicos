@@ -6,6 +6,7 @@ import express from "express";
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type JWK } from "jose";
 import {
   IDENTITY_ROUTES,
+  LINKABLE_ROLES,
   START_SCRIPT,
   accountBlock,
   createIdentityLinks,
@@ -678,4 +679,73 @@ test("Firestore rules keep identity collections server-only", () => {
   assert.ok(!/identity/i.test(rules), "no client rule opens identityLinks/identityOnce/identityState");
   const hash = createHash("sha256").update("google|abc").digest("hex");
   assert.equal(hash.length, 64);
+});
+
+test("default deny: the role allowlist is exactly the five ordinary roles; every other UserRole is refused", () => {
+  const source = readFileSync(new URL("../src/types/index.ts", import.meta.url), "utf8");
+  const union = /export type UserRole =([^;]+);/.exec(source)![1];
+  const allRoles = [...union.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+  assert.ok(allRoles.length >= 18, "parsed the whole UserRole union");
+  const allowed = ["employer", "professor", "student", "student_group_leader", "teaching_assistant"];
+  assert.deepEqual([...LINKABLE_ROLES].sort(), allowed);
+  for (const role of allRoles) {
+    const block = accountBlock({ uid: "x", tenantId: "t", role: role as any, disabled: false, mfaEnrolled: false, validSince: "" });
+    assert.equal(block, allowed.includes(role) ? null : "admin-excluded", role);
+  }
+  for (const role of ["department_admin", "college_admin", "course_coordinator", "root_owner", "superadmin", "admin"])
+    assert.ok(!LINKABLE_ROLES.has(role), role);
+  // mixed / unknown roles: any role off the list refuses
+  const base = { uid: "x", tenantId: "t", role: "student" as const, disabled: false, mfaEnrolled: false, validSince: "" };
+  assert.equal(accountBlock({ ...base, otherRoles: ["student"] }), null);
+  assert.equal(accountBlock({ ...base, otherRoles: ["college_admin"] }), "admin-excluded");
+  assert.equal(accountBlock({ ...base, otherRoles: ["superadmin"] }), "admin-excluded", "owner-email fallback counts");
+  assert.equal(accountBlock({ ...base, otherRoles: ["some_future_role"] }), "admin-excluded", "unknown claims are refused");
+  assert.equal(accountBlock({ ...base, otherRoles: [""] }), "admin-excluded");
+  // server.ts feeds the raw claim and the owner-email fallback into otherRoles
+  const server = readFileSync(new URL("../server.ts", import.meta.url), "utf8");
+  assert.match(server, /otherRoles: \[\s*\.\.\.\(user\.customClaims\?\.role !== undefined/);
+  assert.match(server, /isPlatformOwnerEmail\(String\(user\.email \|\| ""\)\.toLowerCase\(\), Boolean\(user\.emailVerified\)\) \? \["superadmin"\]/);
+});
+
+test("department, college and course-coordinator accounts cannot link, and a session role off the list is refused", async () => {
+  const h = await harness();
+  try {
+    for (const role of ["department_admin", "college_admin", "course_coordinator"]) {
+      h.addAccount(role, { role: role as any });
+      const res = await h.call("POST", "/api/auth/identity/link/start", { provider: "google" }, h.freshActor(role, { role }));
+      assert.equal(res.status, 403, role);
+      assert.equal(res.data.code, "admin-excluded", role);
+      const listed = await h.call("GET", "/api/auth/identity/links", undefined, h.freshActor(role, { role }));
+      assert.equal(listed.data.available, false, role);
+      assert.equal(listed.data.reason, "admin-excluded", role);
+    }
+    // the account record says student but the live session carries an admin role: refused
+    const mixed = await h.call("POST", "/api/auth/identity/link/start", { provider: "google" }, h.freshActor("stu1", { role: "college_admin" }));
+    assert.equal(mixed.data.code, "admin-excluded");
+    // a record with a mixed role set is refused too
+    h.addAccount("mix", { otherRoles: ["student", "department_admin"] } as any);
+    assert.equal((await h.call("POST", "/api/auth/identity/link/start", { provider: "google" }, h.freshActor("mix"))).data.code, "admin-excluded");
+  } finally {
+    await h.close();
+  }
+});
+
+test("granting a privileged role kills existing links (role check and revokeRefreshTokens)", async () => {
+  const h = await harness();
+  try {
+    await h.linkIdentity("stu1", "google", "grant-sub");
+    assert.equal((await h.signIn("google", "grant-sub")).redeemed?.status, 200);
+    // server.ts user management: setCustomUserClaims(role) then revokeRefreshTokens → validSince moves
+    const acct = h.accounts.get("stu1")!;
+    acct.role = "department_admin" as any;
+    acct.validSince = "Fri, 12 Dec 2026 10:00:00 GMT";
+    assert.equal((await h.signIn("google", "grant-sub")).done.data.outcome, "not-linked");
+    // demoting back does not revive the door: the link snapshot no longer matches
+    acct.role = "student";
+    assert.equal((await h.signIn("google", "grant-sub")).done.data.outcome, "not-linked");
+    const server = readFileSync(new URL("../server.ts", import.meta.url), "utf8");
+    assert.match(server, /if \(nextRole !== targetRole \|\| updates\.disabled !== undefined\)\s*await auth\.revokeRefreshTokens\(uid\);/);
+  } finally {
+    await h.close();
+  }
 });

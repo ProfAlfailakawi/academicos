@@ -2028,6 +2028,12 @@ function buildIdentityLinks(): IdentityLinks {
           uid: user.uid,
           tenantId: userTenantId(user as any),
           role: userRole(user as any),
+          // Default deny: the raw role claim (even an unknown one) and the owner-email fallback
+          // both count, so any non-linkable role anywhere refuses the account.
+          otherRoles: [
+            ...(user.customClaims?.role !== undefined ? [String(user.customClaims.role)] : []),
+            ...(isPlatformOwnerEmail(String(user.email || "").toLowerCase(), Boolean(user.emailVerified)) ? ["superadmin"] : []),
+          ],
           disabled: Boolean(user.disabled),
           mfaEnrolled: Boolean(user.multiFactor?.enrolledFactors?.length),
           validSince: String(user.tokensValidAfterTime || ""),

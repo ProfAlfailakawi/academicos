@@ -36,7 +36,7 @@
  *    الصفحة التي بدأت، وتعود في «#» عنوان https لنطاقنا لا يلتقطه إلا تطبيقنا (webcredentials).
  *  - الربط يطلب دخولاً بكلمة المرور قبل أقل من عشر دقائق (sign_in_provider=password وauth_time).
  *    جلسةٌ دخلت بأبل أو قوقل لا تزرع باباً آخر دون كلمة المرور. محاولات الكلمة الخاطئة يحدّها Firebase.
- *  - حسابات الإدارة (أدوار PRIVILEGED_MFA_ROLES) والحسابات المحمية بالتحقق بخطوتين لا تُربط، ولا يُدخل
+ *  - كل حسابٍ دوره خارج LINKABLE_ROLES (المنع افتراضي) والحسابات المحمية بالتحقق بخطوتين لا تُربط، ولا يُدخل
  *    إليها بأبل أو قوقل: الرمز المخصص لا يحمل العامل الثاني.
  *  - الإسقاط: كل ربطٍ يحفظ tokensValidAfterTime لحظة الربط. Firebase يغيّره عند تغيير كلمة المرور أو
  *    إعادة تعيينها أو البريد، وعند «الخروج من كل الجلسات» وإيقاف الحساب وتغيير دوره؛ فأي تغييرٍ منها يُسقط
@@ -63,7 +63,6 @@ import {
   type IdentityProvider,
 } from "../lib/linked-sign-in";
 import type { UserRole } from "../types";
-import { PRIVILEGED_MFA_ROLES } from "./security-controls";
 import type { AuthenticatedRequest } from "./routes/types";
 import type { DocumentData, Firestore } from "firebase-admin/firestore";
 
@@ -178,6 +177,8 @@ export type IdentityAccount = {
   uid: string;
   tenantId: string;
   role: UserRole;
+  /** كل دورٍ آخر قد يناله الحساب (claim خام، أو superadmin من قائمة بريد المالك). أي دورٍ خارج القائمة يمنع. */
+  otherRoles?: readonly string[];
   disabled: boolean;
   mfaEnrolled: boolean;
   /** tokensValidAfterTime كما هو (نصّاً). يتغيّر مع كلمة المرور وإبطال الجلسات. */
@@ -295,9 +296,27 @@ const noStore = (res: Response) => {
   res.setHeader("Referrer-Policy", "no-referrer");
 };
 
+/**
+ * المنع افتراضي: لا يُربط ولا يُدخل بأبل/قوقل إلا حسابٌ كل أدواره في هذه القائمة (مستخدمون عاديون،
+ * كمعلّمي ميراث غير الإداريين). كل دورٍ آخر — department_admin وcollege_admin وcourse_coordinator
+ * وأدوار المنصّة والمستأجر والمالك وأي دورٍ جديد يُضاف لاحقاً — مرفوض (admin-excluded).
+ */
+export const LINKABLE_ROLES: ReadonlySet<string> = new Set<UserRole>([
+  "student",
+  "student_group_leader",
+  "teaching_assistant",
+  "professor",
+  "employer",
+]);
+
+export function linkableRoles(account: Pick<IdentityAccount, "role" | "otherRoles">): boolean {
+  const roles = [account.role, ...(account.otherRoles || [])];
+  return roles.length > 0 && roles.every((role) => typeof role === "string" && LINKABLE_ROLES.has(role));
+}
+
 /** حسابٌ لا يُربط ولا يُدخل إليه بأبل أو قوقل، أو null. */
 export function accountBlock(account: IdentityAccount): IdentityOutcome | null {
-  if (PRIVILEGED_MFA_ROLES.has(account.role)) return "admin-excluded";
+  if (!linkableRoles(account)) return "admin-excluded";
   if (account.mfaEnrolled) return "mfa-protected";
   if (account.disabled) return "inactive";
   return null;
@@ -521,7 +540,7 @@ export function createIdentityLinks(deps: IdentityDeps): IdentityLinks {
       refuse(res, 401, "session-ended", provider);
       return null;
     }
-    const block = accountBlock(account);
+    const block = accountBlock({ ...account, otherRoles: [...(account.otherRoles || []), String(actor.role || "")] });
     if (block) {
       refuse(res, 403, block, provider);
       return null;
@@ -910,7 +929,7 @@ export function createIdentityLinks(deps: IdentityDeps): IdentityLinks {
           if (actor.impersonatorId) return res.json({ available: false, reason: "unavailable", providers: switches, links: [] });
           const account = await deps.findAccount(actor.userId);
           if (!account) return refuse(res, 401, "session-ended");
-          const block = accountBlock(account);
+          const block = accountBlock({ ...account, otherRoles: [...(account.otherRoles || []), String(actor.role || "")] });
           if (block === "admin-excluded" || block === "mfa-protected")
             return res.json({ available: false, reason: block, providers: switches, links: [] });
           const rows = await store.linksFor(actor.userId);

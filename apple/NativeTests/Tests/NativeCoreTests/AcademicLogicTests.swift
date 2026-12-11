@@ -398,6 +398,15 @@ final class AcademicLogicTests: XCTestCase {
         XCTAssertFalse(ShellTabRail.tabsOnSide(barVisible: false, inWindow: false, width: 0, height: 0))
     }
 
+    func testSplitSearchHidesTheHeaderCopyOnlyWhileTheSidebarShowsOne() {
+        XCTAssertTrue(ShellTabRail.splitSearch(sidebarShown: true, canSearch: true, signedIn: true))
+        XCTAssertFalse(ShellTabRail.splitSearch(sidebarShown: false, canSearch: true, signedIn: true), "sidebar slid away: header keeps it")
+        XCTAssertFalse(ShellTabRail.splitSearch(sidebarShown: true, canSearch: false, signedIn: true), "no sidebar search: header keeps it")
+        XCTAssertFalse(ShellTabRail.splitSearch(sidebarShown: true, canSearch: true, signedIn: false), "signed out: bare page")
+        XCTAssertEqual(ShellTabRail.splitSearchScript(true), "document.documentElement.setAttribute('data-split-search','1')")
+        XCTAssertEqual(ShellTabRail.splitSearchScript(false), "document.documentElement.removeAttribute('data-split-search')")
+    }
+
     func testTabsAtBottomNeedsItsOwnEvidence() {
         XCTAssertTrue(ShellTabRail.tabsAtBottom(barVisible: true, inWindow: true, width: 390, height: 83, minY: 761, midY: 422))
         // Side bar, top bar, hidden, out of window, unplaced: not «bottom» either (no `!side` shortcut).

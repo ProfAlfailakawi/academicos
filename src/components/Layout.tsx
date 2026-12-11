@@ -75,6 +75,7 @@ const studentUtilityNav: NavItem[] = [
 
 export function Layout() {
   const { t, locale } = useI18n();
+  const appName = String(locale).startsWith("ar") ? "أكاديمك" : "AcademicOS";
   const { user, logout, resendVerification, demo, resetDemo, endDemo } = useAuth();
   /* تبديل الدور داخل البيئة التجريبية. إعادة التحميل مقصودة: الشاشات تُبنى على
      الدور عند الإقلاع، فتبديلٌ في منتصف العمر يترك نصفَ واجهةٍ من دورٍ ونصفَها
@@ -620,8 +621,9 @@ export function Layout() {
           <div className="min-w-0 flex-1">
             <LogoMark variant="tile" size={34} className="sm:hidden rounded-xl" />
             <div className="hidden sm:block lg:hidden">
-              <div dir="auto" className="text-xs font-semibold truncate" title={branding.institutionName || "AcademicOS"}>
-                {branding.institutionName || "AcademicOS"}
+              {/* اسم التطبيق بالعربية في الواجهة العربية (كما في الغلاف الأصلي و<title>)؛ الشعار اللفظي نفسه لا يتغيّر. */}
+              <div dir="auto" className="text-xs font-semibold truncate" title={branding.institutionName || appName}>
+                {branding.institutionName || appName}
               </div>
               <div className="text-meta muted truncate" title={t("layout.tagline")}>
                 {t("layout.tagline")}

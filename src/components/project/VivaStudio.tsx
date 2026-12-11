@@ -26,6 +26,8 @@ import { InlineLoader } from "../ui/AcademicLoader";
 import { speechRecognitionLangs, startDictation } from "../../lib/speech";
 import { isAppleNativeShell } from "../../lib/platform";
 import { questionSeconds, type VivaTimeSetting } from "../../lib/viva-access";
+import { createPortal } from "react-dom";
+import { useDuoStand } from "../../lib/duo-stand";
 
 const ACCESS_KEY = "academicos.viva.access.v1";
 type VivaAccess = { time: VivaTimeSetting; screenReader: boolean };
@@ -79,6 +81,7 @@ export function VivaStudio({ project }: { project: ProjectDNA }) {
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const recognitionRef = useRef<any>(null);
+  const standing = useDuoStand();
 
   useEffect(() => {
     api.learningEvidence(project.id)
@@ -317,6 +320,31 @@ export function VivaStudio({ project }: { project: ProjectDNA }) {
         </CardContent>
       </Card>
       <Learning evidence={evidence} />
+      {/* «وضع الوقفة»: السؤال يُقرأ من بُعد فوق الطيّة، والإجابة وأزرارها تحتها. طبقة فوق الصفحة، فالخروج منها يعيدها كما هي. */}
+      {standing && activeQuestion && createPortal(
+        <div className="viva-stand" role="group" aria-label={t("viva.liveTitle")}>
+          <div className="viva-stand__show">
+            <div className="text-sm font-semibold muted"><bdi dir="ltr">{currentIndex + 1} / {session.questions.length}</bdi>
+              {secondsLeft !== null && <span className="mono-number ms-2">{t("viva.a11y.remaining").replace("{time}", `${formatNumber(Math.floor(secondsLeft / 60))}:${formatNumber(secondsLeft % 60, { minimumIntegerDigits: 2 })}`)}</span>}
+            </div>
+            <p className="viva-stand__question" dir="auto">{activeQuestion.prompt}</p>
+          </div>
+          <div className="viva-stand__control">
+            <textarea value={activeAnswer} onChange={(event) => setAnswers((current) => ({ ...current, [activeQuestion.id]: event.target.value }))} placeholder={t("viva.answerPh")} aria-label={t("viva.yourAnswer")} dir="auto" className="focus-ring viva-stand__answer rounded-xl border hairline bg-[var(--panel)] p-3 text-base leading-7" />
+            {listening && interim && <p className="text-xs muted" aria-hidden="true" dir="auto">{interim}…</p>}
+            {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+            <div className="viva-stand__actions">
+              {!isAppleNativeShell() && <Button variant={listening ? "default" : "outline"} aria-pressed={listening} onClick={toggleListening}>{listening ? <MicOff size={18} /> : <Mic size={18} />}{listening ? t("viva.stopRecording") : t("viva.answerVoice")}</Button>}
+              {currentIndex < session.questions.length - 1 ? (
+                <Button onClick={nextQuestion} disabled={!activeAnswer.trim()}><SkipForward size={18} />{t("viva.saveNext")}</Button>
+              ) : (
+                <Button onClick={finish} disabled={busy || !activeAnswer.trim()}>{busy ? <InlineLoader size={18}/> : <ShieldCheck size={18} />}{t("viva.finish")}</Button>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

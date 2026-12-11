@@ -265,7 +265,7 @@ export default function App() {
               path="professor"
               element={
                 <FacultyGuard>
-                  <ProfessorOS />
+                  <ProfessorOS view="courses" />
                 </FacultyGuard>
               }
             />

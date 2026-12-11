@@ -21,6 +21,8 @@ final class MainViewController: CAPBridgeViewController {
         NativePrint.install(on: webView, host: self)
         NativeBridge.install(on: webView, host: self)
         ShellScript.install(on: webView)
+        DuoTextScale.attach(to: webView)
+        DuoStandProbe.attach(to: webView)
         DeviceLanguages.install(on: webView)
         // Apple/Google sign-in sheet for linked accounts (iOS 17.4+ only; older iOS: the page hides the buttons).
         if #available(iOS 17.4, *) { IdentitySheetHandler.install(on: webView) }

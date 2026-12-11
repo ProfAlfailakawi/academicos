@@ -178,14 +178,21 @@ final class ShellModel: ObservableObject {
     // MARK: Native → web
 
     func openDestination(_ id: String) {
-        if id == ShellScript.accountID { run("window.__nativeShell && window.__nativeShell.account()") }
+        if id == ShellScript.accountID {
+            run("window.__nativeShell && window.__nativeShell.account()")
+            DuoTabLoading.shared.track(bridge.webView)
+        }
         else if id == ShellScript.searchID { openSearch() }
         else {
             AcademicNative.shared.expect(id)
             run("window.__nativeShell && window.__nativeShell.dock(\(Self.quote(id)))")
+            DuoTabLoading.shared.track(bridge.webView)
         }
     }
-    func openSearch() { run("window.__nativeShell && window.__nativeShell.search()") }
+    func openSearch() {
+        run("window.__nativeShell && window.__nativeShell.search()")
+        DuoTabLoading.shared.track(bridge.webView)
+    }
 
     /// A destination asked for from outside the page (menu bar, ⌘ shortcut). Selected as a tap would be.
     /// The assistant is native only: its sheet opens, and nothing goes to the page.
@@ -439,6 +446,7 @@ struct ShellRoot: View {
         .onReceive(model.$pageReady) { ready in if ready { lift(after: 0.35) } }
         .onAppear { lift(after: 15) }   // never hold the page hostage
         .tint(Color("ShellAccent"))
+        .duoTypeCap()
         .environment(\.layoutDirection, native.english ? .leftToRight : .rightToLeft)
         .environment(\.locale, KitConfig.locale(english: native.english))
         // «المساعد»: text and cards over whatever is on screen (More, the sidebar, ⌘K, Siri, the Control).
@@ -632,37 +640,10 @@ struct ShellRow: View {
     }
 }
 
-/// Brings the sidebar back when it has slid away. Glass, like the system chrome.
-struct SidebarButton: View {
-    let action: () -> Void
-    var body: some View {
-        Button(action: { selectionHaptic(); action() }) {
-            Image(systemName: ShellText.english ? "sidebar.left" : "sidebar.right")
-                .font(.system(size: 18, weight: .semibold))
-                .frame(width: 48, height: 48)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color("ShellAccent"))
-        .modifier(GlassCircle())
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-        .accessibilityLabel(ShellText.say("القائمة", "Menu"))
-        .accessibilityHint(ShellText.say("يُظهر الشريط الجانبي بكل الصفحات", "Shows the sidebar with every page"))
-    }
-}
-
-private struct GlassCircle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: .circle)
-        } else {
-            content.background(.regularMaterial, in: Circle())
-        }
-    }
-}
-
 /// iPad, Mac and Duo open: a sidebar with every destination.
 struct SplitShell: View {
     @ObservedObject var model: ShellModel
+    @ObservedObject private var native = AcademicNative.shared
     @State private var visibility: NavigationSplitViewVisibility = .all
     @State private var hingeSidebarWidth: CGFloat?
     @State private var width: CGFloat = 0
@@ -703,13 +684,13 @@ struct SplitShell: View {
             // Top and bottom only: the sidebar reports itself as a side safe area, so the page
             // stops at it rather than run underneath.
             AcademicContent(model: model, id: model.active ?? "", placement: .split, ignoredEdges: .vertical)
-                .overlay(alignment: .bottom) {
-                    if visibility == .detailOnly && AcademicNative.shared.showsNative(for: model.active) == nil {
-                        SidebarButton { withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } }
-                            .padding(16)
-                            .transition(.scale.combined(with: .opacity))
-                    }
-                }
+                // Rule q6: no floating button. While the sidebar is away the way back sits in a title bar above the
+                // page, with the search and alerts the page's own header would have offered. A native screen
+                // brings its own navigation bar, and the system puts the sidebar toggle in it.
+                .duoMenuBar(shown: visibility == .detailOnly && native.showsNative(for: model.active) == nil,
+                            title: model.label(for: model.active ?? ""),
+                            open: { selectionHaptic(); withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } },
+                            trailing: { ShellRailButtons() })
         }
         .navigationSplitViewStyle(.balanced)
         // The sidebar's «بحث» stands in for the page header's while the sidebar is on screen.

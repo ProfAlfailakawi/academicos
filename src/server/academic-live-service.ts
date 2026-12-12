@@ -13,11 +13,11 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import {
   LIVE_LINGER_S, LIVE_WINDOW_S, MAX_ACTIVITIES_PER_USER, MAX_START_TOKENS_PER_USER, REGISTRATION_TTL_MS, APPLE_EPOCH_S,
-  cleanOffset, cleanRegistration, decideLive, isApnsToken, isSafeId, kindOfKey, liveActivityAps, liveMoments, liveState,
+  MOMENT_KINDS, cleanOffset, cleanRegistration, decideLive, isApnsToken, isSafeId, kindOfKey, liveActivityAps, liveMoments, liveState,
   nearAlertDue, nearAlertText, nearLedgerId, nextWakes, pickStart, planLive, sha, stateHash, teachMoments, wakeTaskName,
   type LiveProject, type LiveSubmission, type LiveTeaching, type Moment, type Wake,
 } from "./academic-live";
-import { calmFromStored, calmRecord, hasCalmFields, kindOff, parseCalm, soundAllowed, type LiveCalm } from "./academic-live-calm";
+import { calmFromStored, calmRecord, effectiveOff, hasCalmFields, kindOff, parseCalm, soundAllowed, type LiveCalm } from "./academic-live-calm";
 import { startOncePerDevice } from "./live-trigger";
 
 export const LIVE_COLLECTIONS = { activities: "academicLiveActivities", startTokens: "academicLiveStartTokens", starts: "academicLiveStarts", alerts: "academicLiveAlerts" } as const;
@@ -259,7 +259,7 @@ export function createAcademicLive(deps: LiveDeps) {
     if (!record.active) return;
     if (now() - Number(record.updatedAt || 0) > REGISTRATION_TTL_MS) { await doc.ref.delete(); return; }
     const calm = calmFromStored(record.calm);
-    const plan = planLive(String(record.followed || ""), moments, record.arabic !== false, now());
+    const plan = planLive(String(record.followed || ""), moments, record.arabic !== false, now(), effectiveOff(record));
     if (!plan) return;
     // The person switched this kind of card off (or answered «stop»): it ends now and its registration goes.
     if (kindOff(calm, kindOfKey(String(record.followed || "")))) {
@@ -302,7 +302,7 @@ export function createAcademicLive(deps: LiveDeps) {
       if (now() - Number(device.updatedAt || 0) > START_TOKEN_TTL_MS) { await doc.ref.delete(); continue; }
       // The best card for this phone: the soonest ending, across the kinds the person has not switched off.
       const calm = calmFromStored(device.calm);
-      const pick = pickStart(momentsFor(cleanOffset(device.tzOffset)), now(), calm?.off ?? []);
+      const pick = pickStart(momentsFor(cleanOffset(device.tzOffset)), now(), effectiveOff(device));
       if (!pick) continue;
       const ledgerRef = col(LIVE_COLLECTIONS.starts).doc(sha(`${device.deviceId}|${pick.moment.key}`));
       const ledger = {
@@ -335,12 +335,16 @@ export function createAcademicLive(deps: LiveDeps) {
       // Counts are read only for the few assignments that can be a card now: inside the window or just past it.
       const counted = new Map<string, LiveTeaching>();
       if (deps.countTeaching && teaching.length) {
-        const wanted: string[] = [];
+        const candidates = new Map<string, number>();
         for (const offset of offsets) {
           for (const m of teachMoments(teaching, offset)) {
-            if (m.dueMs - now() <= LIVE_WINDOW_S * 1000 && m.dueMs - now() >= -(LIVE_LINGER_S + 60) * 1000 && !wanted.includes(m.projectId)) wanted.push(m.projectId);
+            if (m.dueMs - now() <= LIVE_WINDOW_S * 1000 && m.dueMs - now() >= -(LIVE_LINGER_S + 60) * 1000 && !candidates.has(m.projectId)) candidates.set(m.projectId, m.dueMs);
           }
         }
+        // The few counted are the ones that can be the card: the nearest still ahead first, then the most recently passed.
+        const wanted = [...candidates.entries()]
+          .sort(([, a], [, b]) => (a > now() ? 0 : 1) - (b > now() ? 0 : 1) || (a > now() ? a - b : b - a))
+          .map(([id]) => id);
         for (const id of wanted.slice(0, MAX_COUNTED_ASSIGNMENTS)) {
           const item = teaching.find((t) => t.assignmentId === id)!;
           const found = await deps.countTeaching(item, tenantId).catch(() => null);
@@ -371,12 +375,21 @@ export function createAcademicLive(deps: LiveDeps) {
       const held = await pushToCard(doc, momentsFor(offsetOf(doc)));
       if (held && held.retryAt) retryAt = retryAt ? Math.min(retryAt, held.retryAt) : held.retryAt;
     }
-    await startOnDevices(userId, reg.startTokens, reg.activities, momentsFor);
+    // Look again at who is registered: a card that just ended (its registration is gone) must not count as «has a card», or the
+    // other kind of moment would wait for a wake nobody booked.
+    const between = await registrationsFor(userId);
+    const hadCard = reg.activities.some((d: any) => d.data()?.active);
+    await startOnDevices(userId, between.startTokens, between.activities, momentsFor);
     const after = await registrationsFor(userId);
+    const docs = [...after.startTokens, ...after.activities];
+    // A kind is skipped only when every registered device has it switched off.
+    const off = MOMENT_KINDS.filter((k) => docs.length > 0 && docs.every((d: any) => effectiveOff(d.data()).includes(k)));
     const wakes = nextWakes(momentsFor(cleanOffset((after.startTokens[0] ?? after.activities[0])?.data()?.tzOffset)), {
-      hasStartToken: after.startTokens.length > 0, hasActivity: after.activities.some((d: any) => d.data()?.active),
+      hasStartToken: after.startTokens.length > 0, hasActivity: after.activities.some((d: any) => d.data()?.active), off,
     }, now());
     for (const wake of wakes) await bookWake(userId, wake);
+    // The last card went and a phone that can be started again remains: one more look soon, in case a start was refused.
+    if (hadCard && !after.activities.some((d: any) => d.data()?.active) && after.startTokens.length) await bookWake(userId, { at: Math.ceil((now() + 60_000) / 1000) * 1000, kind: "check" });
     if (retryAt) await bookWake(userId, { at: Math.ceil(retryAt / 1000) * 1000, kind: "check" });
   }
 

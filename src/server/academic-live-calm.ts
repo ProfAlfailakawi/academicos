@@ -69,3 +69,13 @@ export const kindOff = (calm: LiveCalm | undefined, kind: MomentKind) => !!calm?
  * value behind (a Firestore merge keeps keys the new map does not mention).
  */
 export const calmRecord = (calm: LiveCalm) => ({ quiet: calm.quiet ?? null, alerts: calm.alerts === false ? false : true, off: calm.off ?? [] });
+
+/**
+ * The kinds that must not become a card for this record (a start-token or card document). A record written by a build that
+ * knows the instructor card carries `calm` (every such registration sends the calm keys); one without it is an older build whose
+ * widget would draw an instructor's card as a countless student-style one, so the instructor kind is treated as off for it.
+ */
+export const effectiveOff = (record: any): MomentKind[] => {
+  const known = !!record?.calm && typeof record.calm === "object";
+  return known ? [...(calmFromStored(record.calm)?.off ?? [])] : ["teach"];
+};

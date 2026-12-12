@@ -57,7 +57,7 @@ final class NoticesData: ObservableObject {
             // The stored list is the one that must answer; the dashboard adds risks and deadlines, and when it
             // cannot (a role it does not serve, a hiccup) the list still shows what it has, as the page does.
             async let stored = native.api.get("/api/notifications", as: APObject.self)
-            async let dash: APObject? = try? await native.api.get("/api/dashboard", as: APObject.self)
+            async let dash: APObject? = try? await native.api.get("/api/dashboard", query: ["live": "1"], as: APObject.self)
             let records = APNoticeFeed.records(from: try await stored.dict)
             let dashboard = await dash
             let d = dashboard.map { APNoticeFeed.dashboard(from: $0.dict) } ?? ([], [])

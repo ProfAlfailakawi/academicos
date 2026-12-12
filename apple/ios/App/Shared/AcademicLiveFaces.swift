@@ -278,7 +278,7 @@ struct AcademicTimedBody<Accessory: View>: View {
                 Image(systemName: theme.symbol).font(.system(size: 20 * scale * s, weight: .semibold)).foregroundStyle(tint)
                     .frame(width: 36 * scale * s, height: 36 * scale * s).background(Circle().fill(tint.opacity(dimmed ? 0.1 : 0.16)))
                 VStack(alignment: .leading, spacing: 2 * scale) {
-                    if title, let t = summary.title { Text(verbatim: t).font(.system(size: 12 * text, weight: .medium)).foregroundStyle(secondary).lineLimit(1) }
+                    if title, let t = summary.title { Text(verbatim: t).font(.system(size: 12 * text, weight: .medium)).foregroundStyle(secondary).lineLimit(surface == .stand ? 2 : 1).minimumScaleFactor(0.75) }
                     hero(size: heroSize)
                     if footnote, let f = summary.footnote { Text(verbatim: f).font(.system(size: 11 * text)).foregroundStyle(secondary).lineLimit(1).minimumScaleFactor(0.8) }
                 }

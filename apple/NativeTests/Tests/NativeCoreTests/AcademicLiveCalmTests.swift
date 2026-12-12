@@ -161,6 +161,14 @@ final class AcademicLiveCalmTests: XCTestCase {
         XCTAssertNil(AcademicLiveWords.counts(deadline(in: 1)), "no deliverables listed: no count")
     }
 
+    /// «تسليم» takes its Arabic number forms (a group assignment says how many came in, not a class total).
+    func testArabicSubmissionCountUsesTheRightNumberForms() {
+        let expected = [0: "لا تسليمات بعد", 1: "تسليم واحد", 2: "تسليمان", 3: "3 تسليمات", 10: "10 تسليمات", 11: "11 تسليمًا", 25: "25 تسليمًا", 100: "100 تسليمًا"]
+        for (n, words) in expected {
+            XCTAssertEqual(AcademicLiveWords.counts(teach(in: 1, done: n, total: nil)), words, "n = \(n)")
+        }
+    }
+
     // MARK: the counts a list may write
 
     func testAnOldListNeverWritesItsCountsOverTheCardsOwn() {

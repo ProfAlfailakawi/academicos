@@ -39,6 +39,8 @@ final class AcademicCompanion {
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in
                 self?.syncLive()
+                // The one stop question waits for the app to be in front, and must not wait on a list that failed to load.
+                Task { @MainActor in await AcademicCalm.askIfPending() }
                 // Web-first: no native screen reads the notices any more, so the widget, Spotlight and the Live Activity
                 // are refreshed here when the app comes back (at most once a minute).
                 guard let self, AcademicNative.shared.isSignedIn, Date().timeIntervalSince(self.lastOutsideRead) > 60 else { return }

@@ -18,6 +18,7 @@ enum AcademicLive {
         static let device = "academic.live.deviceId"
         static let deviceKey = "academic.live.deviceKey"
         static let english = "academic.live.english"
+        static let teachRequested = "academic.live.teachRequested"
     }
     private static var defaults: UserDefaults { .standard }
 
@@ -94,13 +95,27 @@ enum AcademicLive {
             defaults.set(state.key, forKey: Key.lastDue)
             if let current {
                 if current.content.state != state { kit.update(current, content: content) }
-            } else {
+            } else if mayRequest(state, now: now) {
                 kit.request(AcademicLiveAttributes(kind: state.moment), content: content)
             }
             AcademicCalm.seen(state)
         }
         kit.refreshStartRegistration()
         #endif
+    }
+
+    /// A card may only be requested with the app in front (ActivityKit refuses it otherwise on a real phone; a list that finished
+    /// loading after the app resigned active waits for the next time it comes back). An instructor's moment is asked for at most once
+    /// per 20 minutes: against a server that does not know that card yet (it would end it at its first look) this is a quiet retry, not a loop.
+    private static func mayRequest(_ state: AcademicLiveState, now: Date) -> Bool {
+        #if canImport(UIKit)
+        guard UIApplication.shared.applicationState == .active else { return false }
+        #endif
+        guard state.isTeach else { return true }
+        let last = defaults.string(forKey: Key.teachRequested)?.split(separator: "|").map(String.init) ?? []
+        if last.count == 2, last[0] == state.key, let at = Double(last[1]), now.timeIntervalSince1970 - at < 20 * 60 { return false }
+        defaults.set("\(state.key)|\(now.timeIntervalSince1970)", forKey: Key.teachRequested)
+        return true
     }
 
     /// The APNs token arrives a moment before the web layer tells the server about it: the choices follow a little later.
@@ -130,7 +145,14 @@ enum AcademicLive {
         guard #available(iOS 16.2, *), signedIn || storedDeviceKey != nil else { return }
         var body = AcademicCalm.settingsBody()
         body["deviceId"] = deviceID
-        Task { _ = await LiveTransport(baseURL: AcademicConfig.baseURL, send: AcademicLiveSend.send).post("/api/academic-live/settings", body) }
+        // One retry after a failed post: a kind turned back on must not stay off at the server until the next launch.
+        Task {
+            let transport = LiveTransport(baseURL: AcademicConfig.baseURL, send: AcademicLiveSend.send)
+            func ok(_ status: Int?) -> Bool { status.map { (200..<300).contains($0) } ?? false }
+            if ok(await transport.post("/api/academic-live/settings", body)) { return }
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            _ = await transport.post("/api/academic-live/settings", body)
+        }
         #endif
     }
 
@@ -140,7 +162,7 @@ enum AcademicLive {
         guard #available(iOS 16.2, *) else { return }
         host.kit.endAll()
         host.kit.removeStartRegistration(extra: ["deviceId": deviceID])
-        for key in [Key.hidden, Key.lastDue, Key.deviceKey] { defaults.removeObject(forKey: key) }
+        for key in [Key.hidden, Key.lastDue, Key.deviceKey, Key.teachRequested] { defaults.removeObject(forKey: key) }
         AcademicCalm.forgetPerson()
         #endif
     }

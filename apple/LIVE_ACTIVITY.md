@@ -120,14 +120,32 @@ moment a deadline enters the window, the deadline itself, a 15-minute heartbeat 
 at `due − 1 h + 2 s` for the alert, one at `due − 7 h + 2 s` for a start token, and a check one minute after a count-only update that
 was held. Instructor changes (a student submits, a grade is saved, an assignment is saved) wake the instructor through
 `noteInstructorOf` (one task per ten-second slot); count-only updates are throttled to one per minute per card (`MIN_UPDATE_GAP_MS`).
-A person with no registered device costs no teaching read; counts are read for at most three assignments per look
-(`MAX_COUNTED_ASSIGNMENTS`), with equality filters and `count()` aggregates only (no new index).
+Teaching reads happen in only two places: the server's own look at a person who has a registered card or start token, and the
+dashboard when the native app asks with `GET /api/dashboard?live=1` (cached a minute per person). A plain web dashboard call does
+zero teaching reads (tested). Counts are read for at most three assignments per look (`MAX_COUNTED_ASSIGNMENTS`), the nearest one
+still ahead first, with equality filters and `count()` aggregates only (no new index).
+
+Review round (what changed after the independent review).
+* The alert says «one hour left», so it is only sent inside a five-minute band after the hour mark (`NEAR_ALERT_BAND_S`); a late or
+  lost wake, an app opened in the last hour or alerts switched on late gets the card update but no alert, no sound, no priority 10.
+* A card that ends hands over in the same pass: the dispatcher re-reads the registrations before starting the other kind, and books
+  a look one minute later when a phone that can be started is left without a card.
+* The chip (`waiting`) never counts a kind the person switched off, on the server and in the app alike; a kind off everywhere books
+  no start or near wake.
+* An older app build (its records carry no calm keys) never gets an instructor's card: its widget would draw a countless student-style
+  one. It gets it once it updates and registers.
+* A re-registration of the same push token keeps that phone's quiet hours and alert switch.
 
 The person's choices. `POST /api/academic-live/settings` (the signed-in page's session) and `POST /api/academic-live/settings-device`
 (the device key, for a phone with no page) take `quiet` («start-end» minutes since midnight, or `off`), `tz` (minutes), `alerts`
 (`0`/`1`) and `off` (kinds, comma separated). Both are rate limited and validated; another person's device is `FORBIDDEN`. The same
 keys also ride on the card and start-token registrations, and a registration with none keeps what the record already had.
 Stored always with every key, so a choice taken back clears the stored copy.
+
+Deploy order matters for the instructor card: deploy the server first. A new app with an OLD server cannot keep an instructor's card
+(the old server accepts only a numeric moment key at registration and ends a card it does not recognise at its first 15-minute
+look); the app therefore asks for a given instructor moment at most once per 20 minutes instead of in a loop. The student card is
+unaffected.
 
 The control screen. «بطاقات شاشة القفل» / "Lock Screen cards" (`AcademicCardsScreen`, built on `LiveControlCenterModel`, the Orbit
 model): a switch per kind, the one alert switch, quiet hours. It is mounted in one place per screen: a row in «المزيد» on the phone
@@ -158,7 +176,7 @@ Card title (one of):
 - «تم الاستلام» | "Received" (the person handed in; stays 15 minutes)
 Hero: the system's own countdown (Latin digits, never 0:00); when the moment has passed or the card is stale: «انتهى الموعد» | "Deadline passed".
 Second line (joined with « · »): «الموعد HH:mm» | "Due at HH:mm" for a stated time, «نهاية اليوم» | "End of day" for a date only; then one of
-«N من M جاهزة» | "N of M ready" (deliverables), «N من M سلّموا» | "N of M in" (an individual assignment), «N تسليمًا» | "N submitted"
+«N من M جاهزة» | "N of M ready" (deliverables), «N من M سلّموا» | "N of M in" (an individual assignment), «لا تسليمات بعد» / «تسليم واحد» / «تسليمان» / «N تسليمات» (3-10) / «N تسليمًا» (11+) | "N submitted"
 (a group assignment, or no class total), or, when there is no count, «وموعد آخر هذا الأسبوع» / «وموعدان آخران هذا الأسبوع» / «وN مواعيد أخرى هذا الأسبوع» /
 «وN موعدًا آخر هذا الأسبوع» | "1 more this week" / "N more this week".
 Chip: «وN غيرها» | "+N more" (another moment waits).

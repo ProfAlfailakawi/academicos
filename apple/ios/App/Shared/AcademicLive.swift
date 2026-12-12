@@ -140,11 +140,21 @@ enum AcademicLiveWords {
     static func counts(_ s: AcademicLiveState) -> String? {
         guard let done = s.done else { return nil }
         if s.isTeach {
-            guard let total = s.total, total > 0 else { return s.arabic ? "\(done) تسليمًا" : "\(done) submitted" }
+            guard let total = s.total, total > 0 else { return s.arabic ? submissions(done) : "\(done) submitted" }
             return s.arabic ? "\(done) من \(max(total, done)) سلّموا" : "\(done) of \(max(total, done)) in"
         }
         guard let total = s.total, total > 0 else { return nil }
         return s.arabic ? "\(min(done, total)) من \(total) جاهزة" : "\(min(done, total)) of \(total) ready"
+    }
+    /// «تسليم» with its Arabic number forms: 0 «لا تسليمات بعد», 1 «تسليم واحد», 2 «تسليمان», 3-10 «N تسليمات», 11+ «N تسليمًا».
+    static func submissions(_ n: Int) -> String {
+        switch n {
+        case ...0: return "لا تسليمات بعد"
+        case 1: return "تسليم واحد"
+        case 2: return "تسليمان"
+        case 3...10: return "\(n) تسليمات"
+        default: return "\(n) تسليمًا"
+        }
     }
     static func when(_ s: AcademicLiveState) -> String { s.arabic ? (s.hasTime ? "الموعد" : "نهاية اليوم") : (s.hasTime ? "Due at" : "End of day") }
 

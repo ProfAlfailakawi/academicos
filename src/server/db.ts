@@ -2210,9 +2210,28 @@ async function liveTeachingForDashboard(userId: string, tenantId: string, now: n
   }
 }
 
+/** A person's instructor-card reading, kept for a minute: the phone asks at launch and each time it returns to the front. */
+const teachingCache = new Map<string, { at: number; rows: Awaited<ReturnType<typeof liveTeachingForDashboard>> }>();
+const TEACHING_CACHE_MS = 60_000;
+
+async function cachedLiveTeaching(userId: string, tenantId: string, now: number) {
+  const id = `${tenantId}|${userId}`;
+  const hit = teachingCache.get(id);
+  if (hit && now - hit.at < TEACHING_CACHE_MS) return hit.rows;
+  const rows = await liveTeachingForDashboard(userId, tenantId, now);
+  if (teachingCache.size > 500) teachingCache.clear();
+  teachingCache.set(id, { at: now, rows });
+  return rows;
+}
+
+/**
+ * `teaching` is true only when the native app asks for the instructor card's reading (`?live=1`): a plain web dashboard call
+ * does no teaching read at all. When asked, the reading is cached for a minute per person.
+ */
 export async function buildDashboard(
   userId: string,
   tenantId: string,
+  options: { teaching?: boolean } = {},
 ): Promise<DashboardSummary> {
   const list = await firestoreStore.listProjects(userId, tenantId);
   // Which projects the person already handed in: the deadline cards say «received» for those. A failure here only hides that.
@@ -2223,7 +2242,7 @@ export async function buildDashboard(
   );
   const now = Date.now();
   const sevenDays = now + 7 * 86400000;
-  const liveTeaching = await liveTeachingForDashboard(userId, tenantId, now);
+  const liveTeaching = options.teaching ? await cachedLiveTeaching(userId, tenantId, now) : [];
   return {
     projects: list,
     stats: {

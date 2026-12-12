@@ -4095,7 +4095,7 @@ async function startServer() {
     async (req: AuthenticatedRequest, res, next) => {
       try {
         const a = req.actor!;
-        const summary = await buildDashboard(a.userId, a.tenantId);
+        const summary = await buildDashboard(a.userId, a.tenantId, { teaching: req.query.live === "1" });
         res.json({ success: true, summary });
       } catch (e) {
         next(e);

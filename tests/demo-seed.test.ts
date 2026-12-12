@@ -122,3 +122,21 @@ test("sandboxes share the frozen seed and copy only on write", () => {
     DemoSandbox.destroy(b);
   }
 });
+
+test("a plain dashboard call (web) does zero instructor-card reads; the native app's ?live=1 reads once a minute at most", () =>
+  inSandbox(async () => {
+    const { userId } = DEMO_ACTORS.professor ?? DEMO_ACTORS.student;
+    let reads = 0;
+    const original = firestoreStore.listLiveTeaching;
+    firestoreStore.listLiveTeaching = async (...args: Parameters<typeof original>) => { reads += 1; return original.apply(firestoreStore, args); };
+    try {
+      await buildDashboard(userId, DEMO_TENANT_ID);
+      await buildDashboard(userId, DEMO_TENANT_ID, {});
+      assert.equal(reads, 0, "no teaching read for the web dashboard");
+      await buildDashboard(userId, DEMO_TENANT_ID, { teaching: true });
+      await buildDashboard(userId, DEMO_TENANT_ID, { teaching: true });
+      assert.equal(reads, 1, "asked for twice inside a minute: one read");
+    } finally {
+      firestoreStore.listLiveTeaching = original;
+    }
+  }));

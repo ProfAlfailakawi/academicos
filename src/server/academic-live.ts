@@ -198,10 +198,10 @@ export function nearestAhead(moments: Moment[], nowMs: number, kind?: MomentKind
 export const inWindow = (moment: Moment, nowMs: number) => moment.dueMs - nowMs <= LIVE_WINDOW_S * 1000;
 
 /** How many moments of the OTHER kinds could be a card right now (inside the window): the chip's number. */
-export function waitingBehind(moments: Moment[], kind: MomentKind, nowMs: number): number {
+export function waitingBehind(moments: Moment[], kind: MomentKind, nowMs: number, off: readonly MomentKind[] = []): number {
   let n = 0;
   for (const other of MOMENT_KINDS) {
-    if (other === kind) continue;
+    if (other === kind || off.includes(other)) continue;
     const ahead = nearestAhead(moments, nowMs, other);
     if (ahead && inWindow(ahead.moment, nowMs)) n += 1;
   }
@@ -230,12 +230,12 @@ export type LivePlan = { event: "update" | "end"; state: LiveState; dismissAtS?:
  * for a while), the moment passed (it says «passed» for a while) and the moment is gone (deleted, completed or moved out of
  * the window: at once). It never swaps to the other kind: the better card, if any, is started on its own (see `pickStart`).
  */
-export function planLive(followed: string, moments: Moment[], arabic: boolean, nowMs: number): LivePlan | null {
+export function planLive(followed: string, moments: Moment[], arabic: boolean, nowMs: number, off: readonly MomentKind[] = []): LivePlan | null {
   const mine = followed ? moments.find((m) => m.key === followed) : undefined;
   const kind: MomentKind = followed ? kindOfKey(followed) : "deadline";
   const nowS = Math.floor(nowMs / 1000);
   const ahead = nearestAhead(moments, nowMs, kind);
-  const waiting = waitingBehind(moments, kind, nowMs);
+  const waiting = waitingBehind(moments, kind, nowMs, off);
   if (mine && mine.receivedAtMs !== null) {
     const until = Math.floor(mine.receivedAtMs / 1000) + LIVE_LINGER_S;
     if (until <= nowS) return { event: "end", state: liveState(mine, 0, arabic, true), dismissAtS: nowS, follows: followed };
@@ -274,11 +274,16 @@ export function decideLive(record: PushRecord, plan: LivePlan, _previousDue: num
 // MARK: - The one decisive moment: an hour left on a deadline that has a stated time
 
 export const NEAR_ALERT_S = 3600;
-/** The window of the alert: from an hour before to a minute before (inside the last minute it is no longer news). */
+/**
+ * The alert says «one hour left», so it may only be sent while that is true: a short band after the hour mark (the near wake
+ * lands two seconds past it). A late or lost wake, an app opened in the last hour or alerts switched on late must not make a
+ * loud, wrongly worded alert: outside the band there is simply no alert (the card itself still updates).
+ */
+export const NEAR_ALERT_BAND_S = 300;
 export const nearAlertDue = (plan: LivePlan, nowMs: number): boolean => {
   if (plan.event !== "update" || plan.state.moment !== "deadline" || !plan.state.hasTime || plan.state.received) return false;
   const left = plan.state.due + APPLE_EPOCH_S - nowMs / 1000;
-  return left <= NEAR_ALERT_S && left > 60;
+  return left <= NEAR_ALERT_S && left > NEAR_ALERT_S - NEAR_ALERT_BAND_S;
 };
 
 /** The calm charter's one-time alert ledger id: one per device and moment, whoever re-registers or restarts. */
@@ -342,9 +347,11 @@ export const MAX_BOOK_AHEAD_MS = 29 * 24 * 3600 * 1000;
  * people with a start token), the hour-left alert of a deadline with a stated time, when it falls (to end a card), and about
  * every 15 minutes while a card is up (a deadline deleted outside this server cannot be seen any other way).
  */
-export function nextWakes(moments: Moment[], opts: { hasStartToken: boolean; hasActivity: boolean }, nowMs: number): Wake[] {
+export function nextWakes(moments: Moment[], opts: { hasStartToken: boolean; hasActivity: boolean; off?: readonly MomentKind[] }, nowMs: number): Wake[] {
   const wakes: Wake[] = [];
   for (const kind of MOMENT_KINDS) {
+    // A kind switched off needs no wake: it never becomes a card.
+    if (opts.off?.includes(kind)) continue;
     const ahead = nearestAhead(moments, nowMs, kind);
     if (!ahead) continue;
     if (opts.hasStartToken && !inWindow(ahead.moment, nowMs)) wakes.push({ at: ahead.moment.dueMs - LIVE_WINDOW_S * 1000 + 2000, kind: "start" });

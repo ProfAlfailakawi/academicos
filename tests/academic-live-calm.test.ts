@@ -31,13 +31,13 @@ function harness(opts: { projects?: any[]; teaching?: LiveTeaching[]; counts?: {
   const clock = opts.now ?? { at: NOW };
   const pushes: { token: string; aps: any; priority?: number }[] = [];
   const booked: { name: string; at: number }[] = [];
-  const state = { projects: opts.projects ?? [project()], submissions: [] as any[], teaching: opts.teaching ?? [], counts: opts.counts ?? { delivered: 12, enrolled: 40 }, gone: new Set<string>() };
+  const state = { projects: opts.projects ?? [project()], submissions: [] as any[], teaching: opts.teaching ?? [], counts: opts.counts ?? { delivered: 12, enrolled: 40 }, counted: [] as string[], gone: new Set<string>() };
   const make = () => createAcademicLive({
     db: () => db,
     listProjects: async () => state.projects,
     listSubmissions: async () => state.submissions,
     listTeaching: async () => state.teaching,
-    countTeaching: async () => state.counts,
+    countTeaching: async (item: any) => { state.counted.push(item.assignmentId); return state.counts; },
     sender: { configured: () => true, sendLiveActivity: async (token, aps, extra) => { pushes.push({ token, aps, priority: extra?.priority }); return state.gone.has(token) ? { ok: false, gone: true } : { ok: true, gone: false }; } },
     book: async (name, at) => { booked.push({ name, at }); return true; },
     now: () => clock.at,
@@ -119,11 +119,15 @@ test("the one decisive moment: an hour left on a deadline with a stated time, ne
   const planAt = (ms: number, m: Moment = dl) => planLive(m.key, [m], true, ms)!;
   assert.equal(nearAlertDue(planAt(dl.dueMs - 3 * H), 0 as never), false);
   assert.equal(nearAlertDue(planAt(dl.dueMs - 3 * H), dl.dueMs - 3 * H), false, "three hours left: not yet");
-  assert.equal(nearAlertDue(planAt(dl.dueMs - 50 * 60_000), dl.dueMs - 50 * 60_000), true);
+  assert.equal(nearAlertDue(planAt(dl.dueMs - 3598_000), dl.dueMs - 3598_000), true, "the near wake lands two seconds past the hour mark");
+  assert.equal(nearAlertDue(planAt(dl.dueMs - 3350_000), dl.dueMs - 3350_000), true, "a little late is still an hour left");
+  for (const left of [50 * 60_000, 40 * 60_000, 5 * 60_000, 2 * 60_000]) {
+    assert.equal(nearAlertDue(planAt(dl.dueMs - left), dl.dueMs - left), false, `${left / 60_000} minutes left: «one hour left» would be false, so no alert`);
+  }
   assert.equal(nearAlertDue(planAt(dl.dueMs - 30_000), dl.dueMs - 30_000), false, "the last minute is no longer news");
-  assert.equal(nearAlertDue(planAt(dl.dueMs - 50 * 60_000, { ...dl, hasTime: false }), dl.dueMs - 50 * 60_000), false);
+  assert.equal(nearAlertDue(planAt(dl.dueMs - 3598_000, { ...dl, hasTime: false }), dl.dueMs - 3598_000), false);
   const teach = teachMoments([assignment({ delivered: 1, enrolled: 2 })], KUWAIT)[0];
-  assert.equal(nearAlertDue(planAt(teach.dueMs - 50 * 60_000, teach), teach.dueMs - 50 * 60_000), false);
+  assert.equal(nearAlertDue(planAt(teach.dueMs - 3598_000, teach), teach.dueMs - 3598_000), false);
   // The words are fixed phrases.
   const text = JSON.stringify([nearAlertText(true, true), nearAlertText(false, false)]);
   assert.match(text, /بقيت ساعة واحدة/); assert.match(text, /One hour left/);
@@ -184,7 +188,7 @@ test("a class handing in at once is one update a minute, and the held count is l
 
 test("the alert: exactly once per device and moment, even after a re-register or a restart; quiet hours take the sound; alerts off sends none", async () => {
   const dueAt = Date.parse("2026-12-06T14:00:00Z");
-  const clock = { at: dueAt - 40 * 60_000 };
+  const clock = { at: dueAt - 3598_000 };
   const h = harness({ now: clock });
   await h.live.registerActivity(U, reg(calmBody()));
   await h.live.reconcileUser("u1");
@@ -208,7 +212,7 @@ test("the alert: exactly once per device and moment, even after a re-register or
   assert.equal(h.pushes.filter((p) => p.aps.alert).length, 2);
 
   // Quiet hours 16:00-17:00 in Kuwait; the moment is 16:20 there, so the words come and the sound does not.
-  const quiet = harness({ now: { at: dueAt - 40 * 60_000 } });
+  const quiet = harness({ now: { at: dueAt - 3598_000 } });
   await quiet.live.registerActivity(U, reg(calmBody({ quiet: "960-1020", tz: "180" })));
   await quiet.live.reconcileUser("u1");
   const q = quiet.pushes.find((p) => p.aps.alert)!;
@@ -216,13 +220,13 @@ test("the alert: exactly once per device and moment, even after a re-register or
   assert.equal(q.aps.alert.sound, undefined, "silent in the person's quiet hours");
 
   // Alerts off: no alert at all, the card still updates.
-  const off = harness({ now: { at: dueAt - 40 * 60_000 } });
+  const off = harness({ now: { at: dueAt - 3598_000 } });
   await off.live.registerActivity(U, reg(calmBody({ alerts: "0" })));
   await off.live.reconcileUser("u1");
   assert.equal(off.pushes.length, 1); assert.equal(off.pushes[0].aps.alert, undefined); assert.equal(off.pushes[0].priority, 5);
 
   // A failed send frees the one-time entry, so the next look tries again.
-  const fail = harness({ now: { at: dueAt - 40 * 60_000 } });
+  const fail = harness({ now: { at: dueAt - 3598_000 } });
   await fail.live.registerActivity(U, reg(calmBody()));
   fail.state.gone.add(TOKEN);
   await fail.live.reconcileUser("u1");
@@ -249,7 +253,7 @@ test("a kind the person switched off ends its card and is never started; the oth
 
 test("two moments at once: one card, the sooner; the other starts when it ends; the chip counts it", async () => {
   const h = harness({ teaching: [assignment({ deadline: "2026-12-06T14:30:00Z" })] });   // after the 14:00Z deadline
-  await h.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002", tzOffset: KUWAIT });
+  await h.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002", tzOffset: KUWAIT, ...calmBody() });
   await h.live.reconcileUser("u1");
   const started = h.pushes.filter((p) => p.aps.event === "start");
   assert.equal(started.length, 1, "one card for the person on this device");
@@ -263,7 +267,7 @@ test("two moments at once: one card, the sooner; the other starts when it ends; 
   h.clock.at = Date.parse("2026-12-06T14:20:00Z");
   await h.live.reconcileUser("u1");
   assert.equal(h.pushes.some((p) => p.aps.event === "end" && p.token === TOKEN3), true);
-  await h.live.reconcileUser("u1");
+  // ONE pass did both: the card ended and the instructor's card started on the now-free phone (no second look needed).
   const next = h.pushes.filter((p) => p.aps.event === "start");
   assert.equal(next.length, 2);
   assert.equal(next[1].aps["content-state"].moment, "teach");
@@ -390,4 +394,82 @@ test("the 2001 epoch: every date a card carries is seconds since 2001 and never 
   const state = liveState(m, 0, true);
   assert.equal(typeof state.due, "number");
   assert.equal(state.due, m.dueMs / 1000 - APPLE_EPOCH_S);
+});
+
+// MARK: - review round: the wrong hour, the end-then-start gap, the chip, old builds, the counted few
+
+test("a card registered, or a wake arriving, late in the last hour gets NO «one hour left» alert: no sound, priority 5", async () => {
+  const dueAt = Date.parse("2026-12-06T14:00:00Z");
+  for (const left of [5 * 60_000, 20 * 60_000, 50 * 60_000]) {
+    const h = harness({ now: { at: dueAt - left } });
+    await h.live.registerActivity(U, reg(calmBody()));
+    await h.live.reconcileUser("u1");
+    await h.live.reconcileUser("u1");
+    assert.equal(h.pushes.filter((p) => p.aps.alert).length, 0, `${left / 60_000} min left: no alert`);
+    assert.equal(h.pushes.filter((p) => p.priority === 10).length, 0);
+    assert.equal(JSON.stringify(h.pushes).includes("ساعة واحدة"), false);
+    assert.equal((await h.db.collection(LIVE_COLLECTIONS.alerts).get()).docs.length, 0, "nothing was claimed");
+  }
+});
+
+test("a card that ends at its moment starts the other kind in the SAME pass, and books a look in case the start is refused", async () => {
+  const h = harness({ teaching: [assignment({ deadline: "2026-12-06T14:30:00Z" })], now: { at: Date.parse("2026-12-06T13:59:00Z") } });
+  await h.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002", tzOffset: KUWAIT, ...calmBody() });
+  await h.live.registerActivity(U, reg({ deviceId: "device-0002", token: TOKEN3, activityId: "activity-0003", ...calmBody() }));
+  h.clock.at = Date.parse("2026-12-06T14:00:05Z");
+  const before = h.booked.length;
+  await h.live.reconcileUser("u1");                                    // exactly one pass
+  const end = h.pushes.find((p) => p.aps.event === "end" && p.token === TOKEN3);
+  assert.ok(end, "the deadline's card ended");
+  const start = h.pushes.find((p) => p.aps.event === "start");
+  assert.ok(start, "the instructor's card started in that same pass");
+  assert.equal(start!.aps["content-state"].moment, "teach");
+  assert.ok(h.booked.slice(before).some((b) => b.name.includes("-check-") && b.at >= h.clock.at + 60_000), "a follow-up look is booked");
+});
+
+test("the chip never counts a kind the person switched off; and an older build never gets an instructor's card", async () => {
+  const h = harness({ teaching: [assignment({ deadline: "2026-12-06T14:30:00Z" })] });
+  await h.live.registerActivity(U, reg(calmBody({ off: "teach" })));
+  await h.live.reconcileUser("u1");
+  const sent = h.pushes.find((p) => p.aps["content-state"]);
+  assert.equal(sent!.aps["content-state"].waiting, 0, "the server pushes no «+1» for a kind switched off (the app shows none either)");
+  const w = harness({ teaching: [assignment({ deadline: "2026-12-06T14:30:00Z" })] });
+  await w.live.registerActivity(U, reg({ ...calmBody({ off: "teach" }), activityId: "activity-0005", due: "" }));
+  const both = [...liveMoments([project()], [], KUWAIT), ...teachMoments([assignment()], KUWAIT)];
+  assert.equal(planLive(both[0].key, both, true, NOW, ["teach"])!.state.waiting, 0, "server and app agree: no «+1» for a kind that will never come");
+  assert.equal(planLive(both[0].key, both, true, NOW, [])!.state.waiting, 1);
+  assert.equal(waitingBehind(both, "deadline", NOW, ["teach"]), 0);
+
+  // An older build (no calm fields anywhere on its records) has a widget that would draw a countless student-style card.
+  const old = harness({ projects: [], teaching: [assignment()] });
+  await old.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002", tzOffset: KUWAIT });
+  await old.live.reconcileUser("u1");
+  assert.equal(old.pushes.filter((p) => p.aps.event === "start").length, 0, "no instructor card for a build that does not know it");
+  // Once the person updates, its start registration carries the choices and the card starts.
+  await old.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002", tzOffset: KUWAIT, ...calmBody() });
+  await old.live.reconcileUser("u1");
+  assert.equal(old.pushes.filter((p) => p.aps.event === "start").length, 1);
+  // A student's own deadline start is unchanged for an older build.
+  const stu = harness();
+  await stu.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002", tzOffset: KUWAIT });
+  await stu.live.reconcileUser("u1");
+  assert.equal(stu.pushes.filter((p) => p.aps.event === "start").length, 1);
+});
+
+test("wakes: a kind switched off books no start or near wake; the counted few are the nearest ahead, not past ties", async () => {
+  const dl = liveMoments([project()], [], KUWAIT);
+  const t = teachMoments([assignment({ deadline: "2026-12-06T20:00:00Z" })], KUWAIT);
+  const kinds = (off: any[]) => nextWakes([...dl, ...t], { hasStartToken: true, hasActivity: false, off }, NOW - 8 * H).map((w) => w.kind);
+  assert.ok(kinds([]).filter((k) => k === "start").length === 2);
+  assert.equal(kinds(["teach"]).filter((k) => k === "start").length, 1);
+  assert.equal(nextWakes([...dl, ...t], { hasStartToken: true, hasActivity: true, off: ["deadline"] }, NOW - 8 * H).some((w) => w.kind === "near"), false);
+
+  // Three assignments that just passed in the same second must not crowd the upcoming one out of the counted three.
+  const pastAt = new Date(NOW - 60_000).toISOString();
+  const items = [1, 2, 3].map((n) => assignment({ assignmentId: `past-${n}`, deadline: pastAt }));
+  const h = harness({ projects: [], teaching: [...items, assignment({ assignmentId: "upcoming", deadline: "2026-12-06T15:00:00Z" })] });
+  await h.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002", tzOffset: KUWAIT, ...calmBody() });
+  await h.live.reconcileUser("u1");
+  assert.equal(h.state.counted[0], "upcoming", "the one that can be the card is counted first");
+  assert.ok(h.state.counted.length <= 3);
 });

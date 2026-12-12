@@ -40,7 +40,16 @@ export const deviceId = (token: string) => createHash("sha256").update(`apns:${t
 export async function saveDevice(tenantId: string, userId: string, token: string) {
   const at = new Date().toISOString();
   const id = deviceId(token);
-  await store().collection(COLLECTION).doc(id).set({ token: token.toLowerCase(), tenantId, userId, platform: "ios", createdAt: at, updatedAt: at });
+  const ref = store().collection(COLLECTION).doc(id);
+  // The same person registering the same token again keeps the Lock Screen choices stored on it (a plain set() would wipe `calm`,
+  // and the ordinary notification would ring in quiet hours until the next settings post). Another person starts clean.
+  const existing = await ref.get();
+  const prior = existing.exists ? existing.data() : null;
+  const same = !!prior && prior.userId === userId && prior.tenantId === tenantId;
+  await ref.set({
+    token: token.toLowerCase(), tenantId, userId, platform: "ios", createdAt: same && prior?.createdAt ? prior.createdAt : at, updatedAt: at,
+    ...(same && prior?.calm ? { calm: prior.calm } : {}),
+  });
   return id;
 }
 

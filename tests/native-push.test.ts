@@ -146,3 +146,22 @@ test("the ordinary notification follows the phone's own quiet hours and alert sw
   assert.equal(JSON.parse(fake.sent.find((r) => String(r.headers[":path"]).endsWith(TOKEN_B))!.body).aps.sound, undefined);
   assert.equal(JSON.parse(apnsPayload({ title: "t", silent: true })).aps.sound, undefined);
 });
+
+test("registering the same token again keeps the phone's Lock Screen choices; another person's registration starts clean", async () => {
+  const { setDeviceCalm } = await import("../src/server/native-push");
+  const { calmRecord, parseCalm } = await import("../src/server/academic-live-calm");
+  const store = createDemoFirestore();
+  setNativePushTestHooks({ store, sender: createApnsSender({ env: () => apnsEnv, connect: fakeApns().connect as never }) });
+  await saveDevice(TENANT, "u1", TOKEN_A);
+  await setDeviceCalm({ tenantId: TENANT, userId: "u1" }, TOKEN_A, calmRecord(parseCalm({ quiet: "1320-420", tz: "180", alerts: "0" })));
+  const read = async () => (await store.collection("pushDevices").doc(deviceId(TOKEN_A)).get()).data();
+  const first = await read();
+  assert.ok(first?.calm, "stored");
+  await saveDevice(TENANT, "u1", TOKEN_A);
+  const again = await read();
+  assert.deepEqual(again?.calm, first?.calm, "a re-registration does not wipe the quiet hours");
+  assert.equal(again?.createdAt, first?.createdAt);
+  await saveDevice(TENANT, "u2", TOKEN_A);
+  assert.equal((await read())?.calm, undefined, "another person on this phone starts with no choices of the last one");
+  setNativePushTestHooks({ store: null, sender: null });
+});

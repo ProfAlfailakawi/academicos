@@ -108,19 +108,54 @@ export async function pushToUser(tenantId: string, userId: string, message: Push
   return { sent, dropped };
 }
 
+/*
+ * Notification privacy. A push is read on a Lock Screen, so it carries only WHAT KIND of thing happened, never who, which
+ * assignment, what grade, or any text a person typed. The full detail stays in the in-app inbox (behind login) and the app opens
+ * the notification's targetPath to show it. The visible text is chosen ONLY by `pushKind` (set by each call site); the stored
+ * notification title/body are never copied into the push, so a new call site that forgets `pushKind` still gets the generic text.
+ */
+export type PushKind = "grade" | "returned" | "submission" | "clarification" | "teacher-request" | "account" | "generic";
+
+const KIND_TEXT: Record<PushKind, { ar: [string, string]; en: [string, string] }> = {
+  grade: { ar: ["تم نشر درجة جديدة", "افتح التطبيق للاطلاع على التفاصيل."], en: ["A new grade is available", "Open the app to see the details."] },
+  returned: { ar: ["أُعيد تسليم للمراجعة", "افتح التطبيق لمراجعة الملاحظات."], en: ["A submission was returned", "Open the app to review the notes."] },
+  submission: { ar: ["وصل تسليم جديد", "افتح التطبيق للمراجعة."], en: ["New submission received", "Open the app to review it."] },
+  clarification: { ar: ["وصل توضيح جديد على أحد مشاريعك", "افتح التطبيق لقراءته."], en: ["A new clarification on one of your projects", "Open the app to read it."] },
+  "teacher-request": { ar: ["وصل قرار بشأن طلبك", "افتح الإعدادات للاطلاع عليه."], en: ["A decision on your request is ready", "Open Settings to see it."] },
+  account: { ar: ["تم تسجيل طلبك", "التفاصيل في الإعدادات."], en: ["Your request was recorded", "The details are in Settings."] },
+  generic: { ar: ["لديك إشعار جديد", "افتح التطبيق للاطلاع عليه."], en: ["You have a new notification", "Open the app to see it."] },
+};
+
+/** The visible push text for a kind. Anything but Arabic gets English (the app is bilingual on the Lock Screen). */
+export function pushTextFor(kind: PushKind | undefined, language?: string): { title: string; body: string } {
+  const row = KIND_TEXT[kind && kind in KIND_TEXT ? kind : "generic"];
+  const [title, body] = String(language || "ar").toLowerCase().startsWith("ar") ? row.ar : row.en;
+  return { title, body };
+}
+
 /** يُستدعى بعد حفظ كل إشعار شخصي. يُطلق ولا يُنتظر. */
-export function pushForNotification(item: { tenantId: string; userId: string; title: string; body?: string; targetPath?: string; groupKey?: string; type?: string; id: string }) {
+export function pushForNotification(item: { tenantId: string; userId: string; title?: string; body?: string; targetPath?: string; groupKey?: string; type?: string; id: string; pushKind?: PushKind }) {
   if (!item.userId || !item.tenantId || !sender.configured()) return;
   if (!storeOverride && DemoSandbox.currentFirestore()) return;
   const url = item.targetPath && item.targetPath.startsWith("/") && !item.targetPath.startsWith("//") ? item.targetPath : "/app/notifications";
-  void pushToUser(item.tenantId, item.userId, {
-    title: String(item.title || "").slice(0, 140),
-    body: String(item.body || "").slice(0, 240),
-    url,
-    tag: (item.groupKey || item.type || "notice").slice(0, 64),
-    /* أزرار «فتح» و«كل الإشعارات» تفتح التطبيق فقط ولا تغيّر شيئاً من شاشة القفل. */
-    category: "ACADEMIC_NOTICE",
-  }).catch(() => undefined);
+  /* tag/url come from the ORIGINAL item (unchanged); only the visible title/body are replaced. */
+  const tag = (item.groupKey || item.type || "notice").slice(0, 64);
+  void (async () => {
+    let language = "ar";
+    try {
+      const profile = await store().collection("profiles").doc(item.userId).get();
+      if (profile.exists && typeof profile.data()?.language === "string") language = profile.data().language;
+    } catch { /* the Arabic text is the safe default */ }
+    const text = pushTextFor(item.pushKind, language);
+    await pushToUser(item.tenantId, item.userId, {
+      title: text.title,
+      body: text.body,
+      url,
+      tag,
+      /* أزرار «فتح» و«كل الإشعارات» تفتح التطبيق فقط ولا تغيّر شيئاً من شاشة القفل. */
+      category: "ACADEMIC_NOTICE",
+    });
+  })().catch(() => undefined);
 }
 
 export const nativePushConfigured = () => sender.configured();

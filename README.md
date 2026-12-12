@@ -179,3 +179,19 @@ See [SECURITY.md](SECURITY.md) and the open items in [SECURITY-TODO.md](SECURITY
 ---
 
 آخر تحديث للتوثيق: 2026-11-12
+
+## Notification privacy
+
+Push notifications (APNs) show only what kind of thing happened. They never carry names, assignment titles, grades, free text a person typed, dates or amounts. The full text stays in the in-app inbox (behind login); tapping the push opens the same `targetPath`. The text is chosen in `src/server/native-push.ts` (`pushTextFor`) by the `pushKind` each call site passes to `createNotification`; the stored title/body are never copied into a push, and a call site with no `pushKind` gets the generic text. Language follows the user's profile (Arabic default, English otherwise).
+
+| pushKind | Arabic (title / body) | English (title / body) |
+|---|---|---|
+| `grade` | تم نشر درجة جديدة / افتح التطبيق للاطلاع على التفاصيل. | A new grade is available / Open the app to see the details. |
+| `returned` | أُعيد تسليم للمراجعة / افتح التطبيق لمراجعة الملاحظات. | A submission was returned / Open the app to review the notes. |
+| `submission` | وصل تسليم جديد / افتح التطبيق للمراجعة. | New submission received / Open the app to review it. |
+| `clarification` | وصل توضيح جديد على أحد مشاريعك / افتح التطبيق لقراءته. | A new clarification on one of your projects / Open the app to read it. |
+| `teacher-request` | وصل قرار بشأن طلبك / افتح الإعدادات للاطلاع عليه. | A decision on your request is ready / Open Settings to see it. |
+| `account` | تم تسجيل طلبك / التفاصيل في الإعدادات. | Your request was recorded / The details are in Settings. |
+| none / other | لديك إشعار جديد / افتح التطبيق للاطلاع عليه. | You have a new notification / Open the app to see it. |
+
+Unchanged: `url` route, `thread-id` and collapse id (`groupKey` or `type`), category `ACADEMIC_NOTICE`, quiet hours and the alert switch. Live Activity pushes are separate. Tests: `npm run test:push`.

@@ -3889,6 +3889,7 @@ async function startServer() {
           type: "system",
           priority: "important",
           title: tx(SRV.deletionRequestedTitle, reqLocale(req)),
+          pushKind: "account",
           body: txf(SRV.deletionRequestedBody, reqLocale(req), {
             date: graceEndsAt,
           }),
@@ -5750,6 +5751,7 @@ async function startServer() {
           title: txf(SRV.notifyNewSubmissionTitle, reqLocale(req), {
             assignment: assignment.title,
           }),
+          pushKind: "submission",
           body: txf(SRV.notifyNewSubmissionBody, reqLocale(req), {
             name: a.displayName,
             attempt: submission.attempt,
@@ -5946,6 +5948,7 @@ async function startServer() {
                 : submission.returnedReason ||
                   tx(SRV.notifyReturnedBody, reqLocale(req)),
             targetPath: `/app/project/${submission.projectId}`,
+            pushKind: submission.status === "released" ? "grade" : "returned",
             channels: ["in_app"],
           });
         await emitWebhookSafe(a.tenantId, "submission.graded", {

@@ -114,6 +114,7 @@ export function registerTeacherRequestRoutes(app: Express, deps: RouteDeps & Ext
             priority: "important",
             title,
             body,
+            pushKind: "teacher-request",
             targetPath: "/app/settings",
             channels: ["in_app"],
           });

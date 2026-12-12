@@ -54,6 +54,7 @@ export async function publishClarification(
       priority: "important",
       title: thread.question.slice(0, 140),
       body: next.answer || "",
+      pushKind: "clarification",
       targetPath: `/app/project/${encodeURIComponent(project.id)}`,
       groupKey: `clarification:${thread.id}`,
       requiresAction: false,

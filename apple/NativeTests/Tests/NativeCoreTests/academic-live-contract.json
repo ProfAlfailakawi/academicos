@@ -7,7 +7,11 @@
       "others": 1,
       "arabic": false,
       "kind": "assignment",
-      "received": false
+      "received": false,
+      "moment": "deadline",
+      "done": null,
+      "total": null,
+      "waiting": 0
     }
   },
   {
@@ -18,7 +22,11 @@
       "others": 0,
       "arabic": true,
       "kind": "defense",
-      "received": false
+      "received": false,
+      "moment": "deadline",
+      "done": null,
+      "total": null,
+      "waiting": 0
     }
   },
   {
@@ -29,7 +37,11 @@
       "others": 2,
       "arabic": true,
       "kind": null,
-      "received": false
+      "received": false,
+      "moment": "deadline",
+      "done": null,
+      "total": null,
+      "waiting": 0
     }
   },
   {
@@ -40,7 +52,56 @@
       "others": 0,
       "arabic": true,
       "kind": "project",
-      "received": true
+      "received": true,
+      "moment": "deadline",
+      "done": null,
+      "total": null,
+      "waiting": 0
+    }
+  },
+  {
+    "name": "deadline-with-readiness-and-chip",
+    "state": {
+      "due": 818258400,
+      "hasTime": true,
+      "others": 1,
+      "arabic": true,
+      "kind": "project",
+      "received": false,
+      "moment": "deadline",
+      "done": 3,
+      "total": 5,
+      "waiting": 1
+    }
+  },
+  {
+    "name": "teach-individual",
+    "state": {
+      "due": 818258400,
+      "hasTime": true,
+      "others": 0,
+      "arabic": true,
+      "kind": null,
+      "received": false,
+      "moment": "teach",
+      "done": 12,
+      "total": 40,
+      "waiting": 0
+    }
+  },
+  {
+    "name": "teach-group-count-only-english",
+    "state": {
+      "due": 818258400,
+      "hasTime": true,
+      "others": 1,
+      "arabic": false,
+      "kind": null,
+      "received": false,
+      "moment": "teach",
+      "done": 5,
+      "total": null,
+      "waiting": 0
     }
   }
 ]

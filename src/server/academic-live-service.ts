@@ -12,14 +12,19 @@
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import {
-  LIVE_LINGER_S, MAX_ACTIVITIES_PER_USER, MAX_START_TOKENS_PER_USER, REGISTRATION_TTL_MS, APPLE_EPOCH_S,
-  cleanOffset, cleanRegistration, decideLive, inWindow, isApnsToken, isSafeId, liveActivityAps, liveMoments, liveState, nearestAhead,
-  nextWakes, planLive, sha, wakeTaskName,
-  type LiveProject, type LiveSubmission, type Moment, type Wake,
+  LIVE_LINGER_S, LIVE_WINDOW_S, MAX_ACTIVITIES_PER_USER, MAX_START_TOKENS_PER_USER, REGISTRATION_TTL_MS, APPLE_EPOCH_S,
+  cleanOffset, cleanRegistration, decideLive, isApnsToken, isSafeId, kindOfKey, liveActivityAps, liveMoments, liveState,
+  nearAlertDue, nearAlertText, nearLedgerId, nextWakes, pickStart, planLive, sha, stateHash, teachMoments, wakeTaskName,
+  type LiveProject, type LiveSubmission, type LiveTeaching, type Moment, type Wake,
 } from "./academic-live";
+import { calmFromStored, calmRecord, hasCalmFields, kindOff, parseCalm, soundAllowed, type LiveCalm } from "./academic-live-calm";
 import { startOncePerDevice } from "./live-trigger";
 
-export const LIVE_COLLECTIONS = { activities: "academicLiveActivities", startTokens: "academicLiveStartTokens", starts: "academicLiveStarts" } as const;
+export const LIVE_COLLECTIONS = { activities: "academicLiveActivities", startTokens: "academicLiveStartTokens", starts: "academicLiveStarts", alerts: "academicLiveAlerts" } as const;
+/** Two pushes to one card are at least this far apart unless the moment itself moved: a class handing in at once is one update. */
+export const MIN_UPDATE_GAP_MS = 60_000;
+/** Most instructor assignments whose counts one wake reads (the ones nearest to now). */
+export const MAX_COUNTED_ASSIGNMENTS = 3;
 const START_TOKEN_TTL_MS = 90 * 24 * 3600 * 1000;
 /** Reads one wake may spend: the person's own projects (≤100), project memberships (≤100) and submissions (≤200). */
 export const READ_CAP_NOTE = "≤ 400 documents per person per wake, one person at most every 20 s";
@@ -29,6 +34,10 @@ export type LiveDeps = {
   db: () => any;
   listProjects: (userId: string, tenantId: string) => Promise<LiveProject[]>;
   listSubmissions: (userId: string, tenantId: string) => Promise<LiveSubmission[]>;
+  /** The published assignments (deadline and group mode only) of the courses the person owns. Absent: no instructor card. */
+  listTeaching?: (userId: string, tenantId: string) => Promise<LiveTeaching[]>;
+  /** Submissions in and active students for ONE assignment: two counts, no records. Null: not available. */
+  countTeaching?: (assignment: LiveTeaching, tenantId: string) => Promise<{ delivered: number; enrolled: number } | null>;
   sender: { configured: () => boolean; sendLiveActivity: (token: string, aps: Record<string, unknown>, extra?: { priority?: 5 | 10 }) => Promise<LiveApnsResult> };
   /** Books a Cloud Task; true when it is booked (or already was). Absent: no wake-ups, nothing else changes. */
   book?: (name: string, atMs: number, userId: string) => Promise<boolean>;
@@ -66,6 +75,11 @@ export function createAcademicLive(deps: LiveDeps) {
 
   // MARK: registrations
 
+  /** The stored form of the person's choices on one registration; an app that sends none leaves the stored ones alone. */
+  const calmPatch = (body: any): Record<string, unknown> => (hasCalmFields(body) ? { calm: calmRecord(parseCalm(body)) } : {});
+
+  const followedSeconds = (followed: string) => Number(followed.replace(/^t/, ""));
+
   async function registerActivity(auth: { userId: string; tenantId: string }, body: any) {
     const clean = cleanRegistration(body ?? {});
     if (!clean) throw new LiveError("INVALID");
@@ -75,22 +89,33 @@ export function createAcademicLive(deps: LiveDeps) {
     const at = now();
     const existing = await ref.get();
     if (existing.exists && existing.data()?.userId !== auth.userId) throw new LiveError("FORBIDDEN");
+    // The device's own standing choices (its start-token record) apply to a card whose registration says nothing about them.
+    const inherited = hasCalmFields(body) ? {} : await deviceCalm(auth.userId, clean.deviceId);
     await ref.set({
       activityId: clean.activityId, token: clean.token, userId: auth.userId, tenantId: auth.tenantId, deviceId: clean.deviceId,
       arabic: clean.arabic, followed: clean.followed, tzOffset: clean.tzOffset, active: true,
-      // The phone's own card already shows this deadline: the first push is only a refresh, not a change.
-      lastDue: clean.followed ? Number(clean.followed) - APPLE_EPOCH_S : null,
+      // The phone's own card already shows this moment: the first push is only a refresh, not a change.
+      lastDue: clean.followed ? followedSeconds(clean.followed) - APPLE_EPOCH_S : null,
       createdAt: existing.exists ? existing.data()?.createdAt ?? at : at, updatedAt: at,
+      ...calmPatch(body), ...(inherited.calm && !existing.exists ? { calm: inherited.calm } : {}),
     }, { merge: true });
-    // One start per device and deadline: the card the phone made must not be started a second time by the server.
+    // One start per device and moment: the card the phone made must not be started a second time by the server.
     if (clean.followed) await col(LIVE_COLLECTIONS.starts).doc(sha(`${clean.deviceId}|${clean.followed}`)).set({ at, by: "register" }, { merge: true });
     await bookHeartbeat(auth.userId, clean.followed, at);
   }
 
-  /** Registering a card books its own wake-ups: the end at the deadline, and a check every 15 minutes while it is up. */
+  async function deviceCalm(userId: string, deviceId: string): Promise<{ calm?: LiveCalm }> {
+    const snap = await col(LIVE_COLLECTIONS.startTokens).doc(sha(deviceId)).get();
+    const data = snap.exists ? snap.data() : null;
+    const calm = data && data.userId === userId ? calmFromStored(data.calm) : undefined;
+    return calm ? { calm } : {};
+  }
+
+  /** Registering a card books its own wake-ups: the end at the moment, and a check every 15 minutes while it is up. */
   async function bookHeartbeat(userId: string, followed: string, at: number) {
-    const due = followed ? (Number(followed) + 2) * 1000 : 0;
-    const wakes = nextWakes(due ? [{ key: followed, dueMs: Number(followed) * 1000, hasTime: true, kind: null, receivedAtMs: null, projectId: "" }] : [], { hasStartToken: false, hasActivity: true }, at);
+    const due = followed ? (followedSeconds(followed) + 2) * 1000 : 0;
+    const probe: Moment[] = due ? [{ key: followed, dueMs: followedSeconds(followed) * 1000, hasTime: true, kind: null, receivedAtMs: null, projectId: "", moment: kindOfKey(followed) }] : [];
+    const wakes = nextWakes(probe, { hasStartToken: false, hasActivity: true }, at);
     for (const wake of wakes) await bookWake(userId, wake);
   }
 
@@ -124,9 +149,11 @@ export function createAcademicLive(deps: LiveDeps) {
       token: String(body.token).toLowerCase(), userId: auth.userId, tenantId: auth.tenantId, deviceId: body.deviceId,
       arabic: !(body.arabic === false || body.arabic === "false"), tzOffset: cleanOffset(body.tzOffset),
       keyHash: deviceKey ? sha(deviceKey) : current!.keyHash, updatedAt: at,
+      // Choices the person made on this phone (cards off, quiet hours, the alert switch); an older app sends none and keeps the stored ones.
+      ...(hasCalmFields(body) ? { calm: calmRecord(parseCalm(body)) } : current && current.userId === auth.userId && current.calm ? { calm: current.calm } : {}),
     });
     // A card the phone already shows must not be started again by the server.
-    if (/^\d{9,11}$/.test(String(body.due ?? ""))) await col(LIVE_COLLECTIONS.starts).doc(sha(`${body.deviceId}|${body.due}`)).set({ at, by: "start-token" }, { merge: true });
+    if (/^t?\d{9,11}$/.test(String(body.due ?? ""))) await col(LIVE_COLLECTIONS.starts).doc(sha(`${body.deviceId}|${body.due}`)).set({ at, by: "start-token" }, { merge: true });
     // Look at this person soon: a deadline already inside the window starts now, a later one books its own wake-up.
     await bookWake(auth.userId, { at: Math.ceil((at + 8000) / 1000) * 1000, kind: "check" });
     return deviceKey ? { deviceKey } : {};
@@ -137,6 +164,23 @@ export function createAcademicLive(deps: LiveDeps) {
     const ref = col(LIVE_COLLECTIONS.startTokens).doc(sha(input.deviceId));
     const snap = await ref.get();
     if (snap.exists && safeEqual(String(snap.data()?.token || ""), input.token.toLowerCase())) await ref.delete();
+  }
+
+  /**
+   * The person changed a choice on the phone (a card kind off or stopped, quiet hours, the alert switch). Stored on the device's
+   * start-token record and on its running cards, so the very next push honours it, and the person is looked at soon (a kind
+   * switched off ends its card). All three fields are always sent, so a choice taken back clears the stored one.
+   */
+  async function saveSettings(auth: { userId: string; tenantId: string }, body: any): Promise<void> {
+    if (!isSafeId(body?.deviceId) || !hasCalmFields(body)) throw new LiveError("INVALID");
+    const calm = calmRecord(parseCalm(body));
+    const tokenRef = col(LIVE_COLLECTIONS.startTokens).doc(sha(body.deviceId));
+    const snap = await tokenRef.get();
+    if (snap.exists && snap.data()?.userId !== auth.userId) throw new LiveError("FORBIDDEN");
+    if (snap.exists) await tokenRef.set({ calm, updatedAt: now() }, { merge: true });
+    const cards = await col(LIVE_COLLECTIONS.activities).where("userId", "==", auth.userId).limit(MAX_ACTIVITIES_PER_USER + 1).get();
+    for (const doc of cards.docs) if (doc.data()?.deviceId === body.deviceId) await doc.ref.set({ calm }, { merge: true });
+    await bookWake(auth.userId, { at: Math.ceil((now() + 8000) / 1000) * 1000, kind: "check" });
   }
 
   /** A phone that has no page open proves itself with the key it was given when it registered its start token. */
@@ -191,21 +235,58 @@ export function createAcademicLive(deps: LiveDeps) {
     });
   }
 
-  async function pushToCard(doc: any, moments: Moment[]) {
+  /** One entry per (device, moment, purpose), created with a transaction so two instances cannot both say it. */
+  async function claimOnce(id: string, entry: Record<string, unknown>): Promise<(() => Promise<unknown>) | null> {
+    const ref = col(LIVE_COLLECTIONS.alerts).doc(id);
+    try {
+      await deps.db().runTransaction(async (tx: any) => {
+        if ((await tx.get(ref)).exists) throw Object.assign(new Error("exists"), { code: 6 });
+        tx.set(ref, entry);
+      });
+    } catch (error: any) {
+      if (error?.code === 6) return null;
+      throw error;
+    }
+    return () => ref.delete();
+  }
+
+  /** Returns when the next look should happen if this push was held back, so the held change is not lost. */
+  async function pushToCard(doc: any, moments: Moment[]): Promise<{ retryAt?: number } | void> {
     const record = doc.data() || {};
     if (!record.active) return;
     if (now() - Number(record.updatedAt || 0) > REGISTRATION_TTL_MS) { await doc.ref.delete(); return; }
+    const calm = calmFromStored(record.calm);
     const plan = planLive(String(record.followed || ""), moments, record.arabic !== false, now());
     if (!plan) return;
-    const decision = decideLive({ lastPushHash: record.lastPushHash }, plan, typeof record.lastDue === "number" ? record.lastDue : null);
+    // The person switched this kind of card off (or answered «stop»): it ends now and its registration goes.
+    if (kindOff(calm, kindOfKey(String(record.followed || "")))) {
+      const gone = await deps.sender.sendLiveActivity(String(record.token || ""), liveActivityAps("end", plan.state, { now: now(), dismissAtS: Math.floor(now() / 1000) }), { priority: 5 });
+      if (gone.ok || gone.gone) await doc.ref.delete();
+      else if (!gone.skipped) log("Live Activity end (switched off) failed", gone.error);
+      return;
+    }
+    const plain = decideLive({ lastPushHash: record.lastPushHash }, plan, typeof record.lastDue === "number" ? record.lastDue : null);
+    // The one decisive moment: an hour left on a deadline with a stated time. Told once per device and moment, even if the
+    // card is registered again or the app restarts, and never when the person switched alerts off (the card still updates).
+    let release: (() => Promise<unknown>) | null = null;
+    let alert: ReturnType<typeof nearAlertText> | undefined;
+    if (calm?.alerts !== false && nearAlertDue(plan, now())) {
+      release = await claimOnce(nearLedgerId(String(record.deviceId || record.activityId || ""), plan.follows), { at: now(), by: "near" });
+      if (release) alert = nearAlertText(record.arabic !== false, soundAllowed(calm, now()));
+    }
     // Already told the same thing; an end that was told is over for good.
-    if (!decision) { if (plan.event === "end") await doc.ref.delete(); return; }
-    if (!(await claim(doc.ref, decision.hash))) return;
-    const result = await deps.sender.sendLiveActivity(String(record.token || ""), liveActivityAps(plan.event, plan.state, { now: now(), dismissAtS: plan.dismissAtS }), { priority: decision.priority });
+    if (!plain && !alert) { if (plan.event === "end") await doc.ref.delete(); return; }
+    const hash = (plain?.hash ?? stateHash(plan.event, plan.state)) + (alert ? "|near" : "");
+    // A count that changed a moment after the last push waits: a class handing in at once is one update, not forty.
+    if (!alert && plan.event === "update" && typeof record.lastDue === "number" && record.lastDue === plan.state.due
+      && now() - Number(record.lastPushAt || 0) < MIN_UPDATE_GAP_MS) return { retryAt: Number(record.lastPushAt || 0) + MIN_UPDATE_GAP_MS + 5000 };
+    if (!(await claim(doc.ref, hash))) { if (release) await release(); return; }
+    const result = await deps.sender.sendLiveActivity(String(record.token || ""), liveActivityAps(plan.event, plan.state, { now: now(), dismissAtS: plan.dismissAtS, alert }), { priority: alert ? 10 : 5 });
+    if (!result.ok && release) await release();   // nothing was said: the one-time entry is free again
     if (result.gone || (result.ok && plan.event === "end")) { await doc.ref.delete(); return; }
-    if (result.ok) await settle(doc.ref, decision.hash, { lastPushHash: decision.hash, lastPushAt: now(), lastDue: plan.state.due, followed: plan.follows, updatedAt: now() });
+    if (result.ok) await settle(doc.ref, hash, { lastPushHash: stateHash(plan.event, plan.state), lastPushAt: now(), lastDue: plan.state.due, followed: plan.follows, updatedAt: now() });
     else {
-      await settle(doc.ref, decision.hash, { lastPushHash: null });
+      await settle(doc.ref, hash, { lastPushHash: null });
       if (!result.skipped) log("Live Activity update failed", result.error);
     }
   }
@@ -216,9 +297,11 @@ export function createAcademicLive(deps: LiveDeps) {
       const device = doc.data() || {};
       if (!device.token || withCard.has(String(device.deviceId))) continue;
       if (now() - Number(device.updatedAt || 0) > START_TOKEN_TTL_MS) { await doc.ref.delete(); continue; }
-      const ahead = nearestAhead(momentsFor(cleanOffset(device.tzOffset)), now());
-      if (!ahead || !inWindow(ahead.moment, now())) continue;
-      const ledgerRef = col(LIVE_COLLECTIONS.starts).doc(sha(`${device.deviceId}|${ahead.moment.key}`));
+      // The best card for this phone: the soonest ending, across the kinds the person has not switched off.
+      const calm = calmFromStored(device.calm);
+      const pick = pickStart(momentsFor(cleanOffset(device.tzOffset)), now(), calm?.off ?? []);
+      if (!pick) continue;
+      const ledgerRef = col(LIVE_COLLECTIONS.starts).doc(sha(`${device.deviceId}|${pick.moment.key}`));
       const ledger = {
         id: ledgerRef.id,
         // Transaction rather than create(): the one write that must fail when another instance got there first.
@@ -228,15 +311,47 @@ export function createAcademicLive(deps: LiveDeps) {
         }),
         delete: () => ledgerRef.delete(),
       };
-      const state = liveState(ahead.moment, ahead.others, device.arabic !== false);
+      const state = liveState(pick.moment, pick.others, device.arabic !== false, false, pick.waiting);
       const result = await startOncePerDevice(ledger, started, { at: now(), by: "server" }, async () => {
-        const sent = await deps.sender.sendLiveActivity(String(device.token), liveActivityAps("start", state, { now: now() }), { priority: 10 });
+        // A start is not the decisive moment: priority 5, and its `alert` (always present) makes no sound.
+        const sent = await deps.sender.sendLiveActivity(String(device.token), liveActivityAps("start", state, { now: now() }), { priority: 5 });
         if (sent.gone) await doc.ref.delete();
         if (!sent.ok && !sent.skipped && !sent.gone) log("Live Activity start failed", sent.error);
         return { sent: sent.ok };
       });
       void result;
     }
+  }
+
+  /** The moments of one person for a given zone: their deadlines, and an instructor's assignments with counts where they matter. */
+  async function momentsOf(userId: string, tenantId: string, offsets: number[]): Promise<(offset: number) => Moment[]> {
+    const [projects, submissions] = await Promise.all([deps.listProjects(userId, tenantId), deps.listSubmissions(userId, tenantId)]);
+    let teaching: LiveTeaching[] = [];
+    if (deps.listTeaching) {
+      teaching = await deps.listTeaching(userId, tenantId).catch((error) => { log("teaching not read", error); return [] as LiveTeaching[]; });
+      // Counts are read only for the few assignments that can be a card now: inside the window or just past it.
+      const counted = new Map<string, LiveTeaching>();
+      if (deps.countTeaching && teaching.length) {
+        const wanted: string[] = [];
+        for (const offset of offsets) {
+          for (const m of teachMoments(teaching, offset)) {
+            if (m.dueMs - now() <= LIVE_WINDOW_S * 1000 && m.dueMs - now() >= -(LIVE_LINGER_S + 60) * 1000 && !wanted.includes(m.projectId)) wanted.push(m.projectId);
+          }
+        }
+        for (const id of wanted.slice(0, MAX_COUNTED_ASSIGNMENTS)) {
+          const item = teaching.find((t) => t.assignmentId === id)!;
+          const found = await deps.countTeaching(item, tenantId).catch(() => null);
+          counted.set(id, { ...item, delivered: found?.delivered ?? null, enrolled: found?.enrolled ?? null });
+        }
+      }
+      teaching = teaching.map((t) => counted.get(t.assignmentId) ?? t);
+    }
+    const cache = new Map<number, Moment[]>();
+    return (offset: number) => {
+      let found = cache.get(offset);
+      if (!found) cache.set(offset, (found = [...liveMoments(projects, submissions, offset), ...teachMoments(teaching, offset)].sort((a, b) => a.dueMs - b.dueMs)));
+      return found;
+    };
   }
 
   /** What a wake does for one person. Never throws for a person with nothing registered. */
@@ -246,27 +361,27 @@ export function createAcademicLive(deps: LiveDeps) {
     if (!reg.activities.length && !reg.startTokens.length) return;
     const tenantId = String((reg.activities[0] ?? reg.startTokens[0]).data()?.tenantId || "");
     if (!tenantId) return;
-    const [projects, submissions] = await Promise.all([deps.listProjects(userId, tenantId), deps.listSubmissions(userId, tenantId)]);
-    const cache = new Map<number, Moment[]>();
-    const momentsFor = (offset: number) => {
-      let found = cache.get(offset);
-      if (!found) cache.set(offset, (found = liveMoments(projects, submissions, offset)));
-      return found;
-    };
-    for (const doc of reg.activities) await pushToCard(doc, momentsFor(cleanOffset(doc.data()?.tzOffset)));
+    const offsetOf = (d: any) => cleanOffset(d.data()?.tzOffset);
+    const momentsFor = await momentsOf(userId, tenantId, [...new Set([...reg.activities, ...reg.startTokens].map(offsetOf))]);
+    let retryAt = 0;
+    for (const doc of reg.activities) {
+      const held = await pushToCard(doc, momentsFor(offsetOf(doc)));
+      if (held && held.retryAt) retryAt = retryAt ? Math.min(retryAt, held.retryAt) : held.retryAt;
+    }
     await startOnDevices(userId, reg.startTokens, reg.activities, momentsFor);
     const after = await registrationsFor(userId);
     const wakes = nextWakes(momentsFor(cleanOffset((after.startTokens[0] ?? after.activities[0])?.data()?.tzOffset)), {
       hasStartToken: after.startTokens.length > 0, hasActivity: after.activities.some((d: any) => d.data()?.active),
     }, now());
     for (const wake of wakes) await bookWake(userId, wake);
+    if (retryAt) await bookWake(userId, { at: Math.ceil(retryAt / 1000) * 1000, kind: "check" });
   }
 
   /** The moment after which a started card is certainly gone (lingering «passed» card included). */
   const lingerSeconds = LIVE_LINGER_S;
 
   return {
-    registerActivity, unregisterActivity, registerStartToken, removeStartToken, authorizeDevice,
+    registerActivity, unregisterActivity, registerStartToken, removeStartToken, saveSettings, authorizeDevice,
     noteProjectChanged, reconcileUser, registrationsFor, bookWake, lingerSeconds,
   };
 }

@@ -2208,6 +2208,8 @@ async function startServer() {
     db: () => getAppFirestore(),
     listProjects: (userId, tenantId) => firestoreStore.listProjects(userId, tenantId),
     listSubmissions: (userId, tenantId) => firestoreStore.listLiveSubmissions(userId, tenantId),
+    listTeaching: (userId, tenantId) => firestoreStore.listLiveTeaching(userId, tenantId),
+    countTeaching: (item, tenantId) => firestoreStore.countLiveTeaching(item, tenantId),
     sender: createApnsSender(),
     book: createWakeBooker({ accessToken: async () => String((await googleAuth.getAccessToken()) || "") }),
     log: (message, detail) => console.warn(`[AcademicLive] ${message}`, detail instanceof Error ? detail.message : detail ?? ""),

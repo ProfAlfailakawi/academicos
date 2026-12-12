@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { getAppFirestore } from "./firebase-services";
 import { DemoSandbox } from "./demoSandbox";
+import { calmFromStored, soundAllowed } from "./academic-live-calm";
 import { APNS_TOKEN_PATTERN, createApnsSender, type ApnsSender, type PushMessage } from "./apns-push";
 
 /*
@@ -54,6 +55,21 @@ export async function removeDevice(token: string, owner?: { tenantId: string; us
   return true;
 }
 
+/**
+ * The person's Lock Screen choices (quiet hours, the alert switch) for ONE of their phones, kept on that phone's push record so the
+ * ordinary notification follows them too: outside them it rings as it always did, inside them it arrives with no sound. The phone
+ * proves which token is its own only by being signed in as the record's owner.
+ */
+export async function setDeviceCalm(owner: { tenantId: string; userId: string }, token: string, calm: Record<string, unknown>): Promise<boolean> {
+  if (!isValidDeviceToken(token)) return false;
+  const ref = store().collection(COLLECTION).doc(deviceId(token));
+  const snap = await ref.get();
+  const data = snap.exists ? snap.data() : null;
+  if (!data || data.userId !== owner.userId || data.tenantId !== owner.tenantId) return false;
+  await ref.set({ calm }, { merge: true });
+  return true;
+}
+
 export async function devicesFor(tenantId: string, userId: string): Promise<string[]> {
   const snap = await store().collection(COLLECTION).where("tenantId", "==", tenantId).where("userId", "==", userId).limit(20).get();
   return snap.docs.map((doc: any) => String(doc.data()?.token || "")).filter(Boolean);
@@ -65,13 +81,18 @@ async function pushAllowed(tenantId: string, userId: string) {
   return !doc.exists || doc.data()?.push !== false;
 }
 
-export async function pushToUser(tenantId: string, userId: string, message: PushMessage) {
+export async function pushToUser(tenantId: string, userId: string, message: PushMessage, nowMs: number = Date.now()) {
   if (!sender.configured()) return { sent: 0, dropped: 0 };
   if (!(await pushAllowed(tenantId, userId))) return { sent: 0, dropped: 0 };
   let sent = 0;
   let dropped = 0;
-  for (const token of await devicesFor(tenantId, userId)) {
-    const result = await sender.send(token, message, message.tag ? { collapseId: message.tag } : {});
+  const snap = await store().collection(COLLECTION).where("tenantId", "==", tenantId).where("userId", "==", userId).limit(20).get();
+  for (const doc of snap.docs) {
+    const token = String(doc.data()?.token || "");
+    if (!token) continue;
+    // A phone whose person chose quiet hours (or turned alerts off) gets this banner with no sound; every other phone is as before.
+    const quiet = !soundAllowed(calmFromStored(doc.data()?.calm), nowMs);
+    const result = await sender.send(token, quiet ? { ...message, silent: true } : message, message.tag ? { collapseId: message.tag } : {});
     if (result.ok) sent += 1;
     else if (result.gone) { await removeDevice(token); dropped += 1; }
   }

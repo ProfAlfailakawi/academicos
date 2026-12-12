@@ -26,6 +26,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                      didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications,
                                         object: deviceToken)
+        // The Lock Screen cards' quiet hours and alert switch also silence this phone's ordinary notification sound: the server
+        // links the choices to this token (only for the signed-in owner of the token's push record).
+        UserDefaults.standard.set(deviceToken.map { String(format: "%02x", $0) }.joined(), forKey: "academic.apnsToken")
+        AcademicLive.resendSettingsSoon()
     }
 
     func application(_ application: UIApplication,

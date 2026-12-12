@@ -154,6 +154,7 @@ import { registerProcessEvidenceRoutes } from "./src/server/routes/process-evide
 import { registerRubricRoutes } from "./src/server/routes/rubric";
 import { registerInstructorRoutes } from "./src/server/routes/instructor";
 import { registerNativePushRoutes } from "./src/server/routes/native-push";
+import { setDeviceCalm as setNativePushDeviceCalm } from "./src/server/native-push";
 import { registerAcademicLiveOpenRoutes, registerAcademicLiveSessionRoutes } from "./src/server/routes/academic-live";
 import { createAcademicLive } from "./src/server/academic-live-service";
 import { createWakeBooker } from "./src/server/live-tasks";
@@ -2211,6 +2212,7 @@ async function startServer() {
     listTeaching: (userId, tenantId) => firestoreStore.listLiveTeaching(userId, tenantId),
     countTeaching: (item, tenantId) => firestoreStore.countLiveTeaching(item, tenantId),
     sender: createApnsSender(),
+    setPushCalm: (owner, token, calm) => setNativePushDeviceCalm(owner, token, calm),
     book: createWakeBooker({ accessToken: async () => String((await googleAuth.getAccessToken()) || "") }),
     log: (message, detail) => console.warn(`[AcademicLive] ${message}`, detail instanceof Error ? detail.message : detail ?? ""),
   });

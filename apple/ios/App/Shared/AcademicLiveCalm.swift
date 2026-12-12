@@ -105,11 +105,11 @@ enum AcademicCardWords {
     }
     static func soundToggle(english: Bool) -> String { pick(english, "تنبيه قبل الموعد بساعة", "Alert one hour before") }
     static func alertsFooter(english: Bool) -> String {
-        pick(english, "لموعد التسليم فقط، وبوقت محدد. إن أطفأته تبقى البطاقة بلا تنبيه. وصول الإشعارات نفسه يُضبط من «الحساب».",
-             "For a submission deadline with a stated time only. Off, the card stays and does not alert. Whether notifications arrive at all is set in Account.")
+        pick(english, "لتنبيه الساعة الأخيرة لموعد التسليم (بوقت محدد)، ويشمل صوت الإشعار العادي لهذا الجهاز. إن أطفأته تصل الرسائل بصمت، وتبقى البطاقة. وصول الإشعارات نفسه يُضبط من «الحساب».",
+             "For the last-hour alert of a submission deadline with a stated time, and this device's ordinary notification sound. Off, messages still arrive, silently, and the card stays. Whether notifications arrive at all is set in Account.")
     }
     static func quietFooter(english: Bool) -> String {
-        pick(english, "في هذه الساعات يصل التنبيه بصمت، بلا صوت.", "In these hours the alert arrives silently, with no sound.")
+        pick(english, "في هذه الساعات يصل التنبيه والإشعار العادي بصمت، بلا صوت.", "In these hours the alert and the ordinary notification arrive silently, with no sound.")
     }
     static func settingsRowTitle(english: Bool) -> String { pick(english, "بطاقات شاشة القفل", "Lock Screen cards") }
     static func settingsRowDetail(english: Bool) -> String { pick(english, "أي بطاقة تظهر، وساعات الهدوء", "Which cards, and quiet hours") }

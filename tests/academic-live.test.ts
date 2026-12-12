@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createDemoFirestore } from "../src/server/demoFirestore";
 import {
@@ -355,9 +355,17 @@ test("contract: the states the server builds, written for the app's own decoder 
     { name: "date-only-no-kind", state: liveState(b, 2, true) },
     { name: "received", state: liveState({ ...a, kind: "project" }, 0, true, true) },
   ];
+  // The file is committed and COMPARED: a server change that alters a state fails here until the file is regenerated on
+  // purpose (UPDATE_LIVE_CONTRACT=1 npm run test:live) and the app's decoder test has been read against the new one.
   const dir = path.join(process.cwd(), "apple/NativeTests/Tests/NativeCoreTests");
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, "academic-live-contract.json"), JSON.stringify(cases, null, 2) + "\n");
+  const file = path.join(dir, "academic-live-contract.json");
+  const next = JSON.stringify(cases, null, 2) + "\n";
+  if (process.env.UPDATE_LIVE_CONTRACT === "1") {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, next);
+  }
+  assert.equal(existsSync(file), true, "apple/NativeTests/.../academic-live-contract.json must be committed");
+  assert.equal(readFileSync(file, "utf8"), next, "the server's states differ from the committed contract file: run with UPDATE_LIVE_CONTRACT=1 and review the diff");
   // The legacy shape (no kind, no received) must also stay decodable: written as a case the app test reads.
   assert.equal(cases.every((c) => Object.keys(c.state).length === 6), true);
 });
@@ -431,4 +439,22 @@ test("start token: another account cannot overwrite a device's registration with
   await h.live.registerStartToken({ userId: "u2", tenantId: "t1" }, { token: TOKEN2, deviceId: "device-0002" });
   const docs = (await h.db.collection(LIVE_COLLECTIONS.startTokens).get()).docs;
   assert.equal(docs[0].data().userId, "u2");
+});
+
+// MARK: - native guards (source-level: the Swift side cannot run in this suite)
+
+test("native: card requests never use URLSession.shared, and the hide button is not called «سلّمت»", () => {
+  const controller = readFileSync("apple/ios/App/App/Screens/AcademicLiveController.swift", "utf8");
+  // URLSession.shared ignores AcademicWebTransport, so the register / start-token calls left with no Bearer and got 401.
+  assert.equal(/URLSession\.shared/.test(controller.replace(/\/\/.*$/gm, "")), false, "AcademicLiveSend must use its own session");
+  assert.match(controller, /cfg\.protocolClasses = \[AcademicWebTransport\.self\]/);
+  // The button only hides the card; a label that says «handed in» promises a submission it never makes.
+  for (const file of [
+    "apple/ios/App/AcademicWidgets/AcademicLiveActivity.swift",
+    "google/android/app/src/main/java/kw/edu/academicos/app/AcademicLiveNotifier.java",
+  ]) {
+    const text = readFileSync(file, "utf8");
+    assert.equal(/"سلّمت"/.test(text), false, `${file} labels the hide button as a submission`);
+    assert.match(text, /"إخفاء"/);
+  }
 });

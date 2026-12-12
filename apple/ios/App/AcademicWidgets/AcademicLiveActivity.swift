@@ -57,13 +57,13 @@ private struct LiveBadge: View {
     }
 }
 
-/// «سلّمت»: hides the card (HideAcademicLiveCardIntent). It marks nothing submitted and shows nothing of the deadline.
+/// «إخفاء» / "Hide": hides the card (HideAcademicLiveCardIntent). It marks nothing submitted and shows nothing of the deadline.
 @available(iOS 17.0, *)
 private struct LiveHideButton: View {
     let arabic: Bool
     var body: some View {
         Button(intent: HideAcademicLiveCardIntent()) {
-            Label(arabic ? "سلّمت" : "Done", systemImage: "checkmark.circle")
+            Label(arabic ? "إخفاء" : "Hide", systemImage: "eye.slash")
         }
         .font(.caption2.weight(.semibold))
         .buttonStyle(.bordered)

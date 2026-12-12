@@ -42,11 +42,14 @@ enum AcademicLive {
 
     /// The deadlines the person's own screen holds. Starts, updates or ends the card to match; the server does the same when
     /// the app is closed.
-    static func sync(upcoming: [APUpcoming], english: Bool, now: Date = Date()) {
+    /// `trusted` is false when `upcoming` is a stored copy or was read long ago (AcademicLiveFreshness): the server may have
+    /// started, updated or ended the card since, so such a list never starts, updates or ends it.
+    static func sync(upcoming: [APUpcoming], english: Bool, now: Date = Date(), trusted: Bool = true) {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
         let kit = host.kit
         guard kit.enabled else { kit.endAll(); return }
+        guard trusted else { return }
         defaults.set(english, forKey: Key.english)
         let state = AcademicLiveBuild.state(upcoming: upcoming, english: english, now: now)
         // The person hid or swiped this deadline's card: not started again for the same deadline.
@@ -101,7 +104,7 @@ enum AcademicLive {
         #endif
     }
 
-    /// The card's «سلّمت» button: ends this deadline's card on this device and unregisters its token, and keeps it from being
+    /// The card's «إخفاء» button: ends this deadline's card on this device and unregisters its token, and keeps it from being
     /// started again. It changes nothing about the project, its submission or any grade. Waits for the server, since the app
     /// may be running only for this.
     static func hide() async {
@@ -196,8 +199,18 @@ enum AcademicLiveSend {
         return first.status
     }
 
+    /// `URLSession.shared` never consults `AcademicWebTransport` (a protocol class is only used by a session whose own
+    /// configuration lists it), so a request sent through it left with no session and the server answered 401. This session
+    /// lists it: a request to the app's host goes through the signed-in page, and one marked `X-Kit-Direct` goes straight out.
+    static let session: URLSession = {
+        let cfg = URLSessionConfiguration.default
+        cfg.protocolClasses = [AcademicWebTransport.self] + (cfg.protocolClasses ?? [])
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: cfg)
+    }()
+
     private static func fetch(_ request: URLRequest) async -> (status: Int?, data: Data?) {
-        guard let (data, response) = try? await URLSession.shared.data(for: request) else { return (nil, nil) }
+        guard let (data, response) = try? await session.data(for: request) else { return (nil, nil) }
         return ((response as? HTTPURLResponse)?.statusCode, data)
     }
 }

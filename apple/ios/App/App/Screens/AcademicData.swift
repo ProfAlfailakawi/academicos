@@ -65,9 +65,9 @@ final class NoticesData: ObservableObject {
         native.unread = feed.value?.records.filter { ($0.readAt ?? "").isEmpty }.count ?? native.unread
         // What leaves the app: the widget's reading, the Live Activity, the morning brief's numbers (kept on this device),
         // and Spotlight (the deadlines here; for a student also the projects and their open tasks).
-        if case .loaded(let v, _, let savedAt) = feed.state {
+        if case .loaded(let v, let stale, let savedAt) = feed.state {
             AcademicCompanion.shared.update(AcademicBriefingBuild.make(feed: v, account: native.account, role: native.role, english: native.english))
-            AcademicCompanion.shared.updateLive(upcoming: v.upcoming, english: native.english)
+            AcademicCompanion.shared.updateLive(upcoming: v.upcoming, english: native.english, fromCache: stale)
             AcademicAssistant.shared.record(feed: v, at: savedAt ?? Date())
             // The account this reading belongs to: if someone signs out or another account signs in while the projects
             // load, nothing of this one is indexed for the next.

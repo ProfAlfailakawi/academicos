@@ -145,7 +145,7 @@ final class AcademicAssistant: ObservableObject, AssistantHost, AssistantBriefSo
             return AssistantCard(symbol: "checkmark.circle", title: say("تم", "Done"),
                                  text: say("كل تنبيهاتك مقروءة الآن.", "All your notifications are read now."), tone: .done)
         case C.hideLive:
-            // What «سلّمت» on the card itself does (HideAcademicLiveCardIntent): this deadline's card stays hidden.
+            // What «إخفاء» on the card itself does (HideAcademicLiveCardIntent): this deadline's card stays hidden.
             await AcademicLive.hide()
             return AssistantCard(symbol: "checkmark.circle", title: say("تم", "Done"),
                                  text: say("أُخفيت بطاقة الموعد من شاشة القفل.", "The deadline card is hidden from the Lock Screen."), tone: .done)

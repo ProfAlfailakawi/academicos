@@ -60,6 +60,22 @@
     }
   },
   {
+    "name": "received-with-real-time",
+    "state": {
+      "due": 818258400,
+      "hasTime": true,
+      "others": 0,
+      "arabic": true,
+      "kind": "project",
+      "received": true,
+      "moment": "deadline",
+      "done": null,
+      "total": null,
+      "waiting": 0,
+      "receivedAt": 818258370
+    }
+  },
+  {
     "name": "deadline-with-readiness-and-chip",
     "state": {
       "due": 818258400,

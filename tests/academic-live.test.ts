@@ -83,6 +83,26 @@ test("plan: submitted ends the card with «received», a passed deadline lingers
   assert.equal(planLive(a.key, [{ ...a, receivedAtMs: NOW - 3600_000 }], true, NOW)!.dismissAtS, Math.floor(NOW / 1000));
 });
 
+test("receivedAt: only the store's real hand-in time rides a received card; never now, never a guess, omitted when unknown", () => {
+  const a = at("2026-12-06T14:00:00Z");
+  const real = planLive(a.key, [{ ...a, receivedAtMs: NOW - 30_000 }], true, NOW)!.state;
+  assert.equal(real.received, true);
+  assert.equal(real.receivedAt, appleSecondsOf(NOW - 30_000), "the store's own time, in Apple seconds");
+  // A store record with no usable time (0 / missing) is still «received», but carries no time: the app then never celebrates.
+  for (const bad of [0, Number.NaN, -5]) {
+    const st = planLive(a.key, [{ ...a, receivedAtMs: bad }], true, NOW)!.state;
+    assert.equal(st.received, true);
+    assert.equal("receivedAt" in st, false, `no receivedAt for ${bad}`);
+  }
+  // Not received: the key never exists, whatever time is passed.
+  assert.equal("receivedAt" in liveState(a, 0, true, false, 0, NOW), false);
+  assert.equal("receivedAt" in liveState(a, 0, true, true), false, "no time passed: no key (no now fallback)");
+  // The same moment re-planned later keeps the SAME receivedAt (it is the store's time, not the plan's clock).
+  const later = planLive(a.key, [{ ...a, receivedAtMs: NOW - 30_000 }], true, NOW + 120_000)!.state;
+  assert.equal(later.receivedAt, real.receivedAt);
+});
+const appleSecondsOf = (ms: number) => ms / 1000 - APPLE_EPOCH_S;
+
 test("decide: the same state is never pushed twice, and nothing but the one alert is priority 10", () => {
   const a = at("2026-12-06T14:00:00Z");
   const first = planLive("", [a], true, NOW)!;
@@ -356,6 +376,7 @@ test("contract: the states the server builds, written for the app's own decoder 
     { name: "defense-arabic", state: liveState(a, 0, true) },
     { name: "date-only-no-kind", state: liveState(b, 2, true) },
     { name: "received", state: liveState({ ...a, kind: "project" }, 0, true, true) },
+    { name: "received-with-real-time", state: liveState({ ...a, kind: "project" }, 0, true, true, 0, Date.parse("2026-12-06T13:59:30Z")) },
     { name: "deadline-with-readiness-and-chip", state: liveState({ ...a, kind: "project", done: 3, total: 5 }, 1, true, false, 1) },
     { name: "teach-individual", state: liveState({ ...at("2026-12-06T14:00:00Z"), moment: "teach", key: "t" + momentKey(Date.parse("2026-12-06T14:00:00Z")), done: 12, total: 40 }, 0, true) },
     { name: "teach-group-count-only-english", state: liveState({ ...at("2026-12-06T14:00:00Z"), moment: "teach", key: "t" + momentKey(Date.parse("2026-12-06T14:00:00Z")), done: 5, total: null }, 1, false) },
@@ -372,7 +393,9 @@ test("contract: the states the server builds, written for the app's own decoder 
   assert.equal(existsSync(file), true, "apple/NativeTests/.../academic-live-contract.json must be committed");
   assert.equal(readFileSync(file, "utf8"), next, "the server's states differ from the committed contract file: run with UPDATE_LIVE_CONTRACT=1 and review the diff");
   // The legacy shape (no kind, no received) must also stay decodable: written as a case the app test reads.
-  assert.equal(cases.every((c) => Object.keys(c.state).length === 10), true);
+  // Ten keys always; `receivedAt` is the one optional extra, present only on a received card that has a real time.
+  assert.equal(cases.every((c) => Object.keys(c.state).length === ("receivedAt" in c.state ? 11 : 10)), true);
+  assert.equal(cases.filter((c) => "receivedAt" in c.state).map((c) => c.name).join(), "received-with-real-time");
 });
 
 // MARK: - submission type (store) and the wake route over HTTP

@@ -31,18 +31,22 @@ struct AcademicLiveState: Codable, Hashable {
     var total: Int? = nil
     /// Other moments waiting behind this card: the «و1 غيرها» chip.
     var waiting: Int = 0
+    /// When the person's own hand-in happened, as the server's store recorded it. Present only on a «received» card whose record has a
+    /// real time; never filled from the phone's clock. The one moment of «تم التسليم» is drawn only from this (see AcademicLiveBeauty).
+    var receivedAt: Date? = nil
 
     init(due: Date, hasTime: Bool, others: Int, arabic: Bool, kind: String? = nil, received: Bool = false,
-         moment: String? = nil, done: Int? = nil, total: Int? = nil, waiting: Int = 0) {
+         moment: String? = nil, done: Int? = nil, total: Int? = nil, waiting: Int = 0, receivedAt: Date? = nil) {
         self.due = due; self.hasTime = hasTime; self.others = others; self.arabic = arabic
         self.kind = AcademicLiveKind.known(kind); self.received = received
         self.moment = AcademicLiveMoment.known(moment); self.done = done.map { max(0, $0) }; self.total = total.map { max(0, $0) }
         self.waiting = max(0, waiting)
+        self.receivedAt = received ? receivedAt : nil
     }
 
     // A state pushed by an older server (none of the newer keys) must still decode: a card that fails to decode vanishes.
     // The newer keys are all optional or defaulted, so an old card also survives an app update.
-    private enum CodingKeys: String, CodingKey { case due, hasTime, others, arabic, kind, received, moment, done, total, waiting }
+    private enum CodingKeys: String, CodingKey { case due, hasTime, others, arabic, kind, received, moment, done, total, waiting, receivedAt }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         due = try c.decode(Date.self, forKey: .due)
@@ -55,6 +59,8 @@ struct AcademicLiveState: Codable, Hashable {
         done = (try? c.decodeIfPresent(Int.self, forKey: .done)).map { max(0, $0) }
         total = (try? c.decodeIfPresent(Int.self, forKey: .total)).map { max(0, $0) }
         waiting = max(0, (try? c.decodeIfPresent(Int.self, forKey: .waiting)) ?? 0)
+        // Optional and tolerant: an older server omits it, a bad value is dropped, and only a received card may carry one.
+        receivedAt = received ? (try? c.decodeIfPresent(Date.self, forKey: .receivedAt)) ?? nil : nil
     }
 
     /// The instructor's card.

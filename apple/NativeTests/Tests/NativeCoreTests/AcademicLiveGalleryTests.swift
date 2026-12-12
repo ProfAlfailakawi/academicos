@@ -11,10 +11,18 @@ import UniformTypeIdentifiers
 
 let academicGalleryNow = Date(timeIntervalSince1970: 1_800_000_000)
 
+/// A day inside Ramadan 1448 (8 Feb to 8 Mar 2027), for the season frames.
+let academicGalleryRamadan = Date(timeIntervalSince1970: 1_803_000_000)   // 2027-02-18
+
 struct AcademicGalleryEntry {
     var id: String
     var stale = false
+    /// The card's clock; the default is `academicGalleryNow`. The Ramadan frames use a day inside Ramadan.
+    var at: Date? = nil
+    /// Draw the one frame at the top of the celebration's bounce (the moment itself is never drawn by the gallery's own clock).
+    var peak = false
     var make: (Bool) -> AcademicLiveState
+    var clock: Date { at ?? academicGalleryNow }
 }
 
 enum AcademicGalleryCatalog {
@@ -25,6 +33,13 @@ enum AcademicGalleryCatalog {
         var s = AcademicLiveState(due: due(seconds), hasTime: hasTime, others: others, arabic: !english, kind: kind, received: received,
                                   moment: "deadline", done: done, total: total, waiting: waiting)
         s.waiting = waiting
+        return s
+    }
+    /// A hand-in with a real server time 20 seconds before `at`.
+    private static func handedIn(at: Date, english: Bool) -> AcademicLiveState {
+        var s = AcademicLiveState(due: at.addingTimeInterval(2 * 3600), hasTime: true, others: 0, arabic: !english, kind: "project", received: true,
+                                  moment: "deadline", receivedAt: at.addingTimeInterval(-20))
+        s.waiting = 0
         return s
     }
     private static func teach(_ seconds: TimeInterval, done: Int?, total: Int?, others: Int = 0, waiting: Int = 0, english: Bool) -> AcademicLiveState {
@@ -39,6 +54,11 @@ enum AcademicGalleryCatalog {
         AcademicGalleryEntry(id: "deadline-over") { en in deadline(-120, english: en) },
         AcademicGalleryEntry(id: "deadline-stale", stale: true) { en in deadline(-900, english: en) },
         AcademicGalleryEntry(id: "deadline-received") { en in deadline(2 * 3600, received: true, english: en) },
+        AcademicGalleryEntry(id: "deadline-handed-in") { en in handedIn(at: academicGalleryNow, english: en) },
+        AcademicGalleryEntry(id: "deadline-handed-in-peak", peak: true) { en in handedIn(at: academicGalleryNow, english: en) },
+        AcademicGalleryEntry(id: "season-ramadan-near", at: academicGalleryRamadan) { en in
+            AcademicLiveState(due: academicGalleryRamadan.addingTimeInterval(40 * 60), hasTime: true, others: 0, arabic: !en, kind: "project", moment: "deadline", done: 3, total: 5) },
+        AcademicGalleryEntry(id: "season-ramadan-handed-in", at: academicGalleryRamadan) { en in handedIn(at: academicGalleryRamadan, english: en) },
         AcademicGalleryEntry(id: "teach-individual") { en in teach(3 * 3600, done: 12, total: 40, english: en) },
         AcademicGalleryEntry(id: "teach-near-count-only") { en in teach(35 * 60, done: 5, total: nil, english: en) },
         AcademicGalleryEntry(id: "teach-near-plus1") { en in teach(35 * 60, done: 33, total: 40, waiting: 1, english: en) },
@@ -51,20 +71,22 @@ enum AcademicGalleryCatalog {
     static func card(_ entry: AcademicGalleryEntry, surface: LiveSurface, english: Bool) -> AnyView {
         let s = entry.make(english)
         let zone = TimeZone(identifier: "Asia/Kuwait")!
+        let clock = entry.clock
         if [.lockScreen, .expanded, .alwaysOn].contains(surface) {
-            return AnyView(AcademicLiveCard(state: s, stale: entry.stale, surface: surface, now: academicGalleryNow, frozenAt: academicGalleryNow, timeZone: zone) {
+            let card = AcademicLiveCard(state: s, stale: entry.stale, surface: surface, now: clock, frozenAt: clock, timeZone: zone, celebrates: false) {
                 if !s.received { AcademicHideLabel(arabic: s.arabic) }
-            })
+            }
+            return entry.peak ? AnyView(card.environment(\.liveCelebrationPhase, .peak)) : AnyView(card)
         }
         if surface == .compact {
             return AnyView(HStack(spacing: 0) {
-                AcademicLiveCompactLeading(state: s, stale: entry.stale, now: academicGalleryNow)
+                AcademicLiveCompactLeading(state: s, stale: entry.stale, now: clock)
                 Spacer(minLength: 70)
-                AcademicLiveCompactTrailing(state: s, stale: entry.stale, now: academicGalleryNow, frozenAt: academicGalleryNow)
+                AcademicLiveCompactTrailing(state: s, stale: entry.stale, now: clock, frozenAt: clock)
             }.padding(.horizontal, 14))
         }
-        if surface == .minimal { return AnyView(AcademicLiveMinimal(state: s, stale: entry.stale, now: academicGalleryNow)) }
-        return AnyView(AcademicLiveCard(state: s, stale: entry.stale, surface: surface, now: academicGalleryNow, frozenAt: academicGalleryNow, timeZone: zone))
+        if surface == .minimal { return AnyView(AcademicLiveMinimal(state: s, stale: entry.stale, now: clock)) }
+        return AnyView(AcademicLiveCard(state: s, stale: entry.stale, surface: surface, now: clock, frozenAt: clock, timeZone: zone, celebrates: false))
     }
 }
 
@@ -180,7 +202,7 @@ final class AcademicLiveGalleryTests: XCTestCase {
         for entry in AcademicGalleryCatalog.entries {
             for english in [false, true] {
                 let state = entry.make(english)
-                let summary = AcademicLiveFace.summary(for: state, now: academicGalleryNow, stale: entry.stale, timeZone: TimeZone(identifier: "Asia/Kuwait")!)
+                let summary = AcademicLiveFace.summary(for: state, now: entry.clock, stale: entry.stale, timeZone: TimeZone(identifier: "Asia/Kuwait")!)
                 let words = [summary.hero, summary.title ?? "", summary.footnote ?? "", summary.compactValue, summary.chip ?? "", summary.spoken(english: english)].joined(separator: " | ")
                 XCTAssertNil(words.range(of: "(^|[^0-9])0:00", options: .regularExpression), "\(entry.id): \(words)")
                 for secret in ["A+", "درجة", "grade", "@", "KD"] { XCTAssertFalse(words.contains(secret), "\(entry.id): \(secret)") }

@@ -23,6 +23,33 @@ enum AcademicLiveColors {
     static let paper = Color(red: 246 / 255, green: 247 / 255, blue: 252 / 255)
 }
 
+/// Phase 10 (charter 4.4 and 4.6): what AcademicOS asks of the kit's celebration and seasons, and the two hard switches.
+///
+/// The switches are compile-time constants on purpose. The card is drawn by the widget extension, which shares no App Group with the
+/// app, so a per-person toggle in the app could not reach it; turning either off is a one-line revert of this constant.
+///
+/// What celebrates: ONLY a student's own hand-in, «تم التسليم» (`LiveCelebrationEnding.handedIn`), and only from a received card whose
+/// `receivedAt` is the server store's real hand-in time (never the phone's clock, never a card without one). The instructor's card never
+/// celebrates; neither does a deadline that passes, an exam, proctoring or a grade: nothing here knows or shows an outcome.
+/// Seasons: Ramadan only (the kit computes it on the device). AcademicOS holds no exam-period or competition dates in the live state
+/// (it carries a deadline, not an exam window), so none are injected and those two seasons never happen.
+enum AcademicLiveBeauty {
+    static let celebrationEnabled = true
+    static let seasonsEnabled = true
+    /// No exam or competition dates exist in the live state: nothing is injected.
+    static let seasonWindows = LiveSeasonWindows()
+
+    /// The kit's request for this card on this presentation (`slot` is "lock" or "expanded"), or nil when it must stay still.
+    static func celebration(for s: AcademicLiveState, stale: Bool, slot: String, enabled: Bool = celebrationEnabled) -> LiveCelebrationRequest? {
+        guard enabled, s.received, !s.isTeach, let at = s.receivedAt else { return nil }
+        let key = "academic.handed-in." + s.key + "." + String(Int(at.timeIntervalSince1970.rounded(.down)))
+        return LiveCelebrationRequest(ending: .handedIn, eventKey: key, finalAt: at, isOld: stale, slot: slot)
+    }
+
+    /// Where the card remembers what it already celebrated: the defaults of the process that draws it (the extension has its own).
+    static func store() -> LiveCalmStore { LiveCalmStore(prefix: "academic.live.celebration") }
+}
+
 /// The thing that keeps ticking by itself: the system's countdown to the moment.
 struct AcademicFaceTimer: Equatable {
     var since: Date
@@ -33,13 +60,15 @@ enum AcademicLiveFace {
     /// How close the moment is «near» (amber): the hour the server alerts for.
     static let near: TimeInterval = AcademicLiveRules.nearWithin
 
-    static func theme(for state: AcademicLiveState, dark: Bool) -> LiveTheme {
-        LiveTheme(accent: dark ? AcademicLiveColors.tint : AcademicLiveColors.indigo,
+    static func theme(for state: AcademicLiveState, dark: Bool, now: Date = Date(), timeZone: TimeZone = .current,
+                      seasons: Bool = AcademicLiveBeauty.seasonsEnabled) -> LiveTheme {
+        let base = LiveTheme(accent: dark ? AcademicLiveColors.tint : AcademicLiveColors.indigo,
                   symbol: state.received ? "checkmark.circle.fill" : (state.isTeach ? "person.2.fill" : "hourglass"),
                   progress: .timelineNow,
                   warm: dark ? AcademicLiveColors.amberNight : AcademicLiveColors.amberDay,
                   hot: dark ? AcademicLiveColors.redNight : AcademicLiveColors.redDay,
                   done: dark ? AcademicLiveColors.greenNight : AcademicLiveColors.greenDay)
+        return LiveSeasonedTheme(base, now: now, windows: AcademicLiveBeauty.seasonWindows, timeZone: timeZone, enabled: seasons)
     }
 
     /// The Lock Screen's ground: the app's deep indigo by night, a pale paper by day (and black on the Always-On display).
@@ -107,20 +136,33 @@ struct AcademicLiveCard<Accessory: View>: View {
     var now = Date()
     var frozenAt: Date? = nil
     var timeZone: TimeZone = .current
+    /// False in the gallery and tests that must not touch the celebration memory.
+    var celebrates = true
     let accessory: Accessory
     @Environment(\.colorScheme) private var scheme
 
     init(state: AcademicLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), frozenAt: Date? = nil,
-         timeZone: TimeZone = .current, @ViewBuilder accessory: () -> Accessory) {
+         timeZone: TimeZone = .current, celebrates: Bool = true, @ViewBuilder accessory: () -> Accessory) {
         self.state = state; self.stale = stale; self.surface = surface; self.now = now; self.frozenAt = frozenAt
-        self.timeZone = timeZone; self.accessory = accessory()
+        self.timeZone = timeZone; self.celebrates = celebrates; self.accessory = accessory()
+    }
+
+    /// The Lock Screen (also its Always-On look) and the expanded island each play the moment once; the small family, the compact and the
+    /// minimal island never do.
+    private var celebrationSlot: String? {
+        switch surface {
+        case .lockScreen, .alwaysOn: return "lock"
+        case .expanded: return "expanded"
+        default: return nil
+        }
     }
 
     var body: some View {
         let dark = scheme == .dark || surface.forcesDark
-        let theme = AcademicLiveFace.theme(for: state, dark: dark)
+        let theme = AcademicLiveFace.theme(for: state, dark: dark, now: now, timeZone: timeZone)
         let summary = AcademicLiveFace.summary(for: state, now: now, stale: stale, timeZone: timeZone)
-        Group {
+        let request = celebrationSlot.flatMap { AcademicLiveBeauty.celebration(for: state, stale: stale, slot: $0) }
+        let face = Group {
             if let timer = AcademicLiveFace.timer(for: state, now: now, stale: stale) {
                 AcademicTimedFace(summary: summary, theme: theme, surface: surface, timer: timer, english: !state.arabic,
                                   frozenAt: frozenAt, accessory: accessory.opacity(surface == .alwaysOn ? 0.55 : 1))
@@ -129,12 +171,15 @@ struct AcademicLiveCard<Accessory: View>: View {
             }
         }
         .liveCardLanguage(english: !state.arabic)
+        // The gallery and tests (`celebrates: false`) leave the phase to their caller; the shipped card always owns it.
+        if celebrates { face.liveCelebration(request, store: AcademicLiveBeauty.store()) } else { face }
     }
 }
 
 extension AcademicLiveCard where Accessory == EmptyView {
-    init(state: AcademicLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), frozenAt: Date? = nil, timeZone: TimeZone = .current) {
-        self.init(state: state, stale: stale, surface: surface, now: now, frozenAt: frozenAt, timeZone: timeZone) { EmptyView() }
+    init(state: AcademicLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), frozenAt: Date? = nil, timeZone: TimeZone = .current,
+         celebrates: Bool = true) {
+        self.init(state: state, stale: stale, surface: surface, now: now, frozenAt: frozenAt, timeZone: timeZone, celebrates: celebrates) { EmptyView() }
     }
 }
 
@@ -153,15 +198,16 @@ struct AcademicLiveCompactTrailing: View {
     var stale = false
     var now = Date()
     var frozenAt: Date? = nil
+    @Environment(\.liveRenderStyle) private var style
 
     var body: some View {
-        let theme = AcademicLiveFace.theme(for: state, dark: true)
+        let theme = AcademicLiveFace.theme(for: state, dark: true, now: now)
         let summary = AcademicLiveFace.summary(for: state, now: now, stale: stale)
         if stale {
-            Image(systemName: "clock.badge.exclamationmark").font(.system(size: 16, weight: .bold)).foregroundStyle(theme.color(.muted))
+            Image(systemName: "clock.badge.exclamationmark").font(.system(size: 16, weight: .bold)).foregroundStyle(style.color(theme.color(.muted), level: 0.6))
         } else if let timer = AcademicLiveFace.timer(for: state, now: now, stale: stale) {
             AcademicTimerText(since: timer.since, until: timer.until, frozenAt: frozenAt)
-                .font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(theme.color(summary.tone))
+                .font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(style.color(theme.color(summary.tone)))
                 .lineLimit(1).minimumScaleFactor(0.6).monospacedDigit().frame(maxWidth: 56)
         } else {
             LiveCompactTrailing(summary: summary, theme: theme)
@@ -223,11 +269,20 @@ struct AcademicTimedBody<Accessory: View>: View {
     let accessory: Accessory
 
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.liveRenderStyle) private var style
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
 
     private var dimmed: Bool { surface == .alwaysOn }
     private var s: CGFloat { min(unit, 1.6) }
-    private var tint: Color { dimmed ? theme.color(summary.tone).opacity(0.65) : theme.color(summary.tone) }
+    /// Tinted and clear (best effort): the plain text colour instead of a saturated tone; the state is still told by the words and the shape.
+    private var tint: Color { let c = style.color(theme.color(summary.tone)); return dimmed ? c.opacity(0.65) : c }
+    /// The season's colour on this surface, only in full colour (the kit's rule), nil without a season.
+    private var seasonColor: Color? {
+        guard let season = theme.season, style.isFullColor else { return nil }
+        let c = (dimmed || surface.forcesDark || scheme == .dark) ? season.dark.color : season.light.color
+        return dimmed ? c.opacity(0.65) : c
+    }
     private var primary: Color { dimmed ? Color.white.opacity(0.75) : (surface.forcesDark ? .white : .primary) }
     private var secondary: Color { dimmed ? Color.white.opacity(0.5) : (surface.forcesDark ? Color(white: 0.7) : .secondary) }
     private var track: Color { secondary.opacity(0.3) }
@@ -276,13 +331,18 @@ struct AcademicTimedBody<Accessory: View>: View {
         return VStack(alignment: .leading, spacing: 8 * scale) {
             HStack(alignment: .center, spacing: 12 * scale) {
                 Image(systemName: theme.symbol).font(.system(size: 20 * scale * s, weight: .semibold)).foregroundStyle(tint)
-                    .frame(width: 36 * scale * s, height: 36 * scale * s).background(Circle().fill(tint.opacity(dimmed ? 0.1 : 0.16)))
+                    .frame(width: 36 * scale * s, height: 36 * scale * s)
+                    .background(Circle().fill((seasonColor ?? tint).opacity(dimmed ? 0.1 : (seasonColor == nil ? 0.16 : 0.24))))
                 VStack(alignment: .leading, spacing: 2 * scale) {
                     if title, let t = summary.title { Text(verbatim: t).font(.system(size: 12 * text, weight: .medium)).foregroundStyle(secondary).lineLimit(surface == .stand ? 2 : 1).minimumScaleFactor(0.75) }
                     hero(size: heroSize)
                     if footnote, let f = summary.footnote { Text(verbatim: f).font(.system(size: 11 * text)).foregroundStyle(secondary).lineLimit(1).minimumScaleFactor(0.8) }
                 }
                 Spacer(minLength: 8 * scale)
+                if let season = theme.season {
+                    Image(systemName: season.symbol).font(.system(size: 13 * text, weight: .semibold))
+                        .foregroundStyle(seasonColor ?? secondary).accessibilityHidden(true)
+                }
                 if let chip = summary.chip {
                     Text(verbatim: chip).font(.system(size: 11 * text, weight: .semibold)).foregroundStyle(tint)
                         .padding(.horizontal, 8 * text).padding(.vertical, 3 * text).background(Capsule().fill(tint.opacity(0.16)))

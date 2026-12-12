@@ -48,22 +48,24 @@ private struct AcademicLiveLockCard: View {
 struct AcademicDeadlineLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AcademicLiveAttributes.self) { context in
-            AcademicLiveLockCard(state: context.state, stale: context.isStale)
+            LiveRenderStyleReader { AcademicLiveLockCard(state: context.state, stale: context.isStale) }
                 .widgetURL(AcademicLink.url("/app/calendar"))
         } dynamicIsland: { context in
             let s = context.state
             let stale = context.isStale
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
-                    AcademicLiveCard(state: s, stale: stale, surface: .expanded) { AcademicLiveActions(state: s) }
-                        .environment(\.colorScheme, .dark)
+                    LiveRenderStyleReader {
+                        AcademicLiveCard(state: s, stale: stale, surface: .expanded) { AcademicLiveActions(state: s) }
+                            .environment(\.colorScheme, .dark)
+                    }
                 }
             } compactLeading: {
-                AcademicLiveCompactLeading(state: s, stale: stale)
+                LiveRenderStyleReader { AcademicLiveCompactLeading(state: s, stale: stale) }
             } compactTrailing: {
-                AcademicLiveCompactTrailing(state: s, stale: stale)
+                LiveRenderStyleReader { AcademicLiveCompactTrailing(state: s, stale: stale) }
             } minimal: {
-                AcademicLiveMinimal(state: s, stale: stale)
+                LiveRenderStyleReader { AcademicLiveMinimal(state: s, stale: stale) }
             }
             .keylineTint(AcademicPalette.tint)
             .widgetURL(AcademicLink.url("/app/calendar"))

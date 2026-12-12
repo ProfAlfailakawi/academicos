@@ -26,7 +26,7 @@ record: the project, its submission and its grades are only read. No sound, no s
 * The app closed: the server starts it through the push-to-start token seven hours before the deadline, once per device and
   deadline (a ledger document `academicLiveStarts/<hash(device|deadline)>`, created with `create`, so a second instance fails
   with ALREADY_EXISTS). Registering a card, or hiding one, writes the same ledger entry, so a card is never started twice
-  and never started again after «سلّمت» or a swipe.
+  and never started again after «إخفاء» or a swipe.
 * A card the server started registers its update token with the device key (`/register-device`), which the server gave the
   install when it registered the start token. No page is needed.
 
@@ -35,7 +35,8 @@ record: the project, its submission and its grades are only read. No sound, no s
 * The deadline passes: «انتهى الموعد» for 15 minutes, then it goes.
 * The deadline is deleted or completed on the server: the card ends at once (the next wake-up reads the store; at most 15
   minutes later, or within seconds when the change went through this server).
-* «سلّمت» on the card: ends it on this device and unregisters its token. It marks nothing submitted.
+* «إخفاء» (Hide) on the card: ends it on this device and unregisters its token. It marks nothing submitted (it used to be
+  labelled «سلّمت», which promised a submission it never made).
 * Sign-out or another account: `AcademicLive.forget()` ends every card and removes the start token (queued, retried).
 
 ### Wake-ups (free tier)

@@ -100,7 +100,7 @@ struct OpenAcademicUploadIntent: AppIntent {
 #if canImport(ActivityKit) && os(iOS)
 import ActivityKit
 
-/// «سلّمت» inside the deadline Live Activity: ends the card now and keeps this deadline's card hidden (AcademicLiveDismissal).
+/// «إخفاء» inside the deadline Live Activity: ends the card now and keeps this deadline's card hidden (AcademicLiveDismissal).
 /// It hides the CARD only: it never marks anything submitted and touches no project, submission or grade.
 /// Runs in the app's process, in the background: the app does not open. The widget extension has no handler and does nothing.
 @available(iOS 17.0, *)

@@ -23,6 +23,8 @@ final class AcademicCompanion {
     /// The deadlines the screen last loaded, so the Live Activity can be re-judged whenever the app comes back to the front.
     private var liveUpcoming: [APUpcoming] = []
     private var liveEnglish = false
+    /// When `liveUpcoming` was read live from the server (nil: never, or only from the stored copy). See AcademicLiveFreshness.
+    private var liveLoadedAt: Date?
 
     /// Once, when the scene connects: categories for notification buttons, and Handoff follows the section on screen.
     func start() {
@@ -48,14 +50,16 @@ final class AcademicCompanion {
     // MARK: Live Activity (the next deadline, in its last hours)
 
     /// A new list of deadlines from the person's own screen.
-    func updateLive(upcoming: [APUpcoming], english: Bool) {
+    func updateLive(upcoming: [APUpcoming], english: Bool, fromCache: Bool = false) {
         liveUpcoming = upcoming; liveEnglish = english
+        liveLoadedAt = fromCache ? nil : Date()
         syncLive()
     }
 
     private func syncLive() {
         guard ShellModel.shared.signedIn else { AcademicLive.forget(); return }
-        AcademicLive.sync(upcoming: liveUpcoming, english: liveEnglish)
+        AcademicLive.sync(upcoming: liveUpcoming, english: liveEnglish,
+                          trusted: AcademicLiveFreshness.canWrite(loadedAt: liveLoadedAt, fromCache: false))
     }
 
     // MARK: A new reading
@@ -77,7 +81,7 @@ final class AcademicCompanion {
     func forget() {
         AcademicLiveDismissal.clear()
         lastBriefing = nil
-        liveUpcoming = []
+        liveUpcoming = []; liveLoadedAt = nil
         AcademicLive.forget()
         AcademicShared.clear()
         WidgetCenter.shared.reloadAllTimelines()

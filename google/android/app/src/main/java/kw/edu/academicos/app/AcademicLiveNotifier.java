@@ -90,7 +90,7 @@ final class AcademicLiveNotifier {
             if (!more.isEmpty()) b.setContentText(more);
             b.setShowWhen(true).setWhen(state.dueMs).setUsesChronometer(true).setChronometerCountDown(true)
                     .setTimeoutAfter(Math.max(1000, state.dueMs - nowMs))
-                    .addAction(0, arabic ? "سلّمت" : "Done", hide);
+                    .addAction(0, arabic ? "إخفاء" : "Hide", hide);
         }
         // Checked here as well as in canPost(): the permission may be withdrawn between the two.
         if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false;

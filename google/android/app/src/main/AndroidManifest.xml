@@ -38,7 +38,7 @@
 
         </activity>
 
-        <!-- «سلّمت» on the deadline card: hides this device's card only. -->
+        <!-- «إخفاء» on the deadline card: hides this device's card only. -->
         <receiver android:name=".AcademicLiveHideReceiver" android:exported="false" />
 
         <provider

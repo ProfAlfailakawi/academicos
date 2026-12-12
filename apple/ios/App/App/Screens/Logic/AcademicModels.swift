@@ -548,10 +548,16 @@ struct APNoticeFeed: Codable, Equatable {
     var records: [APNotificationRecord]
     var risks: [APRisk]
     var upcoming: [APUpcoming]
+    /// False when the dashboard call failed and `upcoming` is empty only for that reason; nil in a copy stored before this field.
+    var dashboardOK: Bool?
 
-    init(records: [APNotificationRecord] = [], risks: [APRisk] = [], upcoming: [APUpcoming] = []) {
-        self.records = records; self.risks = risks; self.upcoming = upcoming
+    init(records: [APNotificationRecord] = [], risks: [APRisk] = [], upcoming: [APUpcoming] = [], dashboardOK: Bool? = nil) {
+        self.records = records; self.risks = risks; self.upcoming = upcoming; self.dashboardOK = dashboardOK
     }
+
+    /// May the Live Activity trust `upcoming`? Not from a stored copy, and not when the dashboard call failed (an empty list
+    /// there would end a card the server started).
+    func isLiveReading(stale: Bool) -> Bool { !stale && dashboardOK != false }
 
     static func records(from o: [String: Any]) -> [APNotificationRecord] { APJSON.rows(o, "notifications").compactMap(APNotificationRecord.init(json:)) }
 

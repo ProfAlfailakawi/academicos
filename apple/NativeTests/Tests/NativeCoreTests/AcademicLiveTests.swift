@@ -118,6 +118,27 @@ final class AcademicLiveTests: XCTestCase {
         XCTAssertEqual(phone, byName["defense-arabic"])
     }
 
+    /// A stored copy, a list read long ago, or none yet (launch) must not start, update or end a card the server already moved on.
+    func testOnlyARecentLiveReadingMayWriteOverTheCard() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(AcademicLiveFreshness.canWrite(loadedAt: now.addingTimeInterval(-30), fromCache: false, now: now))
+        XCTAssertTrue(AcademicLiveFreshness.canWrite(loadedAt: now.addingTimeInterval(-AcademicLiveFreshness.maxAge), fromCache: false, now: now))
+        XCTAssertFalse(AcademicLiveFreshness.canWrite(loadedAt: now.addingTimeInterval(-AcademicLiveFreshness.maxAge - 1), fromCache: false, now: now))
+        XCTAssertFalse(AcademicLiveFreshness.canWrite(loadedAt: now.addingTimeInterval(-30), fromCache: true, now: now), "a stored copy")
+        XCTAssertFalse(AcademicLiveFreshness.canWrite(loadedAt: nil, fromCache: false, now: now), "nothing read yet")
+        XCTAssertFalse(AcademicLiveFreshness.canWrite(loadedAt: now.addingTimeInterval(3600), fromCache: false, now: now), "a clock that went back")
+    }
+
+    func testAFailedDashboardCallIsNotALiveReading() throws {
+        let ok = APNoticeFeed(upcoming: [], dashboardOK: true), failed = APNoticeFeed(upcoming: [], dashboardOK: false)
+        XCTAssertTrue(ok.isLiveReading(stale: false))
+        XCTAssertFalse(failed.isLiveReading(stale: false), "an empty list only because the call failed must not end the card")
+        XCTAssertFalse(ok.isLiveReading(stale: true))
+        // A feed stored before the field existed still decodes.
+        let old = Data(#"{"records":[],"risks":[],"upcoming":[]}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(APNoticeFeed.self, from: old).dashboardOK)
+    }
+
     func testHidingTheCardOnlyRemembersTheDeadline() {
         let due = Date(timeIntervalSince1970: 1_800_000_000)
         let state = AcademicLiveState(due: due, hasTime: true, others: 0, arabic: true)

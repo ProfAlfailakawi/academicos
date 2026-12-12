@@ -60,6 +60,19 @@ enum AcademicLiveRules {
     static let cardKey = "academic.next-deadline"
 }
 
+/// A list of deadlines read from the person's own screen may only start, update or end the card while it is a recent, live
+/// reading. A stored copy (offline) or a list read long ago (or none yet, as at launch) can be older than what the server
+/// already did to the card (started it, ended it because the deadline was deleted, said «received»), and would write over it.
+enum AcademicLiveFreshness {
+    /// Inside the server's own 15-minute check.
+    static let maxAge: TimeInterval = 10 * 60
+    static func canWrite(loadedAt: Date?, fromCache: Bool, now: Date = Date()) -> Bool {
+        guard !fromCache, let loadedAt else { return false }
+        let age = now.timeIntervalSince(loadedAt)
+        return age >= -60 && age <= maxAge
+    }
+}
+
 /// The words for the kinds a person can choose. Anything else is dropped, so a title can never ride in this field.
 enum AcademicLiveKind {
     static let all = ["assignment", "project", "defense"]
@@ -117,7 +130,7 @@ struct AcademicLiveAttributes: ActivityAttributes {
     typealias ContentState = AcademicLiveState
 }
 
-/// «سلّمت» on the card runs in the app's process; the widget extension has no handler and does nothing.
+/// «إخفاء» on the card runs in the app's process; the widget extension has no handler and does nothing.
 enum AcademicLiveHideHook {
     nonisolated(unsafe) static var handler: (@Sendable () async -> Void)?
 }

@@ -83,16 +83,16 @@ test("plan: submitted ends the card with «received», a passed deadline lingers
   assert.equal(planLive(a.key, [{ ...a, receivedAtMs: NOW - 3600_000 }], true, NOW)!.dismissAtS, Math.floor(NOW / 1000));
 });
 
-test("decide: the same state is never pushed twice; a moved deadline or an end is priority 10, a changed count 5", () => {
+test("decide: the same state is never pushed twice, and nothing but the one alert is priority 10", () => {
   const a = at("2026-12-06T14:00:00Z");
   const first = planLive("", [a], true, NOW)!;
   const d1 = decideLive({}, first, null)!;
-  assert.equal(d1.priority, 10);
+  assert.equal(d1.priority, 5, "a first state, a moved deadline, an end: silent and not urgent");
   assert.equal(decideLive({ lastPushHash: d1.hash }, first, first.state.due), null);
   const more = planLive("", [a, at("2026-12-07T10:00:00Z")], true, NOW)!;
   assert.equal(decideLive({ lastPushHash: d1.hash }, more, first.state.due)!.priority, 5);
   const moved = planLive("", [at("2026-12-06T15:00:00Z")], true, NOW)!;
-  assert.equal(decideLive({ lastPushHash: d1.hash }, moved, first.state.due)!.priority, 10);
+  assert.equal(decideLive({ lastPushHash: d1.hash }, moved, first.state.due)!.priority, 5);
 });
 
 test("aps: dates in 2001 seconds, stale-date is the deadline, start names the attributes, nothing identifying", () => {
@@ -102,12 +102,14 @@ test("aps: dates in 2001 seconds, stale-date is the deadline, start names the at
   assert.equal(start.event, "start"); assert.equal(start["attributes-type"], "AcademicLiveAttributes");
   assert.equal(start["stale-date"], a.dueMs / 1000);
   assert.equal(start["input-push-token"], 1);
-  assert.equal(start.alert, undefined, "no alert, nothing spoken");
+  assert.deepEqual(Object.keys(start.alert as object).sort(), ["body", "title"], "the alert key stays on a start, with words and no sound");
+  assert.equal((start.alert as any).sound, undefined);
+  assert.equal(liveActivityAps("update", state, { now: NOW }).alert, undefined, "an ordinary update carries no alert");
   const end = liveActivityAps("end", { ...state, received: true }, { now: NOW, dismissAtS: 5 });
   assert.equal(end["dismissal-date"], 5);
   const text = JSON.stringify([start, end, state]);
   assert.equal(text.includes(TITLE), false);
-  assert.deepEqual(Object.keys(state).sort(), ["arabic", "due", "hasTime", "kind", "others", "received"]);
+  assert.deepEqual(Object.keys(state).sort(), ["arabic", "done", "due", "hasTime", "kind", "moment", "others", "received", "total", "waiting"]);
 });
 
 test("wakes: start when the window opens, end at the deadline, a heartbeat while a card is up; never past 29 days", () => {
@@ -240,7 +242,7 @@ test("register books a heartbeat and the end; an unchanged card is not pushed; a
   assert.equal(h.pushes.length, 1, "unchanged: nothing");
   h.state.projects = [project({ deadlines: { final: "2026-12-06T15:00:00.000Z", milestones: [] } })];
   await h.live.reconcileUser("u1");
-  assert.equal(h.pushes.length, 2); assert.equal(h.pushes[1].aps.event, "update"); assert.equal(h.pushes[1].priority, 10);
+  assert.equal(h.pushes.length, 2); assert.equal(h.pushes[1].aps.event, "update"); assert.equal(h.pushes[1].priority, 5);
   assert.equal(JSON.stringify(h.pushes).includes(TITLE), false);
 });
 
@@ -354,6 +356,9 @@ test("contract: the states the server builds, written for the app's own decoder 
     { name: "defense-arabic", state: liveState(a, 0, true) },
     { name: "date-only-no-kind", state: liveState(b, 2, true) },
     { name: "received", state: liveState({ ...a, kind: "project" }, 0, true, true) },
+    { name: "deadline-with-readiness-and-chip", state: liveState({ ...a, kind: "project", done: 3, total: 5 }, 1, true, false, 1) },
+    { name: "teach-individual", state: liveState({ ...at("2026-12-06T14:00:00Z"), moment: "teach", key: "t" + momentKey(Date.parse("2026-12-06T14:00:00Z")), done: 12, total: 40 }, 0, true) },
+    { name: "teach-group-count-only-english", state: liveState({ ...at("2026-12-06T14:00:00Z"), moment: "teach", key: "t" + momentKey(Date.parse("2026-12-06T14:00:00Z")), done: 5, total: null }, 1, false) },
   ];
   // The file is committed and COMPARED: a server change that alters a state fails here until the file is regenerated on
   // purpose (UPDATE_LIVE_CONTRACT=1 npm run test:live) and the app's decoder test has been read against the new one.
@@ -367,7 +372,7 @@ test("contract: the states the server builds, written for the app's own decoder 
   assert.equal(existsSync(file), true, "apple/NativeTests/.../academic-live-contract.json must be committed");
   assert.equal(readFileSync(file, "utf8"), next, "the server's states differ from the committed contract file: run with UPDATE_LIVE_CONTRACT=1 and review the diff");
   // The legacy shape (no kind, no received) must also stay decodable: written as a case the app test reads.
-  assert.equal(cases.every((c) => Object.keys(c.state).length === 6), true);
+  assert.equal(cases.every((c) => Object.keys(c.state).length === 10), true);
 });
 
 // MARK: - submission type (store) and the wake route over HTTP

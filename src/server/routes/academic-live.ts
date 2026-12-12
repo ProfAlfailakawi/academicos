@@ -95,6 +95,19 @@ export function registerAcademicLiveOpenRoutes(app: Express, deps: Deps) {
     }
   });
 
+  // The person's card choices (a kind off, quiet hours, the alert switch) from a phone whose page is not open: same proof.
+  app.post("/api/academic-live/settings-device", open, small, async (req, res) => {
+    try {
+      const who = await deps.live.authorizeDevice(req.body?.deviceId, req.body?.deviceKey);
+      if (!who) return void res.status(401).json({ ok: false, error: "Unknown device" });
+      await deps.live.saveSettings(who, req.body);
+      res.json({ ok: true });
+    } catch (error) {
+      const f = failure(error);
+      res.status(f.status).json(f.body);
+    }
+  });
+
   // An activity token from a phone whose page is not open (a card the server started): proved by the device key.
   app.post("/api/academic-live/register-device", open, small, async (req, res) => {
     try {
@@ -120,6 +133,16 @@ export function registerAcademicLiveSessionRoutes(app: Express, deps: Deps) {
     try {
       const a = req.actor!;
       await deps.live.registerActivity({ userId: a.userId, tenantId: a.tenantId }, req.body);
+      res.json({ ok: true });
+    } catch (error) {
+      const f = failure(error);
+      res.status(f.status).json(f.body);
+    }
+  });
+  app.post("/api/academic-live/settings", limit, deps.authenticate, guard as RequestHandler, async (req: AuthenticatedRequest, res) => {
+    try {
+      const a = req.actor!;
+      await deps.live.saveSettings({ userId: a.userId, tenantId: a.tenantId }, req.body);
       res.json({ ok: true });
     } catch (error) {
       const f = failure(error);

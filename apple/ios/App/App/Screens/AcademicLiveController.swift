@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -37,60 +40,89 @@ enum AcademicLive {
         guard #available(iOS 16.2, *) else { return }
         AcademicLiveHideHook.handler = { await AcademicLive.hide() }
         host.kit.start()
+        postSettings()
         #endif
     }
 
-    /// The deadlines the person's own screen holds. Starts, updates or ends the card to match; the server does the same when
-    /// the app is closed.
-    /// `trusted` is false when `upcoming` is a stored copy or was read long ago (AcademicLiveFreshness): the server may have
-    /// started, updated or ended the card since, so such a list never starts, updates or ends it.
-    static func sync(upcoming: [APUpcoming], english: Bool, now: Date = Date(), trusted: Bool = true) {
+    /// The moments the person's own screen holds (deadlines as a student, assignments as an instructor). The kit's priority engine
+    /// picks the one card; the other is a chip. Starts, updates or ends the card to match; the server does the same when the app is
+    /// closed.
+    /// `trusted` is false when the lists are a stored copy or were read long ago (AcademicLiveFreshness): the server may have
+    /// started, updated or ended the card since, so such a list never starts, updates or ends it. `readAge` is how long ago the
+    /// lists were read: an older reading never writes its counts over a card's own (AcademicLiveCounts).
+    static func sync(upcoming: [APUpcoming], teaching: [APTeaching] = [], english: Bool, now: Date = Date(), trusted: Bool = true, readAge: TimeInterval = 0) {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
         let kit = host.kit
         guard kit.enabled else { kit.endAll(); return }
         guard trusted else { return }
         defaults.set(english, forKey: Key.english)
-        let state = AcademicLiveBuild.state(upcoming: upcoming, english: english, now: now)
-        // The person hid or swiped this deadline's card: not started again for the same deadline.
-        let hidden = defaults.string(forKey: Key.hidden)
-        let decision = AcademicLiveDismissal.decide(state, hidden: hidden)
-        if decision.hidden != hidden {
-            if let value = decision.hidden { defaults.set(value, forKey: Key.hidden) } else { defaults.removeObject(forKey: Key.hidden) }
-        }
+        let calm = AcademicCalm.settings, memory = AcademicCalm.hideMemory
+        Task { await AcademicCalm.askIfPending() }
+        let states = AcademicLiveBuild.states(upcoming: upcoming, teaching: teaching, english: english, now: now)
+        // The kit's engine: what the person hid, switched off or stopped never competes. The sooner moment is the card.
+        let pick = AcademicCardRules.pick(states, hide: memory, settings: calm)
         // Handed in: a card following that deadline says «received» for a while, then goes.
         let handedIn = AcademicLiveBuild.received(upcoming: upcoming, english: english, now: now)
         var finishing: Set<String> = []
         for card in kit.activities where card.activityState == .active || card.activityState == .stale {
-            if let done = handedIn.first(where: { AcademicLiveDismissal.token($0.due) == AcademicLiveDismissal.token(card.content.state.due) }), !card.content.state.received {
+            let was = card.content.state
+            if !was.isTeach, !was.received, let done = handedIn.first(where: { $0.key == was.key }) {
                 kit.end(card, final: done, linger: AcademicLiveRules.linger)
                 finishing.insert(card.id)
-            } else if card.content.state.received {
+            } else if was.received {
                 finishing.insert(card.id)   // already saying «received»: left to go by itself
             }
         }
         // A card that is saying «received» is not touched again, and no new one starts over it.
         let live = kit.cards().filter { !finishing.contains($0.id) }
-        let wanted: String? = decision.show && state != nil ? AcademicLiveRules.cardKey : nil
-        let plan = LiveReconcile.plan(live, desired: wanted)
+        let plan = LiveReconcile.plan(live, picking: pick)
         for id in plan.forget { kit.unregister(id) }
         for id in plan.end {
             guard let card = kit.activity(id) else { continue }
             let was = card.content.state
-            // The deadline passed: the card says so for a few minutes. Otherwise (deleted, moved away, hidden) it goes now.
+            // The moment passed: the card says so for a few minutes. Otherwise (deleted, moved away, hidden, switched off) it goes now.
             let left = was.due.addingTimeInterval(AcademicLiveRules.linger).timeIntervalSince(now)
             if was.due <= now, !was.received, left > 0 { kit.end(card, final: was, linger: left) } else { kit.end(card) }
         }
-        if let state, wanted != nil, finishing.isEmpty {
+        if let primary = pick.primary, finishing.isEmpty,
+           var state = states.first(where: { AcademicCardRules.candidate($0).key == primary.key }) {
+            state.waiting = pick.othersCount
+            let current = kit.activity(plan.keep)
+            state = AcademicLiveCounts.merge(listed: state, current: current?.content.state, readAge: readAge)
             let content = ActivityContent(state: state, staleDate: state.due, relevanceScore: 80)
-            defaults.set(AcademicLiveDismissal.token(state.due), forKey: Key.lastDue)
-            if let current = kit.activity(plan.keep) {
+            defaults.set(state.key, forKey: Key.lastDue)
+            if let current {
                 if current.content.state != state { kit.update(current, content: content) }
             } else {
-                kit.request(AcademicLiveAttributes(), content: content)
+                kit.request(AcademicLiveAttributes(kind: state.moment), content: content)
             }
+            AcademicCalm.seen(state)
         }
         kit.refreshStartRegistration()
+        #endif
+    }
+
+    /// The control screen changed a switch (or the person answered «stop»): the server hears it, and a card of a kind that is now off
+    /// leaves at once. The next reading brings back what is wanted.
+    static func settingsChanged() {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { return }
+        let off = Set(AcademicCardRules.kindsOff(hide: AcademicCalm.hideMemory, settings: AcademicCalm.settings))
+        for card in host.kit.activities where off.contains(AcademicCardRules.kind(of: card.content.state)) { host.kit.end(card) }
+        postSettings()
+        host.kit.refreshStartRegistration()
+        AcademicCompanion.shared.resyncLive()
+        #endif
+    }
+
+    /// The choices reach the server again (a change made offline, a new time zone); the server writes nothing when they are the same.
+    static func postSettings() {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *), signedIn || storedDeviceKey != nil else { return }
+        var body = AcademicCalm.wireBody()
+        body["deviceId"] = deviceID
+        Task { _ = await LiveTransport(baseURL: AcademicConfig.baseURL, send: AcademicLiveSend.send).post("/api/academic-live/settings", body) }
         #endif
     }
 
@@ -101,23 +133,29 @@ enum AcademicLive {
         host.kit.endAll()
         host.kit.removeStartRegistration(extra: ["deviceId": deviceID])
         for key in [Key.hidden, Key.lastDue, Key.deviceKey] { defaults.removeObject(forKey: key) }
+        AcademicCalm.forgetPerson()
         #endif
     }
 
-    /// The card's «إخفاء» button: ends this deadline's card on this device and unregisters its token, and keeps it from being
-    /// started again. It changes nothing about the project, its submission or any grade. Waits for the server, since the app
-    /// may be running only for this.
+    /// The card's «إخفاء» button: ends this card on this device and unregisters its token, remembers the moment (a third hide of a
+    /// kind asks once), and keeps it from being started again. It changes nothing about the project, its submission or any grade.
+    /// Waits for the server, since the app may be running only for this.
     static func hide() async {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
         let kit = host.kit
         var waits: [Task<Void, Never>] = []
+        var hidden: [(kind: String, key: String)] = []
         for card in kit.activities {
-            defaults.set(AcademicLiveDismissal.token(card.content.state.due), forKey: Key.hidden)
+            let state = card.content.state
+            defaults.set(state.key, forKey: Key.hidden)
+            hidden.append((AcademicCardRules.kind(of: state), state.key))
             if let wait = kit.end(card) { waits.append(wait) }
         }
         for wait in waits { await wait.value }
+        for h in hidden { AcademicCalm.hide(kind: h.kind, key: h.key) }
         kit.refreshStartRegistration()
+        await AcademicCalm.askIfPending()
         #endif
     }
 
@@ -130,7 +168,13 @@ enum AcademicLive {
         get { defaults.string(forKey: Key.deviceKey) }
         set { if let newValue { defaults.set(newValue, forKey: Key.deviceKey) } }
     }
-    fileprivate static func swiped() { if let due = lastDue { defaults.set(due, forKey: Key.hidden) } }
+    /// A swipe is a hide of this card's moment, the same as the button: remembered, counted, and the third one asks.
+    fileprivate static func swiped(cardKey: String) {
+        let kind = AcademicCardRules.kind(forCardKey: cardKey)
+        if let key = AcademicCalm.book.lastKey(kind: kind) { defaults.set(key, forKey: Key.hidden) }
+        AcademicCalm.hide(kind: kind, key: nil)
+        Task { await AcademicCalm.askIfPending() }
+    }
     #endif
 }
 
@@ -148,13 +192,16 @@ final class AcademicLiveHost: LiveHost {
                          prefix: "academic.live"),
         transport: LiveTransport(baseURL: AcademicConfig.baseURL, send: AcademicLiveSend.send))
 
-    func liveKey(_ attributes: AcademicLiveAttributes) -> String { AcademicLiveRules.cardKey }
+    func liveKey(_ attributes: AcademicLiveAttributes) -> String {
+        AcademicCardRules.cardKey(kind: attributes.kind == AcademicLiveMoment.teach ? AcademicCardKinds.teach : AcademicCardKinds.deadline)
+    }
 
     func registration(_ activity: Activity<AcademicLiveAttributes>, token: String) -> [String: String]? {
         guard AcademicLive.signedIn || AcademicLive.storedDeviceKey != nil else { return nil }
         let s = activity.content.state
         return ["activityId": activity.id, "token": token, "deviceId": AcademicLive.deviceID, "arabic": s.arabic ? "true" : "false",
-                "due": AcademicLiveDismissal.token(s.due), "tzOffset": String(TimeZone.current.secondsFromGMT(for: s.due))]
+                "due": s.key, "tzOffset": String(TimeZone.current.secondsFromGMT(for: s.due))]
+            .merging(AcademicCalm.wireBody()) { a, _ in a }
     }
 
     func startRegistration(token: String) -> [String: String]? {
@@ -165,10 +212,10 @@ final class AcademicLiveHost: LiveHost {
         if let key = AcademicLive.storedDeviceKey { body["deviceKey"] = key }
         // A deadline the person hid is already handled on this device: the server does not start it again.
         if let due = AcademicLive.hiddenDue { body["due"] = due }
-        return body
+        return body.merging(AcademicCalm.wireBody()) { a, _ in a }
     }
 
-    func dismissedByPerson(key: String) { AcademicLive.swiped() }
+    func dismissedByPerson(key: String) { AcademicLive.swiped(cardKey: key) }
 }
 
 /// The native requests of the card. Registering a token and the start token go through the signed-in page (its token and
@@ -185,6 +232,17 @@ enum AcademicLiveSend {
             await MainActor.run { AcademicLive.storedDeviceKey = key }
         }
         // No page to speak through: the device key stands in for the person's session.
+        if first.status == nil, path.hasSuffix("/settings"), let key = await MainActor.run(body: { AcademicLive.storedDeviceKey }),
+           var body = (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }),
+           let url = URL(string: "/api/academic-live/settings-device", relativeTo: request.url) {
+            body["deviceKey"] = key
+            var direct = URLRequest(url: url.absoluteURL, timeoutInterval: 20)
+            direct.httpMethod = "POST"
+            direct.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            direct.setValue("1", forHTTPHeaderField: "X-Kit-Direct")
+            direct.httpBody = try? JSONSerialization.data(withJSONObject: body)
+            return await fetch(direct).status
+        }
         if first.status == nil, path.hasSuffix("/register"), let key = await MainActor.run(body: { AcademicLive.storedDeviceKey }),
            var body = (request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }),
            let url = URL(string: "/api/academic-live/register-device", relativeTo: request.url) {
@@ -215,3 +273,55 @@ enum AcademicLiveSend {
     }
 }
 #endif
+
+// MARK: - What the calm charter remembers on this phone
+
+/// The person's switches, the hidden moments, the counters, and one question waiting to be asked: small JSON in UserDefaults (the
+/// kit's `LiveCalmStore`). Nothing leaves the phone except the choices the server needs to keep a sound away from a quiet hour and
+/// to honour a kind switched off when the app is closed (`quiet`, `tz`, `alerts`, `off`).
+@MainActor
+enum AcademicCalm {
+    static let book = AcademicCalmBook(store: LiveCalmStore(prefix: "academic.live"))
+    static var settings: LiveCalmSettings {
+        get { book.settings }
+        set { book.settings = newValue }
+    }
+    static var hideMemory: LiveHideMemory { book.hideMemory }
+
+    static func wireBody() -> [String: String] { AcademicCardRules.wire(settings, hide: hideMemory) }
+    static func seen(_ state: AcademicLiveState) { book.seen(state) }
+    static func hide(kind: String, key: String?) { book.hide(kind: kind, key: key) }
+    static func record(_ event: LiveMetrics.Event, kind: String) { book.record(event, kind: kind) }
+
+    /// Signed out or another account: what the last person hid is not this person's. The switches are the device's own and stay.
+    static func forgetPerson() {
+        book.hideMemory = LiveHideMemory()
+        book.askPendingKind = nil
+    }
+
+    #if canImport(UIKit)
+    /// The one question, once ever per kind. Only with the app in front (a hide from the Lock Screen waits for the next time it opens).
+    static func askIfPending() async {
+        guard let kind = book.askPendingKind, UIApplication.shared.applicationState == .active, let top = topController() else { return }
+        book.askPendingKind = nil
+        let q = AcademicCardWords.stopQuestion(kind: kind, english: UserDefaults.standard.bool(forKey: "academic.live.english"))
+        let stop: Bool = await withCheckedContinuation { cont in
+            let alert = UIAlertController(title: nil, message: q.text, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: q.keep, style: .cancel) { _ in cont.resume(returning: false) })
+            alert.addAction(UIAlertAction(title: q.stop, style: .destructive) { _ in cont.resume(returning: true) })
+            top.present(alert, animated: true)
+        }
+        book.answer(kind: kind, stop: stop)
+        if stop { AcademicLive.settingsChanged() }
+    }
+
+    private static func topController() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        var top = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        return top
+    }
+    #else
+    static func askIfPending() async {}
+    #endif
+}

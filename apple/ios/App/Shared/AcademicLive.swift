@@ -23,14 +23,26 @@ struct AcademicLiveState: Codable, Hashable {
     var kind: String? = nil
     /// The person handed it in: the card says so for a few minutes, then goes.
     var received: Bool = false
+    /// Which card this is: `deadline` (a student's, the default when absent) or `teach` (an instructor's assignment moment).
+    var moment: String? = nil
+    /// Counts only. A deadline: deliverables ready of all. An instructor's: submissions in of the class (`total` nil for a group
+    /// assignment, where a class total would be untrue).
+    var done: Int? = nil
+    var total: Int? = nil
+    /// Other moments waiting behind this card: the «و1 غيرها» chip.
+    var waiting: Int = 0
 
-    init(due: Date, hasTime: Bool, others: Int, arabic: Bool, kind: String? = nil, received: Bool = false) {
+    init(due: Date, hasTime: Bool, others: Int, arabic: Bool, kind: String? = nil, received: Bool = false,
+         moment: String? = nil, done: Int? = nil, total: Int? = nil, waiting: Int = 0) {
         self.due = due; self.hasTime = hasTime; self.others = others; self.arabic = arabic
         self.kind = AcademicLiveKind.known(kind); self.received = received
+        self.moment = AcademicLiveMoment.known(moment); self.done = done.map { max(0, $0) }; self.total = total.map { max(0, $0) }
+        self.waiting = max(0, waiting)
     }
 
-    // A state pushed by an older server (no `kind`, no `received`) must still decode: a card that fails to decode vanishes.
-    private enum CodingKeys: String, CodingKey { case due, hasTime, others, arabic, kind, received }
+    // A state pushed by an older server (none of the newer keys) must still decode: a card that fails to decode vanishes.
+    // The newer keys are all optional or defaulted, so an old card also survives an app update.
+    private enum CodingKeys: String, CodingKey { case due, hasTime, others, arabic, kind, received, moment, done, total, waiting }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         due = try c.decode(Date.self, forKey: .due)
@@ -39,7 +51,16 @@ struct AcademicLiveState: Codable, Hashable {
         arabic = (try? c.decodeIfPresent(Bool.self, forKey: .arabic)) ?? true
         kind = AcademicLiveKind.known(try? c.decodeIfPresent(String.self, forKey: .kind))
         received = (try? c.decodeIfPresent(Bool.self, forKey: .received)) ?? false
+        moment = AcademicLiveMoment.known(try? c.decodeIfPresent(String.self, forKey: .moment))
+        done = (try? c.decodeIfPresent(Int.self, forKey: .done)).map { max(0, $0) }
+        total = (try? c.decodeIfPresent(Int.self, forKey: .total)).map { max(0, $0) }
+        waiting = max(0, (try? c.decodeIfPresent(Int.self, forKey: .waiting)) ?? 0)
     }
+
+    /// The instructor's card.
+    var isTeach: Bool { moment == AcademicLiveMoment.teach }
+    /// The moment's key (the second it falls on, «t» first for an instructor's): what the server follows and the phone hides.
+    var key: String { AcademicLiveMoment.key(due: due, teach: isTeach) }
 
     /// The share of the countdown window already spent, 0...1 (for the bar).
     func spent(now: Date = Date(), window: TimeInterval = AcademicLiveRules.window) -> Double {
@@ -47,6 +68,15 @@ struct AcademicLiveState: Codable, Hashable {
         guard left > 0 else { return 1 }
         return min(max(1 - left / window, 0), 1)
     }
+}
+
+/// The two moments a card can be about. Anything else is dropped, so nothing but these two words can ride in that field.
+enum AcademicLiveMoment {
+    static let deadline = "deadline"
+    static let teach = "teach"
+    static func known(_ raw: String?) -> String? { raw == teach ? teach : (raw == deadline ? deadline : nil) }
+    /// The key of a moment: seconds since 1970 of the second it falls on, «t» first for an instructor's.
+    static func key(due: Date, teach: Bool) -> String { (teach ? "t" : "") + String(Int(due.timeIntervalSince1970.rounded(.down))) }
 }
 
 enum AcademicLiveRules {
@@ -91,6 +121,7 @@ enum AcademicLiveKind {
 enum AcademicLiveWords {
     static func title(_ s: AcademicLiveState) -> String {
         if s.received { return s.arabic ? "تم الاستلام" : "Received" }
+        if s.isTeach { return s.arabic ? "موعد تسليم طلابك" : "Your students' deadline" }
         return AcademicLiveKind.label(s.kind, arabic: s.arabic) ?? (s.arabic ? "موعد تسليم" : "Deadline")
     }
     static func ended(_ ar: Bool) -> String { ar ? "انتهى الموعد" : "Deadline passed" }
@@ -104,6 +135,16 @@ enum AcademicLiveWords {
             }
         }
         return n == 1 ? "1 more this week" : "\(n) more this week"
+    }
+    /// Counts, and only counts: «3 من 5 جاهزة» / «12 من 40 سلّموا». A group assignment (no class total) says how many came in.
+    static func counts(_ s: AcademicLiveState) -> String? {
+        guard let done = s.done else { return nil }
+        if s.isTeach {
+            guard let total = s.total, total > 0 else { return s.arabic ? "\(done) تسليمًا" : "\(done) submitted" }
+            return s.arabic ? "\(done) من \(max(total, done)) سلّموا" : "\(done) of \(max(total, done)) in"
+        }
+        guard let total = s.total, total > 0 else { return nil }
+        return s.arabic ? "\(min(done, total)) من \(total) جاهزة" : "\(min(done, total)) of \(total) ready"
     }
     static func when(_ s: AcademicLiveState) -> String { s.arabic ? (s.hasTime ? "الموعد" : "نهاية اليوم") : (s.hasTime ? "Due at" : "End of day") }
 
@@ -119,7 +160,9 @@ enum AcademicLiveWords {
             if ar { parts.append("متبقّي " + [h > 0 ? "\(h) ساعة" : nil, m > 0 ? "\(m) دقيقة" : nil].compactMap { $0 }.joined(separator: " و")) }
             else { parts.append("Time left " + [h > 0 ? "\(h) h" : nil, m > 0 ? "\(m) min" : nil].compactMap { $0 }.joined(separator: " ")) }
         }
+        if let c = counts(s) { parts.append(c) }
         if s.others > 0 { parts.append(others(s.others, ar)) }
+        if s.waiting > 0 { parts.append(ar ? "و\(s.waiting) غيرها" : "+\(s.waiting) more") }
         return parts.joined(separator: ar ? "، " : ". ")
     }
 }
@@ -128,6 +171,9 @@ enum AcademicLiveWords {
 @available(iOS 16.1, *)
 struct AcademicLiveAttributes: ActivityAttributes {
     typealias ContentState = AcademicLiveState
+    /// `teach` for an instructor's card; nil (absent in older cards and in a student's start) is the deadline card. Names the card's key.
+    var kind: String? = nil
+    init(kind: String? = nil) { self.kind = kind == AcademicLiveMoment.teach ? kind : nil }
 }
 
 /// «إخفاء» on the card runs in the app's process; the widget extension has no handler and does nothing.

@@ -316,7 +316,8 @@ export function liveActivityAps(
   }
   if (event === "start") {
     aps["attributes-type"] = "AcademicLiveAttributes";
-    aps.attributes = {};
+    // An instructor's card says so in its attributes: the phone keys its one card per kind by it. A student's is unchanged ({}).
+    aps.attributes = state.moment === "teach" ? { kind: "teach" } : {};
     // iOS 18+: the system then hands the app an update token for the card it started.
     if (options.pushToken !== false) aps["input-push-token"] = 1;
   }

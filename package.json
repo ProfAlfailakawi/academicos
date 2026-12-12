@@ -38,7 +38,7 @@
     "test:security": "tsx --test tests/security-regressions.test.ts src/server/direct-host-guard.test.ts",
     "test:billing": "tsx --test tests/lemonsqueezy.test.ts",
     "test:push": "tsx --test tests/native-push.test.ts tests/native-haptics.test.ts",
-    "test:live": "tsx --test tests/academic-live.test.ts",
+    "test:live": "tsx --test tests/academic-live.test.ts tests/academic-live-calm.test.ts",
     "test:qa": "tsx --test tests/qa-audit-regressions.test.ts tests/teacher-requests.test.ts",
     "test:advanced": "tsx --test tests/advanced.test.ts",
     "test:identity": "tsx --test tests/identity-links.test.ts tests/linked-sign-in-client.test.ts",

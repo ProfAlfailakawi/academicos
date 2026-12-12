@@ -73,7 +73,7 @@ enum AcademicLiveFace {
         } else if isOver(s, now: now, stale: stale) {
             // Stale or past: the card says the time is up, in words. It never leaves a number that looks current.
             out = LivePatternSummary(pattern: .deadline, hero: AcademicLiveWords.ended(s.arabic), title: title, footnote: nil, compactValue: "",
-                                     compactGlyph: "exclamationmark", tone: .urgent, progress: LiveProgressData(fraction: 1, markFraction: 1))
+                                     compactGlyph: "exclamationmark", tone: .urgent, progress: LiveProgressData(fraction: 1))
             out.isOld = stale && now < s.due
         } else {
             let deadline = LiveDeadline(since: s.due.addingTimeInterval(-AcademicLiveRules.window), target: s.due,

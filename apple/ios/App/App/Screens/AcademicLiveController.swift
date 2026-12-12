@@ -103,6 +103,14 @@ enum AcademicLive {
         #endif
     }
 
+    /// The APNs token arrives a moment before the web layer tells the server about it: the choices follow a little later.
+    static func resendSettingsSoon() {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { return }
+        Task { try? await Task.sleep(nanoseconds: 10_000_000_000); postSettings() }
+        #endif
+    }
+
     /// The control screen changed a switch (or the person answered «stop»): the server hears it, and a card of a kind that is now off
     /// leaves at once. The next reading brings back what is wanted.
     static func settingsChanged() {
@@ -120,7 +128,7 @@ enum AcademicLive {
     static func postSettings() {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *), signedIn || storedDeviceKey != nil else { return }
-        var body = AcademicCalm.wireBody()
+        var body = AcademicCalm.settingsBody()
         body["deviceId"] = deviceID
         Task { _ = await LiveTransport(baseURL: AcademicConfig.baseURL, send: AcademicLiveSend.send).post("/api/academic-live/settings", body) }
         #endif
@@ -288,7 +296,16 @@ enum AcademicCalm {
     }
     static var hideMemory: LiveHideMemory { book.hideMemory }
 
+    /// This phone's APNs token (the app delegate keeps it), so the server can give the ordinary notification the same sound choices.
+    static var apnsToken: String? { UserDefaults.standard.string(forKey: "academic.apnsToken") }
+
     static func wireBody() -> [String: String] { AcademicCardRules.wire(settings, hide: hideMemory) }
+    /// The settings call also names the token; registrations do not.
+    static func settingsBody() -> [String: String] {
+        var body = wireBody()
+        if let token = apnsToken { body["apns"] = token }
+        return body
+    }
     static func seen(_ state: AcademicLiveState) { book.seen(state) }
     static func hide(kind: String, key: String?) { book.hide(kind: kind, key: key) }
     static func record(_ event: LiveMetrics.Event, kind: String) { book.record(event, kind: kind) }

@@ -39,6 +39,8 @@ export type LiveDeps = {
   /** Submissions in and active students for ONE assignment: two counts, no records. Null: not available. */
   countTeaching?: (assignment: LiveTeaching, tenantId: string) => Promise<{ delivered: number; enrolled: number } | null>;
   sender: { configured: () => boolean; sendLiveActivity: (token: string, aps: Record<string, unknown>, extra?: { priority?: 5 | 10 }) => Promise<LiveApnsResult> };
+  /** Keeps the person's quiet hours and alert switch on the push record of the phone that named its APNs token (ordinary notifications follow them). */
+  setPushCalm?: (owner: { userId: string; tenantId: string }, token: string, calm: Record<string, unknown>) => Promise<boolean>;
   /** Books a Cloud Task; true when it is booked (or already was). Absent: no wake-ups, nothing else changes. */
   book?: (name: string, atMs: number, userId: string) => Promise<boolean>;
   now?: () => number;
@@ -180,6 +182,7 @@ export function createAcademicLive(deps: LiveDeps) {
     if (snap.exists) await tokenRef.set({ calm, updatedAt: now() }, { merge: true });
     const cards = await col(LIVE_COLLECTIONS.activities).where("userId", "==", auth.userId).limit(MAX_ACTIVITIES_PER_USER + 1).get();
     for (const doc of cards.docs) if (doc.data()?.deviceId === body.deviceId) await doc.ref.set({ calm }, { merge: true });
+    if (typeof body.apns === "string" && deps.setPushCalm) await deps.setPushCalm(auth, body.apns.toLowerCase(), calm).catch(() => false);
     await bookWake(auth.userId, { at: Math.ceil((now() + 8000) / 1000) * 1000, kind: "check" });
   }
 

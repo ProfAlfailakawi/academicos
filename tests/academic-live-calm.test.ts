@@ -298,6 +298,22 @@ test("the person's choices travel with the registration and with settings; anoth
   await h.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002", deviceKey });
   assert.deepEqual(calmFromStored((await h.db.collection(LIVE_COLLECTIONS.startTokens).get()).docs[0].data().calm)?.off, ["teach"]);
   await assert.rejects(h.live.saveSettings({ userId: "u2", tenantId: "t1" }, { deviceId: "device-0002", ...calmBody() }), (e: any) => e.code === "FORBIDDEN");
+  // The phone also names its APNs token, so the ordinary notification follows the same choices.
+  const linked: any[] = [];
+  const g = harness();
+  const withPush = createAcademicLive({
+    db: () => g.db, listProjects: async () => [], listSubmissions: async () => [],
+    sender: { configured: () => true, sendLiveActivity: async () => ({ ok: true, gone: false }) },
+    setPushCalm: async (owner, token, calm) => { linked.push({ owner, token, calm }); return true; }, now: () => NOW,
+  });
+  await withPush.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002" });
+  await withPush.saveSettings(U, { deviceId: "device-0002", ...calmBody({ quiet: "1320-420", alerts: "0" }), apns: "ABCDEF".repeat(11) });
+  assert.equal(linked.length, 1);
+  assert.deepEqual(linked[0].owner, U);
+  assert.equal(linked[0].token, "abcdef".repeat(11), "lower-cased");
+  assert.deepEqual(calmFromStored(linked[0].calm), { quiet: { start: 1320, end: 420, offset: 180 }, alerts: false });
+  await withPush.saveSettings(U, { deviceId: "device-0002", ...calmBody() });
+  assert.equal(linked.length, 1, "no token named: nothing linked");
   await assert.rejects(h.live.saveSettings(U, { deviceId: "x", ...calmBody() }), (e: any) => e.code === "INVALID");
   await assert.rejects(h.live.saveSettings(U, { deviceId: "device-0002" }), (e: any) => e.code === "INVALID", "no calm fields is not a settings call");
 });

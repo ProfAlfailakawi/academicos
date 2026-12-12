@@ -110,3 +110,39 @@ test("only the owner can remove a device", async () => {
   assert.match(deviceId(TOKEN_A.toUpperCase()), /^[0-9a-f]{64}$/);
   setNativePushTestHooks({ store: null, sender: null });
 });
+
+test("the ordinary notification follows the phone's own quiet hours and alert switch: no sound, still delivered", async () => {
+  const { setDeviceCalm } = await import("../src/server/native-push");
+  const { calmRecord, parseCalm } = await import("../src/server/academic-live-calm");
+  const store = createDemoFirestore();
+  const fake = fakeApns();
+  setNativePushTestHooks({ store, sender: createApnsSender({ env: () => apnsEnv, connect: fake.connect as never }) });
+  await saveDevice(TENANT, "u1", TOKEN_A);
+  await saveDevice(TENANT, "u1", TOKEN_B);
+  const at = Date.parse("2026-12-06T20:00:00Z");           // 23:00 in Kuwait
+  // Nothing chosen: every phone rings as it always did.
+  await pushToUser(TENANT, "u1", { title: "x" }, at);
+  assert.deepEqual(fake.sent.map((r) => JSON.parse(r.body).aps.sound), ["default", "default"]);
+  // Only the phone that named its own token is changed, and only by its owner.
+  const quiet = calmRecord(parseCalm({ quiet: "1320-420", tz: "180", alerts: "1" }));
+  assert.equal(await setDeviceCalm({ tenantId: TENANT, userId: "other" }, TOKEN_A, quiet), false, "not the owner");
+  assert.equal(await setDeviceCalm({ tenantId: "t2", userId: "u1" }, TOKEN_A, quiet), false, "not the tenant");
+  assert.equal(await setDeviceCalm({ tenantId: TENANT, userId: "u1" }, "nope", quiet), false, "not a token");
+  assert.equal(await setDeviceCalm({ tenantId: TENANT, userId: "u1" }, "f".repeat(64), quiet), false, "an unknown token creates nothing");
+  assert.equal(await setDeviceCalm({ tenantId: TENANT, userId: "u1" }, TOKEN_A, quiet), true);
+  fake.sent.length = 0;
+  const result = await pushToUser(TENANT, "u1", { title: "x", body: "y", tag: "t" }, at);
+  assert.equal(result.sent, 2, "both phones still get the banner");
+  const bySound = fake.sent.map((r) => ({ token: String(r.headers[":path"]).split("/").pop(), sound: JSON.parse(r.body).aps.sound }));
+  assert.equal(bySound.find((r) => r.token === TOKEN_A)!.sound, undefined, "quiet hours: no sound on that phone");
+  assert.equal(bySound.find((r) => r.token === TOKEN_B)!.sound, "default", "the other phone is untouched");
+  // Outside the window the same phone rings again; alerts off silences it at any hour.
+  fake.sent.length = 0;
+  await pushToUser(TENANT, "u1", { title: "x" }, Date.parse("2026-12-06T12:00:00Z"));
+  assert.ok(fake.sent.every((r) => JSON.parse(r.body).aps.sound === "default"));
+  await setDeviceCalm({ tenantId: TENANT, userId: "u1" }, TOKEN_B, calmRecord(parseCalm({ quiet: "off", alerts: "0" })));
+  fake.sent.length = 0;
+  await pushToUser(TENANT, "u1", { title: "x" }, Date.parse("2026-12-06T12:00:00Z"));
+  assert.equal(JSON.parse(fake.sent.find((r) => String(r.headers[":path"]).endsWith(TOKEN_B))!.body).aps.sound, undefined);
+  assert.equal(JSON.parse(apnsPayload({ title: "t", silent: true })).aps.sound, undefined);
+});

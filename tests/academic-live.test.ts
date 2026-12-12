@@ -455,7 +455,7 @@ test("native: card requests never use URLSession.shared, and the hide button is 
   assert.match(controller, /cfg\.protocolClasses = \[AcademicWebTransport\.self\]/);
   // The button only hides the card; a label that says «handed in» promises a submission it never makes.
   for (const file of [
-    "apple/ios/App/AcademicWidgets/AcademicLiveActivity.swift",
+    "apple/ios/App/Shared/AcademicLiveFaces.swift",
     "google/android/app/src/main/java/kw/edu/academicos/app/AcademicLiveNotifier.java",
   ]) {
     const text = readFileSync(file, "utf8");

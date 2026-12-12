@@ -155,6 +155,7 @@ test("an instructor's card starts by itself with the app closed: counts only, a 
   assert.equal(aps["content-state"].moment, "teach");
   assert.deepEqual([aps["content-state"].done, aps["content-state"].total], [12, 40]);
   assert.equal(starts[0].priority, 5);
+  assert.deepEqual(aps.attributes, { kind: "teach" }, "the phone keys its one card per kind by this");
   assert.ok(aps.alert && aps.alert.title && aps.alert.body, "the alert key stays on a start");
   assert.equal(aps.alert.sound, undefined, "a quiet start");
   assert.equal(JSON.stringify(h.pushes).includes(SECRET), false, "no assignment id, title or course leaves the server");

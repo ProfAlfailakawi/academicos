@@ -512,23 +512,49 @@ struct APUpcoming: Codable, Hashable {
     var kind: String?
     /// The person already handed this project in.
     var received: Bool
-    init(id: String, title: String, date: String, projectId: String? = nil, type: String? = nil, kind: String? = nil, received: Bool = false) {
+    /// Deliverables ready of all (counts only), when the project lists any: the card says «3 of 5 ready».
+    var done: Int?
+    var total: Int?
+    init(id: String, title: String, date: String, projectId: String? = nil, type: String? = nil, kind: String? = nil, received: Bool = false,
+         done: Int? = nil, total: Int? = nil) {
         self.id = id; self.title = title; self.date = date; self.projectId = projectId
         self.type = type; self.kind = AcademicLiveKind.known(kind); self.received = received
+        self.done = done.map { max(0, $0) }; self.total = total.map { max(0, $0) }
     }
     init?(json o: [String: Any]) {
         guard let id = APJSON.s(o, "id") else { return nil }
         self.init(id: id, title: APJSON.s(o, "title") ?? "", date: APJSON.s(o, "date") ?? "", projectId: APJSON.s(o, "projectId"),
-                  type: APJSON.s(o, "type"), kind: APJSON.s(o, "kind"), received: APJSON.b(o, "received") ?? false)
+                  type: APJSON.s(o, "type"), kind: APJSON.s(o, "kind"), received: APJSON.b(o, "received") ?? false,
+                  done: APJSON.i(o, "done"), total: APJSON.i(o, "total"))
     }
     // Older cached copies have none of the new keys.
-    private enum CodingKeys: String, CodingKey { case id, title, date, projectId, type, kind, received }
+    private enum CodingKeys: String, CodingKey { case id, title, date, projectId, type, kind, received, done, total }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(id: try c.decode(String.self, forKey: .id), title: try c.decodeIfPresent(String.self, forKey: .title) ?? "",
                   date: try c.decodeIfPresent(String.self, forKey: .date) ?? "", projectId: try c.decodeIfPresent(String.self, forKey: .projectId),
                   type: try c.decodeIfPresent(String.self, forKey: .type), kind: try c.decodeIfPresent(String.self, forKey: .kind),
-                  received: try c.decodeIfPresent(Bool.self, forKey: .received) ?? false)
+                  received: try c.decodeIfPresent(Bool.self, forKey: .received) ?? false,
+                  done: try c.decodeIfPresent(Int.self, forKey: .done), total: try c.decodeIfPresent(Int.self, forKey: .total))
+    }
+}
+
+/// An instructor's assignment that falls soon (counts and a date; the server sends no title): `GET /api/dashboard` `summary.liveTeaching`.
+struct APTeaching: Codable, Hashable {
+    var id: String
+    var deadline: String
+    /// `individual`, `group` or `either`; the class total is only said for `individual`.
+    var groupMode: String?
+    var delivered: Int?
+    var enrolled: Int?
+    init(id: String, deadline: String, groupMode: String? = nil, delivered: Int? = nil, enrolled: Int? = nil) {
+        self.id = id; self.deadline = deadline; self.groupMode = groupMode
+        self.delivered = delivered.map { max(0, $0) }; self.enrolled = enrolled.map { max(0, $0) }
+    }
+    init?(json o: [String: Any]) {
+        guard let id = APJSON.s(o, "id"), let deadline = APJSON.s(o, "deadline") else { return nil }
+        self.init(id: id, deadline: deadline, groupMode: APJSON.s(o, "groupMode"),
+                  delivered: APJSON.i(o, "delivered"), enrolled: APJSON.i(o, "enrolled"))
     }
 }
 
@@ -550,9 +576,11 @@ struct APNoticeFeed: Codable, Equatable {
     var upcoming: [APUpcoming]
     /// False when the dashboard call failed and `upcoming` is empty only for that reason; nil in a copy stored before this field.
     var dashboardOK: Bool?
+    /// An instructor's assignments about to fall (nil in a copy stored before this field, and for everyone who teaches nothing).
+    var teaching: [APTeaching]?
 
-    init(records: [APNotificationRecord] = [], risks: [APRisk] = [], upcoming: [APUpcoming] = [], dashboardOK: Bool? = nil) {
-        self.records = records; self.risks = risks; self.upcoming = upcoming; self.dashboardOK = dashboardOK
+    init(records: [APNotificationRecord] = [], risks: [APRisk] = [], upcoming: [APUpcoming] = [], dashboardOK: Bool? = nil, teaching: [APTeaching]? = nil) {
+        self.records = records; self.risks = risks; self.upcoming = upcoming; self.dashboardOK = dashboardOK; self.teaching = teaching
     }
 
     /// May the Live Activity trust `upcoming`? Not from a stored copy, and not when the dashboard call failed (an empty list
@@ -560,6 +588,10 @@ struct APNoticeFeed: Codable, Equatable {
     func isLiveReading(stale: Bool) -> Bool { !stale && dashboardOK != false }
 
     static func records(from o: [String: Any]) -> [APNotificationRecord] { APJSON.rows(o, "notifications").compactMap(APNotificationRecord.init(json:)) }
+
+    static func teaching(from o: [String: Any]) -> [APTeaching] {
+        APJSON.rows(APJSON.obj(o, "summary") ?? [:], "liveTeaching").prefix(20).compactMap(APTeaching.init(json:))
+    }
 
     static func dashboard(from o: [String: Any]) -> (risks: [APRisk], upcoming: [APUpcoming]) {
         let s = APJSON.obj(o, "summary") ?? [:]

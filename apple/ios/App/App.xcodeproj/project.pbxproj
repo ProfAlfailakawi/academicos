@@ -7,6 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A586058FC0D3E164101FFED0 /* LiveKitCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E49D01209957C673A37FEEE /* LiveKitCalm.swift */; };
+		72164FC9D0757BFDECC73E31 /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6F8E8CEDFAFBA1197A7E21 /* LiveKitCalmState.swift */; };
+		CFD3CA325DC414F5B3051FD8 /* LiveKitControlCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F7207262FF23DC41EDE902 /* LiveKitControlCenter.swift */; };
+		F03612B4CEDF967EAE6D99A2 /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = B382A86513C44FC3CC7C10AB /* LiveKitPatterns.swift */; };
+		2C9C25C66BB6FE26FE402365 /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 801D05E2FC2D5208A6F491DC /* LiveKitPatternViews.swift */; };
+		2C61A5FB32FC0228D7760727 /* AcademicLiveCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BF3792AADB923291BDE75E3 /* AcademicLiveCalm.swift */; };
+		81296C6B11270A57E470432D /* AcademicLiveFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE7CEEB36EEFF8CB86CE8B5 /* AcademicLiveFaces.swift */; };
+		3CBCE3BDF582B1869A9BCBD6 /* AcademicCardsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 527387C0406F54EC2E8036FF /* AcademicCardsScreen.swift */; };
+		2EC58AE24A428252CB9FDAB9 /* LiveKitCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E49D01209957C673A37FEEE /* LiveKitCalm.swift */; };
+		C4199BD0BAFF767ADEFED0BC /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6F8E8CEDFAFBA1197A7E21 /* LiveKitCalmState.swift */; };
+		DA89AA498CFF9683610CB51D /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = B382A86513C44FC3CC7C10AB /* LiveKitPatterns.swift */; };
+		50C529FEE229B3D0CF34EC91 /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 801D05E2FC2D5208A6F491DC /* LiveKitPatternViews.swift */; };
+		EC3502710DBEDB0457307944 /* AcademicLiveFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE7CEEB36EEFF8CB86CE8B5 /* AcademicLiveFaces.swift */; };
 		A55157A00000000000000E01 /* AssistantText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F01 /* AssistantText.swift */; };
 		A55157A00000000000000E02 /* AssistantCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F02 /* AssistantCore.swift */; };
 		A55157A00000000000000E03 /* AssistantEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A00000000000000F03 /* AssistantEngine.swift */; };
@@ -97,6 +110,14 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		2E49D01209957C673A37FEEE /* LiveKitCalm.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitCalm.swift; sourceTree = "<group>"; };
+		5D6F8E8CEDFAFBA1197A7E21 /* LiveKitCalmState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitCalmState.swift; sourceTree = "<group>"; };
+		08F7207262FF23DC41EDE902 /* LiveKitControlCenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitControlCenter.swift; sourceTree = "<group>"; };
+		B382A86513C44FC3CC7C10AB /* LiveKitPatterns.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitPatterns.swift; sourceTree = "<group>"; };
+		801D05E2FC2D5208A6F491DC /* LiveKitPatternViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitPatternViews.swift; sourceTree = "<group>"; };
+		7BF3792AADB923291BDE75E3 /* AcademicLiveCalm.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicLiveCalm.swift; sourceTree = "<group>"; };
+		6FE7CEEB36EEFF8CB86CE8B5 /* AcademicLiveFaces.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicLiveFaces.swift; sourceTree = "<group>"; };
+		527387C0406F54EC2E8036FF /* AcademicCardsScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicCardsScreen.swift; sourceTree = "<group>"; };
 		A55157A00000000000000F01 /* AssistantText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantText.swift; sourceTree = "<group>"; };
 		A55157A00000000000000F02 /* AssistantCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantCore.swift; sourceTree = "<group>"; };
 		A55157A00000000000000F03 /* AssistantEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantEngine.swift; sourceTree = "<group>"; };
@@ -241,6 +262,11 @@
 				A55157A0000000000000C02 /* LiveKitOutbox.swift */,
 				A55157A0000000000000C03 /* LiveKitCoordinator.swift */,
 				A55157A0000000000000C04 /* LiveKitViews.swift */,
+				2E49D01209957C673A37FEEE /* LiveKitCalm.swift */,
+				5D6F8E8CEDFAFBA1197A7E21 /* LiveKitCalmState.swift */,
+				08F7207262FF23DC41EDE902 /* LiveKitControlCenter.swift */,
+				B382A86513C44FC3CC7C10AB /* LiveKitPatterns.swift */,
+				801D05E2FC2D5208A6F491DC /* LiveKitPatternViews.swift */,
 			);
 			name = LiveActivityKit;
 			path = ../../LiveActivityKit/Sources;
@@ -286,6 +312,7 @@
 			children = (
 				29791D33B0603FFE5251C73A /* AcademicCompanion.swift */,
 				0250E9F2054356CD12E928A6 /* AcademicLiveController.swift */,
+				527387C0406F54EC2E8036FF /* AcademicCardsScreen.swift */,
 				BA9F440A3FE69AACF4AEE82E /* AcademicNative.swift */,
 				91EC9E50D53B1BE734A355A7 /* AcademicData.swift */,
 				5021CFAF6DF2CEF85DFD981C /* AcademicUI.swift */,
@@ -313,6 +340,8 @@
 			children = (
 				F43E37750B11BC73A8217516 /* AcademicBriefing.swift */,
 				9367660F774ED89BB7883D86 /* AcademicLive.swift */,
+				7BF3792AADB923291BDE75E3 /* AcademicLiveCalm.swift */,
+				6FE7CEEB36EEFF8CB86CE8B5 /* AcademicLiveFaces.swift */,
 				979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */,
 				C0FFEE7A0000000000000001 /* AcademicOpenIntents.swift */,
 			);
@@ -453,6 +482,14 @@
 				A55157A0000000000000D52 /* LiveKitOutbox.swift in Sources */,
 				A55157A0000000000000D53 /* LiveKitCoordinator.swift in Sources */,
 				A55157A0000000000000D54 /* LiveKitViews.swift in Sources */,
+				A586058FC0D3E164101FFED0 /* LiveKitCalm.swift in Sources */,
+				72164FC9D0757BFDECC73E31 /* LiveKitCalmState.swift in Sources */,
+				CFD3CA325DC414F5B3051FD8 /* LiveKitControlCenter.swift in Sources */,
+				F03612B4CEDF967EAE6D99A2 /* LiveKitPatterns.swift in Sources */,
+				2C9C25C66BB6FE26FE402365 /* LiveKitPatternViews.swift in Sources */,
+				2C61A5FB32FC0228D7760727 /* AcademicLiveCalm.swift in Sources */,
+				81296C6B11270A57E470432D /* AcademicLiveFaces.swift in Sources */,
+				3CBCE3BDF582B1869A9BCBD6 /* AcademicCardsScreen.swift in Sources */,
 				C3F351183EFD3B12011D394F /* AcademicLiveController.swift in Sources */,
 				3E8216746309660DD41A699F /* AcademicBriefingBuild.swift in Sources */,
 				BED86A6F05E4EA98FF599AC8 /* OfflineBanner.swift in Sources */,
@@ -499,6 +536,11 @@
 				2779CB5E95CE487FD1F7F646 /* AcademicLive.swift in Sources */,
 				A55157A0000000000000E51 /* LiveKitCore.swift in Sources */,
 				A55157A0000000000000E54 /* LiveKitViews.swift in Sources */,
+				2EC58AE24A428252CB9FDAB9 /* LiveKitCalm.swift in Sources */,
+				C4199BD0BAFF767ADEFED0BC /* LiveKitCalmState.swift in Sources */,
+				DA89AA498CFF9683610CB51D /* LiveKitPatterns.swift in Sources */,
+				50C529FEE229B3D0CF34EC91 /* LiveKitPatternViews.swift in Sources */,
+				EC3502710DBEDB0457307944 /* AcademicLiveFaces.swift in Sources */,
 				F1C8F288ADD435FC5E927352 /* AcademicLiveActivity.swift in Sources */,
 				EAE7D64F9456CE0F2A4ADCF6 /* AcademicBriefing.swift in Sources */,
 				0A4F6B95CA5185E7723647D4 /* AcademicShared.swift in Sources */,

@@ -36,6 +36,7 @@ import type {
   WorkspaceArtifactVersion,
 } from "../types";
 import type { AIUsage } from "./ai";
+import { LIVE_LINGER_S, LIVE_LOOKAHEAD_S, LIVE_WINDOW_S, deliverableCounts, liveMoment, type LiveTeaching } from "./academic-live";
 import type { ClarificationThread } from "./advanced/clarification-room";
 
 export const COLLECTIONS = {
@@ -756,6 +757,37 @@ export const firestoreStore = {
       .filter((x) => x.tenantId === tenantId)
       .map((x) => ({ projectId: String(x.projectId), status: String(x.status || ""), submittedAtMs: Date.parse(String(x.submittedAt || "")) || 0 }));
   },
+  /**
+   * What the instructor's Live Activity needs: the published assignments (deadline and group mode, never a title or text) of
+   * the courses the person owns. At most 30 courses and 300 assignments per read; a person who owns no course costs one query.
+   */
+  async listLiveTeaching(userId: string, tenantId: string): Promise<LiveTeaching[]> {
+    const courses = (await this.listCoursesByOwner(tenantId, userId)).filter((c) => c.status !== "archived").slice(0, 30);
+    if (!courses.length) return [];
+    const snap = await db()
+      .collection(COLLECTIONS.assignments)
+      .where("tenantId", "==", tenantId)
+      .where("courseId", "in", courses.map((c) => c.id))
+      .limit(300)
+      .get();
+    return snap.docs
+      .map((d) => d.data() as CourseAssignmentRecord)
+      .filter((a) => a.status === "published" && a.deadline)
+      .map((a) => ({ assignmentId: a.id, courseId: a.courseId, deadline: String(a.deadline), groupMode: a.groupMode }));
+  },
+  /** Submissions in (a returned one is not in) and active students of the course: two counts, never the records. */
+  async countLiveTeaching(item: { assignmentId: string; courseId?: string }, tenantId: string) {
+    const total = async (q: any) => Number((await q.count().get()).data().count) || 0;
+    const submissions = db().collection(COLLECTIONS.courseSubmissions).where("tenantId", "==", tenantId).where("assignmentId", "==", item.assignmentId);
+    const [all, returned, enrolled] = await Promise.all([
+      total(submissions),
+      total(submissions.where("status", "==", "returned")),
+      item.courseId
+        ? total(db().collection(COLLECTIONS.enrollments).where("tenantId", "==", tenantId).where("courseId", "==", item.courseId).where("role", "==", "student").where("status", "==", "active"))
+        : Promise.resolve(0),
+    ]);
+    return { delivered: Math.max(0, all - returned), enrolled };
+  },
   async saveAudit(
     audit: SubmissionAudit,
     project: ProjectDNA,
@@ -850,7 +882,16 @@ export const firestoreStore = {
       },
     );
     noteLiveChange({ userIds: [persisted.studentId], projectId: persisted.projectId, tenantId: persisted.tenantId });
+    await this.noteInstructorOf(persisted.courseId, persisted.tenantId);
     return persisted;
+  },
+  /** Tells the Live Activity the course's owner may have a new count (one read of the course; never throws). */
+  async noteInstructorOf(courseId: string, tenantId: string) {
+    if (DemoSandbox.currentFirestore()) return;
+    try {
+      const course = await this.getCourse(courseId, tenantId);
+      if (course?.ownerId) noteLiveChange({ userIds: [course.ownerId], tenantId });
+    } catch { /* the Live Activity must never fail a save */ }
   },
   async getProjectSubmission(
     projectId: string,
@@ -973,6 +1014,9 @@ export const firestoreStore = {
         released: Boolean(persisted!.releasedAt),
       },
     );
+    // A grade or a return changes what the student and the instructor's count say (a returned submission is not «in»).
+    noteLiveChange({ userIds: [persisted!.studentId], projectId: persisted!.projectId, tenantId });
+    await this.noteInstructorOf(persisted!.courseId, tenantId);
     return persisted!;
   },
   async listTenantAssignments(
@@ -1348,6 +1392,7 @@ export const firestoreStore = {
       undefined,
       { courseId: item.courseId, status: item.status },
     );
+    await this.noteInstructorOf(item.courseId, item.tenantId);
     return item;
   },
   async getProfile(
@@ -2128,9 +2173,65 @@ export const firestoreStore = {
   },
 };
 
+/** «3 of 5 deliverables ready» for the deadline card: counts only, absent when the project lists no deliverable. */
+const readiness = (p: any): { done?: number; total?: number } => {
+  const c = deliverableCounts(p);
+  return c ? { done: c.done, total: c.total } : {};
+};
+
+/**
+ * What the instructor's card needs from the dashboard the phone already reads: assignments due inside the next week (or ended
+ * in the last hour), with «delivered of enrolled» only for the few that can be a card now. Counts and dates, never a title.
+ * A person who owns no course gets nothing, at the cost of one query. Failures hide only this.
+ */
+async function liveTeachingForDashboard(userId: string, tenantId: string, now: number) {
+  try {
+    const items = await firestoreStore.listLiveTeaching(userId, tenantId);
+    const inReach = items
+      .map((item) => ({ item, at: liveMoment(item.deadline, 0)?.dueMs ?? NaN }))
+      .filter((x) => Number.isFinite(x.at) && x.at - now <= LIVE_LOOKAHEAD_S * 1000 && x.at - now >= -3600_000)
+      .sort((a, b) => a.at - b.at)
+      .slice(0, 20);
+    const out: Array<{ id: string; deadline: string; groupMode?: string; delivered?: number; enrolled?: number }> = [];
+    let counted = 0;
+    for (const { item, at } of inReach) {
+      const row: (typeof out)[number] = { id: item.assignmentId, deadline: String(item.deadline), ...(item.groupMode ? { groupMode: item.groupMode } : {}) };
+      // Whole-day deadlines fall within a day of `at`; read counts for the ones that may be inside the window now.
+      if (counted < 3 && at - now <= LIVE_WINDOW_S * 1000 + 14 * 3600_000 && at - now >= -(LIVE_LINGER_S + 60) * 1000 - 14 * 3600_000) {
+        const c = await firestoreStore.countLiveTeaching(item, tenantId).catch(() => null);
+        counted += 1;
+        if (c) { row.delivered = c.delivered; row.enrolled = c.enrolled; }
+      }
+      out.push(row);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** A person's instructor-card reading, kept for a minute: the phone asks at launch and each time it returns to the front. */
+const teachingCache = new Map<string, { at: number; rows: Awaited<ReturnType<typeof liveTeachingForDashboard>> }>();
+const TEACHING_CACHE_MS = 60_000;
+
+async function cachedLiveTeaching(userId: string, tenantId: string, now: number) {
+  const id = `${tenantId}|${userId}`;
+  const hit = teachingCache.get(id);
+  if (hit && now - hit.at < TEACHING_CACHE_MS) return hit.rows;
+  const rows = await liveTeachingForDashboard(userId, tenantId, now);
+  if (teachingCache.size > 500) teachingCache.clear();
+  teachingCache.set(id, { at: now, rows });
+  return rows;
+}
+
+/**
+ * `teaching` is true only when the native app asks for the instructor card's reading (`?live=1`): a plain web dashboard call
+ * does no teaching read at all. When asked, the reading is cached for a minute per person.
+ */
 export async function buildDashboard(
   userId: string,
   tenantId: string,
+  options: { teaching?: boolean } = {},
 ): Promise<DashboardSummary> {
   const list = await firestoreStore.listProjects(userId, tenantId);
   // Which projects the person already handed in: the deadline cards say «received» for those. A failure here only hides that.
@@ -2141,6 +2242,7 @@ export async function buildDashboard(
   );
   const now = Date.now();
   const sevenDays = now + 7 * 86400000;
+  const liveTeaching = options.teaching ? await cachedLiveTeaching(userId, tenantId, now) : [];
   return {
     projects: list,
     stats: {
@@ -2170,6 +2272,7 @@ export async function buildDashboard(
                 projectId: p.id,
                 ...(p.submissionType ? { kind: p.submissionType } : {}),
                 ...(handedIn.has(p.id) ? { received: true } : {}),
+                ...readiness(p),
               },
             ]
           : []),
@@ -2179,11 +2282,13 @@ export async function buildDashboard(
           date: m.date,
           type: "milestone",
           projectId: p.id,
+          ...readiness(p),
         })),
       ])
       .filter((item) => new Date(item.date).getTime() >= now)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 8),
+    ...(liveTeaching.length ? { liveTeaching } : {}),
     risks: list.flatMap((p) =>
       (p.riskFlags ?? []).slice(0, 2).map((message) => ({
         projectId: p.id,

@@ -102,7 +102,7 @@ final class AcademicLiveTests: XCTestCase {
         let data = try Data(contentsOf: url)
         struct Case: Decodable { var name: String; var state: AcademicLiveState }
         let cases = try JSONDecoder().decode([Case].self, from: data)
-        XCTAssertEqual(cases.count, 4)
+        XCTAssertEqual(cases.count, 7)
         let byName = Dictionary(uniqueKeysWithValues: cases.map { ($0.name, $0.state) })
         XCTAssertEqual(byName["assignment-with-time"]?.kind, "assignment")
         XCTAssertEqual(byName["assignment-with-time"]?.arabic, false)
@@ -116,6 +116,18 @@ final class AcademicLiveTests: XCTestCase {
         let phone = try XCTUnwrap(AcademicLiveBuild.state(upcoming: [APUpcoming(id: "a", title: "", date: "2026-12-06T14:00:00.000Z", type: "deadline", kind: "defense")],
                                                            english: false, now: APDate.parse("2026-12-06T12:00:00.000Z")!, calendar: cal))
         XCTAssertEqual(phone, byName["defense-arabic"])
+        // The newer cards: the readiness count, an instructor's individual and group assignment (the group has no class total).
+        let ready = try XCTUnwrap(byName["deadline-with-readiness-and-chip"])
+        XCTAssertEqual([ready.done, ready.total, ready.waiting], [3, 5, 1])
+        XCTAssertEqual(AcademicLiveWords.counts(ready), "3 من 5 جاهزة")
+        let teach = try XCTUnwrap(byName["teach-individual"])
+        XCTAssertTrue(teach.isTeach); XCTAssertEqual([teach.done, teach.total], [12, 40])
+        XCTAssertTrue(teach.key.hasPrefix("t"))
+        XCTAssertEqual(AcademicLiveWords.counts(teach), "12 من 40 سلّموا")
+        let group = try XCTUnwrap(byName["teach-group-count-only-english"])
+        XCTAssertEqual(group.done, 5); XCTAssertNil(group.total)
+        XCTAssertEqual(AcademicLiveWords.counts(group), "5 submitted")
+        XCTAssertEqual(AcademicLiveWords.title(group), "Your students' deadline")
     }
 
     /// A stored copy, a list read long ago, or none yet (launch) must not start, update or end a card the server already moved on.

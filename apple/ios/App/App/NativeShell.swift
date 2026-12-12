@@ -588,6 +588,12 @@ struct MoreView: View {
                     }
                 }
                 Section {
+                    // Lock Screen cards: a page, not a sheet. On iPad and Duo open the sidebar holds this row instead.
+                    NavigationLink {
+                        AcademicCardsScreen(english: model.english)
+                    } label: {
+                        Label(AcademicCardWords.settingsRowTitle(english: model.english), systemImage: "rectangle.stack.badge.person.crop")
+                    }
                     AssistantBriefControls(english: model.english)
                 } footer: {
                     Text(AcademicBriefFooter.note(english: model.english))
@@ -645,6 +651,7 @@ struct SplitShell: View {
     @ObservedObject var model: ShellModel
     @ObservedObject private var native = AcademicNative.shared
     @State private var visibility: NavigationSplitViewVisibility = .all
+    @State private var showsCards = false
     @State private var hingeSidebarWidth: CGFloat?
     @State private var width: CGFloat = 0
 
@@ -668,6 +675,20 @@ struct SplitShell: View {
                         .tag(Optional(ShellScript.assistantID))
                     ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: ShellText.account, badge: 0), neutral: true)
                         .tag(Optional(ShellScript.accountID))
+                    // A sheet, not a destination: it is a small settings page and must not replace the page the person is on.
+                    Button { showsCards = true } label: {
+                        Label(AcademicCardWords.settingsRowTitle(english: model.english), systemImage: "rectangle.stack.badge.person.crop")
+                            .foregroundStyle(Color.primary)
+                    }
+                }
+            }
+            .sheet(isPresented: $showsCards) {
+                NavigationStack {
+                    AcademicCardsScreen(english: model.english)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button(ShellText.say("تم", "Done")) { showsCards = false } }
+                        }
                 }
             }
             .navigationTitle(ShellBrand.name)

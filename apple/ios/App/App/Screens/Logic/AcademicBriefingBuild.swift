@@ -73,20 +73,43 @@ enum AcademicLiveBuild {
     }
 
     /// Which entries speak for a deadline: a project's final date, and the milestones of a project not yet handed in.
-    private static func entries(_ upcoming: [APUpcoming], calendar: Calendar) -> [(due: Date, hasTime: Bool, kind: String?, received: Bool)] {
+    private static func entries(_ upcoming: [APUpcoming], calendar: Calendar) -> [(due: Date, hasTime: Bool, kind: String?, received: Bool, done: Int?, total: Int?)] {
         let handedIn = Set(upcoming.filter { $0.received }.compactMap { $0.projectId })
-        return upcoming.prefix(60).compactMap { u -> (due: Date, hasTime: Bool, kind: String?, received: Bool)? in
+        return upcoming.prefix(60).compactMap { u -> (due: Date, hasTime: Bool, kind: String?, received: Bool, done: Int?, total: Int?)? in
             guard !(u.type == "milestone" && u.projectId.map(handedIn.contains) == true), let m = moment(u.date, calendar: calendar) else { return nil }
-            return (m.due, m.hasTime, u.type == "milestone" ? nil : u.kind, u.received)
+            return (m.due, m.hasTime, u.type == "milestone" ? nil : u.kind, u.received, u.type == "milestone" ? nil : u.done, u.type == "milestone" ? nil : u.total)
         }
     }
 
-    /// The Live Activity to show now, or nil when no deadline falls inside the window (then any running one ends).
+    /// The student's moment to show now, or nil when no deadline falls inside the window. `others`: further deadlines this week.
     static func state(upcoming: [APUpcoming], english: Bool, now: Date = Date(), calendar: Calendar = .current) -> AcademicLiveState? {
         let all = entries(upcoming, calendar: calendar).filter { !$0.received && $0.due > now }.sorted { $0.due < $1.due }
         guard let first = all.first, first.due.timeIntervalSince(now) <= AcademicLiveRules.window else { return nil }
         let others = all.dropFirst().filter { $0.due.timeIntervalSince(now) <= AcademicLiveRules.lookahead }.count
-        return AcademicLiveState(due: first.due, hasTime: first.hasTime, others: others, arabic: !english, kind: first.kind)
+        return AcademicLiveState(due: first.due, hasTime: first.hasTime, others: others, arabic: !english, kind: first.kind,
+                                 moment: AcademicLiveMoment.deadline, done: first.done, total: first.total)
+    }
+
+    /// The instructor's moment to show now: the nearest assignment of the person's own courses inside the window. The class total is
+    /// said only for an individual assignment (a group submits once per group), and never reads smaller than what came in. The server
+    /// sends counts for the few nearest only; the others are a date alone.
+    static func teachState(teaching: [APTeaching], english: Bool, now: Date = Date(), calendar: Calendar = .current) -> AcademicLiveState? {
+        let rows = teaching.prefix(40).compactMap { t -> (due: Date, hasTime: Bool, row: APTeaching)? in
+            guard let m = moment(t.deadline, calendar: calendar), m.due > now else { return nil }
+            return (m.due, m.hasTime, t)
+        }.sorted { $0.due < $1.due }
+        guard let first = rows.first, first.due.timeIntervalSince(now) <= AcademicLiveRules.window else { return nil }
+        let others = rows.dropFirst().filter { $0.due.timeIntervalSince(now) <= AcademicLiveRules.lookahead }.count
+        let done = first.row.delivered
+        let total: Int? = first.row.groupMode == "individual" ? first.row.enrolled.map { max($0, done ?? 0) } : nil
+        return AcademicLiveState(due: first.due, hasTime: first.hasTime, others: others, arabic: !english,
+                                 moment: AcademicLiveMoment.teach, done: done, total: total)
+    }
+
+    /// Every moment the screen holds that could be the card (at most one per kind), for the priority engine.
+    static func states(upcoming: [APUpcoming], teaching: [APTeaching], english: Bool, now: Date = Date(), calendar: Calendar = .current) -> [AcademicLiveState] {
+        [state(upcoming: upcoming, english: english, now: now, calendar: calendar),
+         teachState(teaching: teaching, english: english, now: now, calendar: calendar)].compactMap { $0 }
     }
 
     /// The deadlines the person has handed in that are still ahead: a card following one of them says «received» and goes.

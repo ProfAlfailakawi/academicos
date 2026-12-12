@@ -18,7 +18,7 @@ import { createHash, sign as signBytes } from "node:crypto";
 import http2 from "node:http2";
 /** تنبيهٌ واحد: عنوانٌ ونصّ، ومسارٌ في الموقع يُفتح باللمس، ووسمٌ يجمع المتشابه. */
 /** category: فئة أزرار الإجراءات التي يسجّلها التطبيق (اختيارية؛ التطبيقات الأقدم تتجاهلها فلا تظهر أزرار). */
-export interface PushMessage { title: string; body?: string; url?: string; tag?: string; category?: string }
+export interface PushMessage { title: string; body?: string; url?: string; tag?: string; category?: string; /** The person's quiet hours or alert switch: the banner arrives with no sound. */ silent?: boolean }
 export type PushUrgency = "very-low" | "low" | "normal" | "high";
 
 export const APNS_ENDPOINT_PREFIX = "apns:";
@@ -60,7 +60,7 @@ export function apnsProviderToken(config: Pick<ApnsConfig, "key" | "keyId" | "te
 /** جسمُ التنبيه: العنوان والنص، والرابطُ (مسارٌ من الموقع) في url، والوسمُ يجمع التنبيهات المتشابهة. */
 export function apnsPayload(message: PushMessage): string {
   return JSON.stringify({
-    aps: { alert: { title: message.title, ...(message.body ? { body: message.body } : {}) }, sound: "default", ...(message.tag ? { "thread-id": message.tag } : {}), ...(message.category ? { category: message.category } : {}) },
+    aps: { alert: { title: message.title, ...(message.body ? { body: message.body } : {}) }, ...(message.silent ? {} : { sound: "default" }), ...(message.tag ? { "thread-id": message.tag } : {}), ...(message.category ? { category: message.category } : {}) },
     ...(message.url ? { url: message.url } : {}),
   });
 }

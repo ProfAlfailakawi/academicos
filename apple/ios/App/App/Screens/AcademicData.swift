@@ -57,17 +57,19 @@ final class NoticesData: ObservableObject {
             // The stored list is the one that must answer; the dashboard adds risks and deadlines, and when it
             // cannot (a role it does not serve, a hiccup) the list still shows what it has, as the page does.
             async let stored = native.api.get("/api/notifications", as: APObject.self)
-            async let dash: APObject? = try? await native.api.get("/api/dashboard", as: APObject.self)
+            async let dash: APObject? = try? await native.api.get("/api/dashboard", query: ["live": "1"], as: APObject.self)
             let records = APNoticeFeed.records(from: try await stored.dict)
             let dashboard = await dash
             let d = dashboard.map { APNoticeFeed.dashboard(from: $0.dict) } ?? ([], [])
-            return APNoticeFeed(records: records, risks: d.0, upcoming: d.1, dashboardOK: dashboard != nil)
+            return APNoticeFeed(records: records, risks: d.0, upcoming: d.1, dashboardOK: dashboard != nil,
+                                teaching: dashboard.map { APNoticeFeed.teaching(from: $0.dict) })
         }
         native.unread = feed.value?.records.filter { ($0.readAt ?? "").isEmpty }.count ?? native.unread
         // What leaves the app: the widget's reading, the Live Activity, the morning brief's numbers (kept on this device),
         // and Spotlight (the deadlines here; for a student also the projects and their open tasks).
         if case .loaded(let v, let stale, let savedAt) = feed.state {
             AcademicCompanion.shared.update(AcademicBriefingBuild.make(feed: v, account: native.account, role: native.role, english: native.english))
+            AcademicCompanion.shared.updateTeaching(v.teaching ?? [])
             AcademicCompanion.shared.updateLive(upcoming: v.upcoming, english: native.english, fromCache: !v.isLiveReading(stale: stale))
             AcademicAssistant.shared.record(feed: v, at: savedAt ?? Date())
             // The account this reading belongs to: if someone signs out or another account signs in while the projects

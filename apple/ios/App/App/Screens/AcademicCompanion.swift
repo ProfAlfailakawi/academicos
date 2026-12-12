@@ -23,6 +23,8 @@ final class AcademicCompanion {
     /// The deadlines the screen last loaded, so the Live Activity can be re-judged whenever the app comes back to the front.
     private var liveUpcoming: [APUpcoming] = []
     private var liveEnglish = false
+    /// An instructor's assignments about to fall, from the same dashboard reading.
+    private var liveTeaching: [APTeaching] = []
     /// When `liveUpcoming` was read live from the server (nil: never, or only from the stored copy). See AcademicLiveFreshness.
     private var liveLoadedAt: Date?
 
@@ -37,6 +39,8 @@ final class AcademicCompanion {
         NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in
                 self?.syncLive()
+                // The one stop question waits for the app to be in front, and must not wait on a list that failed to load.
+                Task { @MainActor in await AcademicCalm.askIfPending() }
                 // Web-first: no native screen reads the notices any more, so the widget, Spotlight and the Live Activity
                 // are refreshed here when the app comes back (at most once a minute).
                 guard let self, AcademicNative.shared.isSignedIn, Date().timeIntervalSince(self.lastOutsideRead) > 60 else { return }
@@ -56,10 +60,16 @@ final class AcademicCompanion {
         syncLive()
     }
 
+    func updateTeaching(_ teaching: [APTeaching]) { liveTeaching = teaching }
+
+    /// A switch changed on the control screen: judge the card again from the last reading (a stale one still writes nothing).
+    func resyncLive() { syncLive() }
+
     private func syncLive() {
         guard ShellModel.shared.signedIn else { AcademicLive.forget(); return }
-        AcademicLive.sync(upcoming: liveUpcoming, english: liveEnglish,
-                          trusted: AcademicLiveFreshness.canWrite(loadedAt: liveLoadedAt, fromCache: false))
+        AcademicLive.sync(upcoming: liveUpcoming, teaching: liveTeaching, english: liveEnglish,
+                          trusted: AcademicLiveFreshness.canWrite(loadedAt: liveLoadedAt, fromCache: false),
+                          readAge: liveLoadedAt.map { Date().timeIntervalSince($0) } ?? .infinity)
     }
 
     // MARK: A new reading
@@ -81,7 +91,7 @@ final class AcademicCompanion {
     func forget() {
         AcademicLiveDismissal.clear()
         lastBriefing = nil
-        liveUpcoming = []; liveLoadedAt = nil
+        liveUpcoming = []; liveTeaching = []; liveLoadedAt = nil
         AcademicLive.forget()
         AcademicShared.clear()
         WidgetCenter.shared.reloadAllTimelines()

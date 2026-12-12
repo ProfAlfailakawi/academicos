@@ -255,7 +255,12 @@ export interface DashboardSummary {
     kind?: "assignment" | "project" | "defense";
     /** The person already handed this project in. */
     received?: boolean;
+    /** Deliverables ready of all (counts only), when the project lists any: the deadline card says «3 of 5 ready». */
+    done?: number;
+    total?: number;
   }[];
+  /** Only for an instructor: assignments due soon with «delivered of enrolled» for the few that can be a card now (counts and dates, no title). */
+  liveTeaching?: { id: string; deadline: string; groupMode?: string; delivered?: number; enrolled?: number }[];
   risks: {
     projectId: string;
     projectTitle: string;

@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.Notification;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -73,6 +74,11 @@ final class AcademicLiveNotifier {
         PendingIntent hide = PendingIntent.getBroadcast(c, 0, hideIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
         PendingIntent tap = open == null ? null : PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification publicVersion = new NotificationCompat.Builder(c, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+                .setContentTitle("AcademicOS")
+                .setContentText(arabic ? "لديك تحديث" : "You have an update")
+                .build();
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_menu_recent_history)
                 .setContentTitle(AcademicLiveLogic.title(state, arabic))
@@ -80,7 +86,8 @@ final class AcademicLiveNotifier {
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion)
                 .setContentIntent(tap);
         if (state.received) {
             p.edit().putString(RECEIVED, state.key()).apply();

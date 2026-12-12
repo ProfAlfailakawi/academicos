@@ -102,7 +102,7 @@ final class AcademicLiveTests: XCTestCase {
         let data = try Data(contentsOf: url)
         struct Case: Decodable { var name: String; var state: AcademicLiveState }
         let cases = try JSONDecoder().decode([Case].self, from: data)
-        XCTAssertEqual(cases.count, 7)
+        XCTAssertEqual(cases.count, 8)
         let byName = Dictionary(uniqueKeysWithValues: cases.map { ($0.name, $0.state) })
         XCTAssertEqual(byName["assignment-with-time"]?.kind, "assignment")
         XCTAssertEqual(byName["assignment-with-time"]?.arabic, false)
@@ -112,6 +112,10 @@ final class AcademicLiveTests: XCTestCase {
         XCTAssertEqual(byName["date-only-no-kind"]?.hasTime, false)
         XCTAssertEqual(byName["received"]?.received, true)
         XCTAssertEqual(AcademicLiveWords.title(try XCTUnwrap(byName["received"])), "تم الاستلام")
+        // A received card without a time carries none (the app then never celebrates); with the store's real time it decodes to that instant.
+        XCTAssertNil(byName["received"]?.receivedAt)
+        XCTAssertEqual(byName["received-with-real-time"]?.receivedAt, APDate.parse("2026-12-06T13:59:30.000Z"))
+        XCTAssertEqual(byName["received-with-real-time"]?.received, true)
         // The state the server sends is the state the phone would build for the same deadline.
         let phone = try XCTUnwrap(AcademicLiveBuild.state(upcoming: [APUpcoming(id: "a", title: "", date: "2026-12-06T14:00:00.000Z", type: "deadline", kind: "defense")],
                                                            english: false, now: APDate.parse("2026-12-06T12:00:00.000Z")!, calendar: cal))

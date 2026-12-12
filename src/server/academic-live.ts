@@ -170,15 +170,24 @@ export type LiveState = {
   moment: MomentKind; done: number | null; total: number | null;
   /** Other moments waiting behind this card (the «و1 غيرها» chip): counts only. */
   waiting: number;
+  /**
+   * When the person's own hand-in happened (seconds since 2001, the store's real submission time). Present ONLY on a «received»
+   * card whose store record carries a real time; the key is omitted otherwise (never «now», never a guess). The app celebrates
+   * «تم التسليم» only from this field, and only while it is fresh. Optional: an older app ignores it, an older server omits it.
+   */
+  receivedAt?: number;
 };
 
 export const appleSeconds = (ms: number) => ms / 1000 - APPLE_EPOCH_S;
 
-export function liveState(moment: Moment, others: number, arabic: boolean, received = false, waiting = 0): LiveState {
-  return {
+export function liveState(moment: Moment, others: number, arabic: boolean, received = false, waiting = 0, receivedAtMs?: number | null): LiveState {
+  const state: LiveState = {
     due: appleSeconds(moment.dueMs), hasTime: moment.hasTime, others: Math.max(0, others), arabic, kind: moment.kind, received,
     moment: momentKind(moment), done: moment.done ?? null, total: moment.total ?? null, waiting: Math.max(0, waiting),
   };
+  // A real time only: a missing, zero or non-finite store time leaves the key out (no «now» fallback).
+  if (received && typeof receivedAtMs === "number" && Number.isFinite(receivedAtMs) && receivedAtMs > 0) state.receivedAt = appleSeconds(receivedAtMs);
+  return state;
 }
 
 /**
@@ -238,8 +247,8 @@ export function planLive(followed: string, moments: Moment[], arabic: boolean, n
   const waiting = waitingBehind(moments, kind, nowMs, off);
   if (mine && mine.receivedAtMs !== null) {
     const until = Math.floor(mine.receivedAtMs / 1000) + LIVE_LINGER_S;
-    if (until <= nowS) return { event: "end", state: liveState(mine, 0, arabic, true), dismissAtS: nowS, follows: followed };
-    return { event: "end", state: liveState(mine, 0, arabic, true), dismissAtS: until, follows: followed };
+    if (until <= nowS) return { event: "end", state: liveState(mine, 0, arabic, true, 0, mine.receivedAtMs), dismissAtS: nowS, follows: followed };
+    return { event: "end", state: liveState(mine, 0, arabic, true, 0, mine.receivedAtMs), dismissAtS: until, follows: followed };
   }
   if (ahead && inWindow(ahead.moment, nowMs)) {
     return { event: "update", state: liveState(ahead.moment, ahead.others, arabic, false, waiting), follows: ahead.moment.key };

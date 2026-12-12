@@ -129,6 +129,16 @@ final class AcademicLiveTests: XCTestCase {
         XCTAssertFalse(AcademicLiveFreshness.canWrite(loadedAt: now.addingTimeInterval(3600), fromCache: false, now: now), "a clock that went back")
     }
 
+    func testAFailedDashboardCallIsNotALiveReading() throws {
+        let ok = APNoticeFeed(upcoming: [], dashboardOK: true), failed = APNoticeFeed(upcoming: [], dashboardOK: false)
+        XCTAssertTrue(ok.isLiveReading(stale: false))
+        XCTAssertFalse(failed.isLiveReading(stale: false), "an empty list only because the call failed must not end the card")
+        XCTAssertFalse(ok.isLiveReading(stale: true))
+        // A feed stored before the field existed still decodes.
+        let old = Data(#"{"records":[],"risks":[],"upcoming":[]}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(APNoticeFeed.self, from: old).dashboardOK)
+    }
+
     func testHidingTheCardOnlyRemembersTheDeadline() {
         let due = Date(timeIntervalSince1970: 1_800_000_000)
         let state = AcademicLiveState(due: due, hasTime: true, others: 0, arabic: true)

@@ -458,3 +458,11 @@ test("native: card requests never use URLSession.shared, and the hide button is 
     assert.match(text, /"إخفاء"/);
   }
 });
+
+test("native: the Mac stub takes fromCache, the Live reference is iOS-only, a failed dashboard is not a live reading", () => {
+  assert.match(readFileSync("apple/macos/Sources/MacShell.swift", "utf8"), /func updateLive\(upcoming: \[APUpcoming\], english: Bool, fromCache: Bool = false\)/);
+  assert.match(readFileSync("apple/ios/App/App/Assistant/AcademicAssistant.swift", "utf8"), /#if os\(iOS\)\s+await AcademicLive\.hide\(\)\s+#endif/);
+  const data = readFileSync("apple/ios/App/App/Screens/AcademicData.swift", "utf8");
+  assert.match(data, /dashboardOK: dashboard != nil/);
+  assert.match(data, /fromCache: !v\.isLiveReading\(stale: stale\)/);
+});

@@ -213,7 +213,7 @@ final class AcademicCompanion {
     }
 
     func update(_ briefing: AcademicBriefing?) { if let briefing { MacMenuStatus.shared.set(briefing) } }
-    func updateLive(upcoming: [APUpcoming], english: Bool) {}
+    func updateLive(upcoming: [APUpcoming], english: Bool, fromCache: Bool = false) {}
 
     func index(_ items: [AcademicSpotItem]) {
         let mapped = items.prefix(AcademicSpot.maxProjects + AcademicSpot.maxDeadlines + AcademicSpot.maxTasks).map { i -> CSSearchableItem in

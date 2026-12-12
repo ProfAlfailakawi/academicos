@@ -78,7 +78,7 @@ test("a new personal notification pushes its targetPath; push=false silences it"
   assert.equal(fake.sent.length, 1);
   const payload = JSON.parse(fake.sent[0].body);
   assert.equal(payload.url, "/app/project/p1");
-  assert.equal(payload.aps.alert.title, "نُشرت درجتك");
+  assert.equal(payload.aps.alert.title, "لديك إشعار جديد", "no pushKind: the generic text, never the stored title");
   assert.equal(payload.aps.category, "ACADEMIC_NOTICE");
 
   /* مسارٌ خارجي لا يُمرَّر: يفتح الإشعارات بدلاً منه. */
@@ -163,5 +163,87 @@ test("registering the same token again keeps the phone's Lock Screen choices; an
   assert.equal(again?.createdAt, first?.createdAt);
   await saveDevice(TENANT, "u2", TOKEN_A);
   assert.equal((await read())?.calm, undefined, "another person on this phone starts with no choices of the last one");
+  setNativePushTestHooks({ store: null, sender: null });
+});
+
+/* ── Notification privacy ─────────────────────────────────────────────────── */
+const SENSITIVE = ["سارة المطيري", "Sara Almutairi", "مقال الأدب الحديث", "Modern Lit Essay", "97/100", "88.5", "0551234567", "sara@example.com", "لماذا اخترنا هذه المنهجية؟", "تعليق المعلم السري", "KWD 25", "CONFIDENTIAL-REASON"];
+
+async function pushOf(item: Record<string, unknown>, profile?: Record<string, unknown>) {
+  const store = createDemoFirestore();
+  const fake = fakeApns();
+  setNativePushTestHooks({ store, sender: createApnsSender({ env: () => apnsEnv, connect: fake.connect as never }) });
+  if (profile) await store.collection("profiles").doc("student").set(profile);
+  await saveDevice(TENANT, "student", TOKEN_A);
+  pushForNotification({ id: "n", tenantId: TENANT, userId: "student", ...item } as never);
+  await settle();
+  assert.equal(fake.sent.length, 1);
+  return { payload: JSON.parse(fake.sent[0].body), headers: fake.sent[0].headers, raw: fake.sent[0].body };
+}
+
+test("privacy: every push kind carries no name, title, score, phone, email, free text or amount; route, tag and thread are unchanged", async () => {
+  const kinds = ["grade", "returned", "submission", "clarification", "teacher-request", "account", "generic", undefined] as const;
+  for (const kind of kinds) {
+    for (const language of ["ar", "en", "tr"]) {
+      const { payload, raw, headers } = await pushOf({
+        pushKind: kind, type: "assignment", groupKey: "clarification:thread-9", targetPath: "/app/project/p-77",
+        title: `تم نشر درجة ${SENSITIVE[2]} — ${SENSITIVE[0]} ${SENSITIVE[4]}`,
+        body: SENSITIVE.join(" | "),
+      }, { language });
+      for (const secret of SENSITIVE) assert.ok(!raw.includes(secret), `${kind}/${language} leaked ${secret}`);
+      assert.ok(!/\d{2,}/.test(`${payload.aps.alert.title} ${payload.aps.alert.body}`), "no digits or counts of anything personal");
+      assert.equal(payload.url, "/app/project/p-77", "route unchanged");
+      assert.equal(payload.aps.category, "ACADEMIC_NOTICE");
+      assert.equal(payload.aps["thread-id"], "clarification:thread-9");
+      assert.equal(headers["apns-collapse-id"], "clarification:thread-9", "tag/collapse id still computed from the original groupKey");
+      assert.ok(payload.aps.alert.title.length > 0 && payload.aps.alert.body.length > 0);
+    }
+  }
+});
+
+test("privacy: Arabic and English text per kind, and an old app still gets a normal alert title and body", async () => {
+  const ar = await pushOf({ pushKind: "grade", title: "x", body: "y" });
+  assert.deepEqual(ar.payload.aps.alert, { title: "تم نشر درجة جديدة", body: "افتح التطبيق للاطلاع على التفاصيل." });
+  const en = await pushOf({ pushKind: "submission", title: "x", body: "y" }, { language: "en" });
+  assert.deepEqual(en.payload.aps.alert, { title: "New submission received", body: "Open the app to review it." });
+  assert.equal((await pushOf({ pushKind: "returned" })).payload.aps.alert.title, "أُعيد تسليم للمراجعة");
+  assert.equal((await pushOf({ pushKind: "clarification" })).payload.aps.alert.title, "وصل توضيح جديد على أحد مشاريعك");
+  assert.equal((await pushOf({ pushKind: "teacher-request" })).payload.aps.alert.title, "وصل قرار بشأن طلبك");
+  assert.equal((await pushOf({ pushKind: "account" })).payload.aps.alert.title, "تم تسجيل طلبك");
+  assert.deepEqual(Object.keys(ar.payload.aps.alert).sort(), ["body", "title"], "the alert shape old apps read is unchanged");
+  assert.equal(ar.payload.aps["thread-id"], "notice", "thread-id is the unchanged tag");
+  setNativePushTestHooks({ store: null, sender: null });
+});
+
+test("privacy: createNotification keeps the full text in the inbox record, strips pushKind, and pushes only the generic text", async () => {
+  const { createNotification } = await import("../src/server/notifications");
+  const { DemoSandbox } = await import("../src/server/demoSandbox");
+  const fake = fakeApns();
+  setNativePushTestHooks({ store: createDemoFirestore(), sender: createApnsSender({ env: () => apnsEnv, connect: fake.connect as never }) });
+  await saveDevice(TENANT, "student", TOKEN_A);
+  const token = DemoSandbox.create(60_000);
+  let saved: any = null;
+  let stored: any = null;
+  const done = new Promise<void>((resolve, reject) => {
+    DemoSandbox.run(token, 60_000, () => {
+      void (async () => {
+        saved = await createNotification({
+          tenantId: TENANT, userId: "student", type: "assignment", priority: "important", channels: ["in_app"], groupKey: "g1",
+          title: `تم نشر درجة ${SENSITIVE[2]}`, body: `درجتك ${SENSITIVE[4]}`, targetPath: "/app/project/p1", pushKind: "grade",
+        });
+        stored = (await DemoSandbox.currentFirestore().collection("notifications").doc(saved.id).get()).data();
+      })().then(resolve, reject);
+    });
+  });
+  await done;
+  await settle();
+  assert.ok(stored.title.includes(SENSITIVE[2]) && stored.body.includes(SENSITIVE[4]), "inbox keeps the full text");
+  assert.equal("pushKind" in stored, false, "pushKind is not stored");
+  assert.equal(fake.sent.length, 1);
+  const body = JSON.parse(fake.sent[0].body);
+  assert.equal(body.aps.alert.title, "تم نشر درجة جديدة");
+  assert.equal(body.aps["thread-id"], "g1");
+  assert.equal(body.url, "/app/project/p1");
+  assert.ok(!fake.sent[0].body.includes(SENSITIVE[2]) && !fake.sent[0].body.includes(SENSITIVE[4]));
   setNativePushTestHooks({ store: null, sender: null });
 });

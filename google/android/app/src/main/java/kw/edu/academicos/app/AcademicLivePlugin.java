@@ -30,18 +30,25 @@ public class AcademicLivePlugin extends Plugin {
             if (!AcademicLiveNotifier.canPost(getContext())) { call.resolve(new JSObject()); return; }
             android.content.SharedPreferences p = getContext().getSharedPreferences("academic.live", android.content.Context.MODE_PRIVATE);
             String deviceId = p.getString("fcmDeviceId", "");
+            String registrationId = p.getString("fcmRegistrationId", "");
             if (deviceId.isEmpty()) {
                 deviceId = java.util.UUID.randomUUID().toString().replace("-", "");
-                p.edit().putString("fcmDeviceId", deviceId).apply();
             }
+            if (registrationId.isEmpty()) registrationId = java.util.UUID.randomUUID().toString().replace("-", "");
             final String stableId = deviceId;
+            final String stableRegistration = registrationId;
+            p.edit().putString("fcmDeviceId", stableId).putString("fcmRegistrationId", stableRegistration).apply();
             FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
+                // Keep a pending token before returning to JS so sign-out can revoke an in-flight registration too.
+                p.edit().putString("fcmPendingToken", token).apply();
                 JSObject out = new JSObject();
                 out.put("token", token);
                 out.put("deviceId", stableId);
+                out.put("registrationId", stableRegistration);
                 out.put("deviceKey", p.getString("fcmDeviceKey", ""));
                 out.put("registeredToken", p.getString("fcmRegisteredToken", ""));
                 out.put("registeredAt", p.getLong("fcmRegisteredAt", 0));
+                out.put("registeredUserId", p.getString("fcmRegisteredUserId", ""));
                 call.resolve(out);
             }).addOnFailureListener(error -> call.resolve(new JSObject()));
         } catch (RuntimeException error) { call.resolve(new JSObject()); }
@@ -50,12 +57,14 @@ public class AcademicLivePlugin extends Plugin {
     @PluginMethod
     public void markRegistered(PluginCall call) {
         String token = call.getString("token", ""), key = call.getString("deviceKey", ""), deviceId = call.getString("deviceId", "");
-        if (token.length() < 80 || token.length() > 4096 || key.length() < 32 || key.length() > 128) { call.reject("invalid registration"); return; }
+        String registrationId = call.getString("registrationId", ""), userId = call.getString("userId", "");
+        if (token.length() < 80 || token.length() > 4096 || key.length() < 32 || key.length() > 128 || userId.isEmpty()) { call.reject("invalid registration"); return; }
         android.content.SharedPreferences p = getContext().getSharedPreferences("academic.live", android.content.Context.MODE_PRIVATE);
-        // A late HTTP reply from the previous account must not restore its key after sign-out cleared the install id.
-        if (!deviceId.equals(p.getString("fcmDeviceId", ""))) { JSObject out = new JSObject(); out.put("stored", false); call.resolve(out); return; }
+        // A late HTTP reply from the previous account/generation must not restore its key after clear or account switch.
+        if (!deviceId.equals(p.getString("fcmDeviceId", "")) || !registrationId.equals(p.getString("fcmRegistrationId", ""))) { JSObject out = new JSObject(); out.put("stored", false); call.resolve(out); return; }
         p.edit()
-                .putString("fcmDeviceKey", key).putString("fcmRegisteredToken", token).putLong("fcmRegisteredAt", System.currentTimeMillis()).apply();
+                .putString("fcmDeviceKey", key).putString("fcmRegisteredToken", token).putString("fcmPendingToken", token)
+                .putString("fcmRegisteredUserId", userId).putLong("fcmRegisteredAt", System.currentTimeMillis()).apply();
         JSObject out = new JSObject(); out.put("stored", true); call.resolve(out);
     }
 
@@ -104,24 +113,26 @@ public class AcademicLivePlugin extends Plugin {
     @PluginMethod
     public void clear(PluginCall call) {
         android.content.SharedPreferences p = getContext().getSharedPreferences("academic.live", android.content.Context.MODE_PRIVATE);
-        String token = p.getString("fcmRegisteredToken", ""), deviceId = p.getString("fcmDeviceId", "");
-        if (token.length() >= 80 && !deviceId.isEmpty()) {
-            new Thread(() -> removeFcmRegistration(token, deviceId)).start();
-        }
+        String token = p.getString("fcmPendingToken", p.getString("fcmRegisteredToken", "")), deviceId = p.getString("fcmDeviceId", "");
+        String registrationId = p.getString("fcmRegistrationId", "");
         AcademicLiveNotifier.clear(getContext());
         p.edit()
-                .remove("fcmDeviceKey").remove("fcmDeviceId").remove("fcmRegisteredToken").remove("fcmRegisteredAt").apply();
-        call.resolve();
+                .remove("fcmDeviceKey").remove("fcmDeviceId").remove("fcmRegistrationId").remove("fcmPendingToken")
+                .remove("fcmRegisteredToken").remove("fcmRegisteredAt").remove("fcmRegisteredUserId").apply();
+        new Thread(() -> {
+            if (token.length() >= 80 && !deviceId.isEmpty() && registrationId.matches("[a-f0-9]{32}")) removeFcmRegistration(token, deviceId, registrationId);
+            getActivity().runOnUiThread(call::resolve);
+        }).start();
     }
 
-    private static void removeFcmRegistration(String token, String deviceId) {
+    private static void removeFcmRegistration(String token, String deviceId, String registrationId) {
         java.net.HttpURLConnection connection = null;
         try {
             java.net.URL url = new java.net.URL("https://" + MainActivity.APP_LINK_HOST + "/api/academic-live/start-token/remove");
             connection = (java.net.HttpURLConnection) url.openConnection();
             connection.setConnectTimeout(5000); connection.setReadTimeout(5000); connection.setRequestMethod("POST");
             connection.setRequestProperty("Content-Type", "application/json"); connection.setDoOutput(true);
-            org.json.JSONObject body = new org.json.JSONObject().put("deviceId", deviceId).put("fcmToken", token);
+            org.json.JSONObject body = new org.json.JSONObject().put("deviceId", deviceId).put("registrationId", registrationId).put("fcmToken", token);
             try (java.io.OutputStream out = connection.getOutputStream()) { out.write(body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
             connection.getResponseCode();
         } catch (Exception ignored) { /* local device binding is already cleared; the server token ages out if offline */ }

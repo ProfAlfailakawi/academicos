@@ -21,7 +21,7 @@ import { calmFromStored, calmRecord, effectiveOff, hasCalmFields, kindOff, parse
 import { startOncePerDevice } from "./live-trigger";
 import { academicFcmTokenMatches, academicLiveFcmData, validAcademicFcmToken } from "./academic-live-fcm";
 
-export const LIVE_COLLECTIONS = { activities: "academicLiveActivities", startTokens: "academicLiveStartTokens", starts: "academicLiveStarts", alerts: "academicLiveAlerts" } as const;
+export const LIVE_COLLECTIONS = { activities: "academicLiveActivities", startTokens: "academicLiveStartTokens", startRevocations: "academicLiveStartTokenRevocations", starts: "academicLiveStarts", alerts: "academicLiveAlerts" } as const;
 /** Two pushes to one card are at least this far apart unless the moment itself moved: a class handing in at once is one update. */
 export const MIN_UPDATE_GAP_MS = 60_000;
 /** Most instructor assignments whose counts one wake reads (the ones nearest to now). */
@@ -137,29 +137,40 @@ export function createAcademicLive(deps: LiveDeps) {
     const hasApns = isApnsToken(body?.token);
     const hasFcm = validAcademicFcmToken(body?.fcmToken);
     if ((!hasApns && !hasFcm) || !isSafeId(body?.deviceId)) throw new LiveError("INVALID");
+    const registrationId = String(body?.registrationId || "");
+    if (hasFcm && !/^[a-f0-9]{32}$/.test(registrationId)) throw new LiveError("INVALID");
     const ref = col(LIVE_COLLECTIONS.startTokens).doc(sha(body.deviceId));
     const mine = await col(LIVE_COLLECTIONS.startTokens).where("userId", "==", auth.userId).limit(MAX_START_TOKENS_PER_USER + 1).get();
     if (mine.docs.filter((d: any) => d.id !== ref.id).length >= MAX_START_TOKENS_PER_USER) throw new LiveError("TOO_MANY");
-    const existing = await ref.get();
-    const current = existing.exists ? existing.data() : null;
-    // The same install under another account replaces the earlier registration, but only by someone who holds the earlier
-    // registration's own push token or device key: a stranger who knows a device id cannot overwrite it.
-    if (current && current.userId !== auth.userId) {
-      const sameKey = typeof body.deviceKey === "string" && current.keyHash && safeEqual(String(current.keyHash), sha(body.deviceKey));
-      if (!sameKey && !safeEqual(String(current.token || ""), String(body.token).toLowerCase())) throw new LiveError("FORBIDDEN");
-    }
-    const presented = typeof body.deviceKey === "string" ? body.deviceKey : "";
-    const keepKey = current && current.userId === auth.userId && presented && current.keyHash && safeEqual(String(current.keyHash), sha(presented));
-    const deviceKey = keepKey ? undefined : randomBytes(24).toString("hex");
     const at = now();
-    await ref.set({
-      token: hasApns ? String(body.token).toLowerCase() : null,
-      fcmToken: hasFcm ? String(body.fcmToken) : current?.fcmToken ?? null,
-      platform: hasFcm ? "android" : "ios", userId: auth.userId, tenantId: auth.tenantId, deviceId: body.deviceId,
-      arabic: !(body.arabic === false || body.arabic === "false"), tzOffset: cleanOffset(body.tzOffset),
-      keyHash: deviceKey ? sha(deviceKey) : current!.keyHash, updatedAt: at,
-      // Choices the person made on this phone (cards off, quiet hours, the alert switch); an older app sends none and keeps the stored ones.
-      ...(hasCalmFields(body) ? { calm: calmRecord(parseCalm(body)) } : current && current.userId === auth.userId && current.calm ? { calm: current.calm } : {}),
+    const revokedRef = hasFcm ? col(LIVE_COLLECTIONS.startRevocations).doc(sha(`${body.deviceId}|${registrationId}`)) : null;
+    let deviceKey: string | undefined;
+    // The registration and its sign-out tombstone share a transaction. If sign-out wins the race, the stale request sees
+    // the tombstone; if registration wins, sign-out removes it and writes the tombstone atomically.
+    await deps.db().runTransaction(async (tx: any) => {
+      const revoked = revokedRef ? await tx.get(revokedRef) : null;
+      if (revoked?.exists) throw new LiveError("FORBIDDEN");
+      const existing = await tx.get(ref);
+      const current = existing.exists ? existing.data() : null;
+      // The same install under another account replaces the earlier registration only with proof of that install.
+      if (current && current.userId !== auth.userId) {
+        const sameKey = typeof body.deviceKey === "string" && current.keyHash && safeEqual(String(current.keyHash), sha(body.deviceKey));
+        if (!sameKey && !safeEqual(String(current.token || ""), String(body.token).toLowerCase())
+            && !academicFcmTokenMatches(current.fcmToken, body.fcmToken)) throw new LiveError("FORBIDDEN");
+      }
+      const presented = typeof body.deviceKey === "string" ? body.deviceKey : "";
+      const keepKey = current && current.userId === auth.userId && presented && current.keyHash && safeEqual(String(current.keyHash), sha(presented));
+      deviceKey = keepKey ? undefined : randomBytes(24).toString("hex");
+      tx.set(ref, {
+        token: hasApns ? String(body.token).toLowerCase() : null,
+        fcmToken: hasFcm ? String(body.fcmToken) : current?.fcmToken ?? null,
+        registrationId: hasFcm ? registrationId : current?.registrationId ?? null,
+        platform: hasFcm ? "android" : "ios", userId: auth.userId, tenantId: auth.tenantId, deviceId: body.deviceId,
+        arabic: !(body.arabic === false || body.arabic === "false"), tzOffset: cleanOffset(body.tzOffset),
+        keyHash: deviceKey ? sha(deviceKey) : current!.keyHash, updatedAt: at,
+        // Choices the person made on this phone (cards off, quiet hours, the alert switch); an older app sends none and keeps the stored ones.
+        ...(hasCalmFields(body) ? { calm: calmRecord(parseCalm(body)) } : current && current.userId === auth.userId && current.calm ? { calm: current.calm } : {}),
+      });
     });
     // A card the phone already shows must not be started again by the server.
     if (/^t?\d{9,11}$/.test(String(body.due ?? ""))) await col(LIVE_COLLECTIONS.starts).doc(sha(`${body.deviceId}|${body.due}`)).set({ at, by: "start-token" }, { merge: true });
@@ -168,17 +179,28 @@ export function createAcademicLive(deps: LiveDeps) {
     return deviceKey ? { deviceKey } : {};
   }
 
-  async function removeStartToken(input: { deviceId: unknown; token?: unknown; fcmToken?: unknown }) {
+  async function removeStartToken(input: { deviceId: unknown; registrationId?: unknown; token?: unknown; fcmToken?: unknown }) {
     const apns = isApnsToken(input.token), fcm = validAcademicFcmToken(input.fcmToken);
     if (!isSafeId(input.deviceId) || (!apns && !fcm)) throw new LiveError("INVALID");
+    const registrationId = String(input.registrationId || "");
+    if (fcm && !/^[a-f0-9]{32}$/.test(registrationId)) throw new LiveError("INVALID");
     const ref = col(LIVE_COLLECTIONS.startTokens).doc(sha(input.deviceId));
+    if (fcm) {
+      const revokedRef = col(LIVE_COLLECTIONS.startRevocations).doc(sha(`${input.deviceId}|${registrationId}`));
+      await deps.db().runTransaction(async (tx: any) => {
+        const [snap, revoked] = await Promise.all([tx.get(ref), tx.get(revokedRef)]);
+        const data = snap.exists ? snap.data() || {} : {};
+        if (snap.exists && data.registrationId === registrationId && academicFcmTokenMatches(data.fcmToken, input.fcmToken)) tx.delete(ref);
+        else if (snap.exists && data.fcmToken && !academicFcmTokenMatches(data.fcmToken, input.fcmToken)) return;
+        if (!revoked.exists) tx.set(revokedRef, { registrationId, deviceIdHash: sha(String(input.deviceId)), revokedAt: now() });
+      });
+      return;
+    }
     const snap = await ref.get();
     if (!snap.exists) return;
     const data = snap.data() || {};
     if (apns && safeEqual(String(data.token || ""), String(input.token).toLowerCase())) {
       if (data.fcmToken) await ref.set({ token: null }, { merge: true }); else await ref.delete();
-    } else if (fcm && academicFcmTokenMatches(data.fcmToken, input.fcmToken)) {
-      if (data.token) await ref.set({ fcmToken: null, androidKeyHash: null, androidKey: null, androidState: null }, { merge: true }); else await ref.delete();
     }
   }
 

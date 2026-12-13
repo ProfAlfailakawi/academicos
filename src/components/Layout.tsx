@@ -438,7 +438,7 @@ export function Layout() {
   useEffect(() => {
     if (!androidLiveAvailable()) return;
     if (!user?.id || demo) { clearAndroidLive(); return; }
-    const refresh = () => { if (document.visibilityState === "visible") api.dashboard().catch(() => undefined); };
+    const refresh = () => { if (document.visibilityState === "visible") api.dashboard(user.id).catch(() => undefined); };
     refresh();
     const timer = window.setInterval(refresh, 20 * 60 * 1000);
     return () => window.clearInterval(timer);

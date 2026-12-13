@@ -317,7 +317,8 @@ test("remote start: a device with a start token and a deadline in the window sta
 test("Android FCM: an authenticated device receives a data-only allowlisted start without academic text", async () => {
   const h = liveHarness();
   const token = "FCM_" + "x".repeat(120);
-  const { deviceKey } = await h.live.registerStartToken(U, { fcmToken: token, deviceId: "android-0002", tzOffset: KUWAIT });
+  const registrationId = "a".repeat(32);
+  const { deviceKey } = await h.live.registerStartToken(U, { fcmToken: token, deviceId: "android-0002", registrationId, tzOffset: KUWAIT });
   assert.equal(typeof deviceKey, "string");
   await h.live.reconcileUser("u1");
   assert.equal(h.androidPushes.length, 1);
@@ -339,10 +340,13 @@ test("Android FCM: an authenticated device receives a data-only allowlisted star
   assert.equal(h.androidPushes.at(-1)?.data.liveReceived, "1", "a real, recent hand-in gets its short received state");
   assert.equal(h.androidPushes.at(-1)?.data.liveExpiresAt, String(NOW + LIVE_LINGER_S * 1000));
   assert.equal(JSON.stringify(h.androidPushes).includes(TITLE), false);
-  await h.live.removeStartToken({ deviceId: "android-0002", fcmToken: "FCM_" + "y".repeat(120) });
+  await h.live.removeStartToken({ deviceId: "android-0002", registrationId, fcmToken: "FCM_" + "y".repeat(120) });
   assert.equal((await h.db.collection(LIVE_COLLECTIONS.startTokens).get()).docs.length, 1, "wrong token cannot unregister the device");
-  await h.live.removeStartToken({ deviceId: "android-0002", fcmToken: token });
+  await h.live.removeStartToken({ deviceId: "android-0002", registrationId, fcmToken: token });
   assert.equal((await h.db.collection(LIVE_COLLECTIONS.startTokens).get()).docs.length, 0);
+  await assert.rejects(h.live.registerStartToken(U, { fcmToken: token, deviceId: "android-0002", registrationId }), (e: any) => e.code === "FORBIDDEN", "late request from a signed-out generation is tombstoned");
+  await h.live.registerStartToken(U, { fcmToken: token, deviceId: "android-0003", registrationId: "b".repeat(32) });
+  assert.equal((await h.db.collection(LIVE_COLLECTIONS.startTokens).get()).docs.length, 1, "a fresh installation generation can register");
 });
 
 test("Android FCM sender: fake only, data-only, bounded high priority and fail-closed default", async () => {

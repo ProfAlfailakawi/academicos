@@ -87,7 +87,7 @@ export function registerAcademicLiveOpenRoutes(app: Express, deps: Deps) {
   });
   app.post("/api/academic-live/start-token/remove", open, small, async (req, res) => {
     try {
-      await deps.live.removeStartToken({ deviceId: req.body?.deviceId, token: req.body?.token, fcmToken: req.body?.fcmToken });
+      await deps.live.removeStartToken({ deviceId: req.body?.deviceId, registrationId: req.body?.registrationId, token: req.body?.token, fcmToken: req.body?.fcmToken });
       res.json({ ok: true });
     } catch (error) {
       const f = failure(error);

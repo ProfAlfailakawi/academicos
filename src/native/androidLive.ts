@@ -7,8 +7,8 @@ type UpcomingItem = { date?: string; type?: string; kind?: string; received?: bo
 type LivePlugin = {
   sync?: (o: { items: unknown[]; locale: string }) => unknown;
   clear?: () => unknown;
-  registration?: () => Promise<{ token?: string; deviceId?: string; deviceKey?: string; registeredToken?: string; registeredAt?: number }>;
-  markRegistered?: (o: { token: string; deviceKey: string; deviceId: string }) => Promise<{ stored?: boolean }>;
+  registration?: () => Promise<{ token?: string; deviceId?: string; registrationId?: string; deviceKey?: string; registeredToken?: string; registeredAt?: number; registeredUserId?: string }>;
+  markRegistered?: (o: { token: string; deviceKey: string; deviceId: string; registrationId: string; userId: string }) => Promise<{ stored?: boolean }>;
 };
 
 function plugin(): LivePlugin | null {
@@ -28,8 +28,8 @@ export async function androidLiveRegistration() {
   try { return await plugin()?.registration?.() ?? null; } catch { return null; }
 }
 
-export async function markAndroidLiveRegistered(token: string, deviceKey: string, deviceId: string) {
-  try { return (await plugin()?.markRegistered?.({ token, deviceKey, deviceId }))?.stored === true; } catch { return false; }
+export async function markAndroidLiveRegistered(token: string, deviceKey: string, deviceId: string, registrationId: string, userId: string) {
+  try { return (await plugin()?.markRegistered?.({ token, deviceKey, deviceId, registrationId, userId }))?.stored === true; } catch { return false; }
 }
 
 /** The payload the plugin gets: the titles of the dashboard's entries are dropped here, before anything leaves the page. */
@@ -61,4 +61,8 @@ export function syncAndroidLive(upcoming: UpcomingItem[], locale: string) {
 export function clearAndroidLive() {
   const p = plugin();
   if (p?.clear) quiet(() => p.clear!());
+}
+
+export async function clearAndroidLiveAndWait() {
+  try { await plugin()?.clear?.(); } catch { /* local card cleanup remains best effort */ }
 }

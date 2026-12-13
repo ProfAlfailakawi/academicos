@@ -12,6 +12,8 @@ public final class AcademicLiveFcmService extends FirebaseMessagingService {
     @Override public void onMessageReceived(RemoteMessage message) {
         Map<String, String> data = message.getData();
         SharedPreferences p = getSharedPreferences("academic.live", Context.MODE_PRIVATE);
+        String targetUser = p.getString("fcmTargetUserId", "");
+        if (targetUser.isEmpty() || !targetUser.equals(p.getString("fcmRegisteredUserId", ""))) return;
         String key = p.getString("fcmDeviceKey", "");
         if (!AcademicLiveFcmBinding.isBoundToDeviceKey(data, key)) return;
         LiveFcm.Event event = LiveFcm.parse(data, System.currentTimeMillis());

@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { publishNativeNav } from "../native/nativeNav";
 import { buildNativeData, clearNativeData, publishNativeData, registerNativeRequest } from "../native/nativeData";
-import { androidLiveAvailable, clearAndroidLiveAndWait } from "../native/androidLive";
+import { androidLiveAvailable, clearAndroidLiveAndWait, setActiveAndroidLiveUser } from "../native/androidLive";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { onNativePushOpened } from "../lib/native-push";
 import {
@@ -434,6 +434,7 @@ export function Layout() {
     );
   }, [user?.id, user?.role, locale, location.pathname, demo]);
   useEffect(() => () => clearNativeData(), []);
+  useLayoutEffect(() => { setActiveAndroidLiveUser(user?.id && !demo ? user.id : ""); }, [user?.id, demo]);
   // أندرويد: بطاقة الموعد (إشعار بعدّ تنازلي) تتبع لوحة التحكم؛ تُقرأ هنا عند الدخول ثم كل 20 دقيقة والصفحة ظاهرة. لا أثر في المتصفح ولا في iPhone.
   useEffect(() => {
     if (!androidLiveAvailable()) return;

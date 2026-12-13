@@ -61,7 +61,8 @@ public class AcademicLivePlugin extends Plugin {
         if (token.length() < 80 || token.length() > 4096 || key.length() < 32 || key.length() > 128 || userId.isEmpty()) { call.reject("invalid registration"); return; }
         android.content.SharedPreferences p = getContext().getSharedPreferences("academic.live", android.content.Context.MODE_PRIVATE);
         // A late HTTP reply from the previous account/generation must not restore its key after clear or account switch.
-        if (!deviceId.equals(p.getString("fcmDeviceId", "")) || !registrationId.equals(p.getString("fcmRegistrationId", ""))) { JSObject out = new JSObject(); out.put("stored", false); call.resolve(out); return; }
+        if (!deviceId.equals(p.getString("fcmDeviceId", "")) || !registrationId.equals(p.getString("fcmRegistrationId", ""))
+                || !userId.equals(p.getString("fcmTargetUserId", ""))) { JSObject out = new JSObject(); out.put("stored", false); call.resolve(out); return; }
         p.edit()
                 .putString("fcmDeviceKey", key).putString("fcmRegisteredToken", token).putString("fcmPendingToken", token)
                 .putString("fcmRegisteredUserId", userId).putLong("fcmRegisteredAt", System.currentTimeMillis()).apply();
@@ -73,8 +74,28 @@ public class AcademicLivePlugin extends Plugin {
         run(call, false);
     }
 
+    @PluginMethod
+    public void setActiveUser(PluginCall call) {
+        String userId = call.getString("userId", "");
+        android.content.SharedPreferences p = getContext().getSharedPreferences("academic.live", android.content.Context.MODE_PRIVATE);
+        String previous = p.getString("fcmTargetUserId", "");
+        p.edit().putString("fcmTargetUserId", userId).apply();
+        if (!previous.equals(userId)) {
+            // A prior account's page card must disappear immediately; keep its token/generation for the queued server revocation.
+            AcademicLiveNotifier.clear(getContext());
+            p.edit().remove("fcmCurrentKey").remove("fcmRevisionAt").apply();
+        }
+        call.resolve();
+    }
+
     private void run(PluginCall call, boolean alreadyAsked) {
         try {
+            String userId = call.getString("userId", "");
+            android.content.SharedPreferences livePrefs = getContext().getSharedPreferences("academic.live", android.content.Context.MODE_PRIVATE);
+            if (userId.isEmpty() || !userId.equals(livePrefs.getString("fcmTargetUserId", ""))) {
+                AcademicLiveNotifier.clear(getContext());
+                JSObject ignored = new JSObject(); ignored.put("shown", false); call.resolve(ignored); return;
+            }
             List<AcademicLiveLogic.Item> items = new ArrayList<>();
             JSArray raw = call.getArray("items");
             if (raw != null) {
@@ -118,7 +139,7 @@ public class AcademicLivePlugin extends Plugin {
         AcademicLiveNotifier.clear(getContext());
         p.edit()
                 .remove("fcmDeviceKey").remove("fcmDeviceId").remove("fcmRegistrationId").remove("fcmPendingToken")
-                .remove("fcmRegisteredToken").remove("fcmRegisteredAt").remove("fcmRegisteredUserId").apply();
+                .remove("fcmRegisteredToken").remove("fcmRegisteredAt").remove("fcmRegisteredUserId").remove("fcmTargetUserId").apply();
         new Thread(() -> {
             if (token.length() >= 80 && !deviceId.isEmpty() && registrationId.matches("[a-f0-9]{32}")) removeFcmRegistration(token, deviceId, registrationId);
             getActivity().runOnUiThread(call::resolve);

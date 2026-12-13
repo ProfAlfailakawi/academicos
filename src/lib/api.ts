@@ -742,7 +742,7 @@ export const api = {
   dashboard: (androidUserId?: string) =>
     request<{ success: true; summary: DashboardSummary }>("/api/dashboard").then((r) => {
       // Android: the deadline card follows the dashboard (a no-op in the browser and on iPhone).
-      syncAndroidLive(r.summary?.upcoming ?? [], document.documentElement.lang || "ar");
+      if (androidUserId) syncAndroidLive(r.summary?.upcoming ?? [], document.documentElement.lang || "ar", androidUserId);
       // The server may start/update/end the same card while the WebView is closed. Registration uses this page's existing
       // Firebase session and App Check headers; no token is stored in web storage or sent to analytics.
       void serializeAndroidLive(async () => {

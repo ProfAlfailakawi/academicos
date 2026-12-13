@@ -5,7 +5,8 @@
  */
 type UpcomingItem = { date?: string; type?: string; kind?: string; received?: boolean; projectId?: string };
 type LivePlugin = {
-  sync?: (o: { items: unknown[]; locale: string }) => unknown;
+  sync?: (o: { items: unknown[]; locale: string; userId: string }) => unknown;
+  setActiveUser?: (o: { userId: string }) => unknown;
   clear?: () => unknown;
   registration?: () => Promise<{ token?: string; deviceId?: string; registrationId?: string; deviceKey?: string; registeredToken?: string; registeredAt?: number; registeredUserId?: string }>;
   markRegistered?: (o: { token: string; deviceKey: string; deviceId: string; registrationId: string; userId: string }) => Promise<{ stored?: boolean }>;
@@ -25,6 +26,12 @@ function plugin(): LivePlugin | null {
 export const androidLiveAvailable = () => plugin() !== null;
 
 let accountWork: Promise<unknown> = Promise.resolve();
+let activeAndroidUserId = "";
+export function setActiveAndroidLiveUser(userId: string) {
+  activeAndroidUserId = userId;
+  const p = plugin();
+  if (p?.setActiveUser) quiet(() => p.setActiveUser!({ userId }));
+}
 /** Serialize account changes, registration requests and sign-out cleanup so an older dashboard reply cannot win last. */
 export function serializeAndroidLive<T>(operation: () => Promise<T>): Promise<T> {
   const next = accountWork.then(operation, operation);
@@ -60,9 +67,10 @@ function quiet(call: () => unknown) {
   }
 }
 
-export function syncAndroidLive(upcoming: UpcomingItem[], locale: string) {
+export function syncAndroidLive(upcoming: UpcomingItem[], locale: string, userId: string) {
+  if (!userId || userId !== activeAndroidUserId) return;
   const p = plugin();
-  if (p?.sync) quiet(() => p.sync!({ items: androidLiveItems(upcoming), locale: locale === "en" ? "en" : "ar" }));
+  if (p?.sync) quiet(() => p.sync!({ items: androidLiveItems(upcoming), locale: locale === "en" ? "en" : "ar", userId }));
 }
 
 export async function clearAndroidLiveAndWait() {

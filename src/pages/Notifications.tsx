@@ -27,6 +27,7 @@ import { NativePushCard } from "../components/NativePushCard";
 import { formatDateTime, useI18n } from "../lib/i18n";
 import { localizedUiError } from "../lib/ui-error";
 import { Skeleton } from "../components/ui/Skeleton";
+import { useAuth } from "../contexts/AuthContext";
 
 type Notice = {
   id: string;
@@ -52,6 +53,7 @@ const defaults: NotificationPreferences = {
 
 export function Notifications() {
   const { t, locale } = useI18n();
+  const { user } = useAuth();
   const [data, setData] = useState<DashboardSummary | null>(null),
     [persisted, setPersisted] = useState<NotificationRecord[]>([]),
     [prefs, setPrefs] = useState<NotificationPreferences>(defaults),
@@ -64,7 +66,7 @@ export function Notifications() {
     setError("");
     try {
       const [d, n, p] = await Promise.all([
-        api.dashboard(),
+        api.dashboard(user?.id),
         api.notifications(),
         api.notificationPreferences(),
       ]);

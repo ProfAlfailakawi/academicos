@@ -4,7 +4,13 @@
  * و«تم التسليم» ومعرّف المشروع فقط. في المتصفح وفي iPhone لا يفعل شيئًا.
  */
 type UpcomingItem = { date?: string; type?: string; kind?: string; received?: boolean; projectId?: string };
-type LivePlugin = { sync?: (o: { items: unknown[]; locale: string }) => unknown; clear?: () => unknown };
+type LivePlugin = {
+  sync?: (o: { items: unknown[]; locale: string; userId: string }) => unknown;
+  setActiveUser?: (o: { userId: string }) => unknown;
+  clear?: (o?: { preserveTargetUser?: boolean }) => unknown;
+  registration?: () => Promise<{ token?: string; deviceId?: string; registrationId?: string; deviceKey?: string; registeredToken?: string; registeredAt?: number; registeredUserId?: string }>;
+  markRegistered?: (o: { token: string; deviceKey: string; deviceId: string; registrationId: string; userId: string }) => Promise<{ stored?: boolean }>;
+};
 
 function plugin(): LivePlugin | null {
   try {
@@ -18,6 +24,29 @@ function plugin(): LivePlugin | null {
 }
 
 export const androidLiveAvailable = () => plugin() !== null;
+
+let accountWork: Promise<unknown> = Promise.resolve();
+let activeAndroidUserId = "";
+export function setActiveAndroidLiveUser(userId: string) {
+  activeAndroidUserId = userId;
+  const p = plugin();
+  if (p?.setActiveUser) quiet(() => p.setActiveUser!({ userId }));
+}
+export const isActiveAndroidLiveUser = (userId: string) => Boolean(userId) && userId === activeAndroidUserId;
+/** Serialize account changes, registration requests and sign-out cleanup so an older dashboard reply cannot win last. */
+export function serializeAndroidLive<T>(operation: () => Promise<T>): Promise<T> {
+  const next = accountWork.then(operation, operation);
+  accountWork = next.then(() => undefined, () => undefined);
+  return next;
+}
+
+export async function androidLiveRegistration() {
+  try { return await plugin()?.registration?.() ?? null; } catch { return null; }
+}
+
+export async function markAndroidLiveRegistered(token: string, deviceKey: string, deviceId: string, registrationId: string, userId: string) {
+  try { return (await plugin()?.markRegistered?.({ token, deviceKey, deviceId, registrationId, userId }))?.stored === true; } catch { return false; }
+}
 
 /** The payload the plugin gets: the titles of the dashboard's entries are dropped here, before anything leaves the page. */
 export function androidLiveItems(upcoming: UpcomingItem[]) {
@@ -39,13 +68,19 @@ function quiet(call: () => unknown) {
   }
 }
 
-export function syncAndroidLive(upcoming: UpcomingItem[], locale: string) {
+export function syncAndroidLive(upcoming: UpcomingItem[], locale: string, userId: string) {
+  if (!userId || userId !== activeAndroidUserId) return;
   const p = plugin();
-  if (p?.sync) quiet(() => p.sync!({ items: androidLiveItems(upcoming), locale: locale === "en" ? "en" : "ar" }));
+  if (p?.sync) quiet(() => p.sync!({ items: androidLiveItems(upcoming), locale: locale === "en" ? "en" : "ar", userId }));
 }
 
-/** Signed out or another account: nothing of the last person stays in the notification shade. */
-export function clearAndroidLive() {
-  const p = plugin();
-  if (p?.clear) quiet(() => p.clear!());
+export async function clearAndroidLiveAndWait() {
+  return serializeAndroidLive(async () => {
+    try { await plugin()?.clear?.(); } catch { /* local card cleanup remains best effort */ }
+  });
+}
+
+/** Used only from a serialized registration operation; does not enqueue behind itself. */
+export async function clearAndroidLiveNow() {
+  try { await plugin()?.clear?.({ preserveTargetUser: true }); } catch { /* local card cleanup remains best effort */ }
 }

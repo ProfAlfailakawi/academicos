@@ -11,7 +11,8 @@ import { liveClientKey, liveTriggerAuth, startOncePerDevice, triggerClaimsAllowe
 import { createAcademicLive, LIVE_COLLECTIONS, LiveError } from "../src/server/academic-live-service";
 import { createWakeBooker } from "../src/server/live-tasks";
 import { createApnsSender } from "../src/server/apns-push";
-import { generateKeyPairSync } from "node:crypto";
+import { academicLiveFcmData, createAcademicLiveFcmSender } from "../src/server/academic-live-fcm";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { EventEmitter } from "node:events";
 
 /*
@@ -238,16 +239,18 @@ function liveHarness(opts: { projects?: any[]; submissions?: any[]; now?: () => 
   const db = createDemoFirestore();
   const pushes: { token: string; aps: any; priority?: number }[] = [];
   const booked: string[] = [];
+  const androidPushes: { token: string; data: Record<string, string>; highPriority?: boolean }[] = [];
   const state = { projects: opts.projects ?? [project()], submissions: opts.submissions ?? [], gone: new Set<string>() };
   const live = createAcademicLive({
     db: () => db,
     listProjects: async () => state.projects,
     listSubmissions: async () => state.submissions,
     sender: { configured: () => true, sendLiveActivity: async (token, aps, extra) => { pushes.push({ token, aps, priority: extra?.priority }); return state.gone.has(token) ? { ok: false, gone: true } : { ok: true, gone: false }; } },
+    fcm: { configured: () => true, send: async (token, data, highPriority) => { androidPushes.push({ token, data, highPriority }); return { ok: true }; } },
     book: async (name) => { booked.push(name); return true; },
     now: opts.now ?? (() => NOW),
   });
-  return { db, live, pushes, booked, state };
+  return { db, live, pushes, androidPushes, booked, state };
 }
 const U = { userId: "u1", tenantId: "t1" };
 const reg = (over: Record<string, unknown> = {}) => ({ activityId: "activity-0001", token: TOKEN, deviceId: "device-0001", arabic: true, due: momentKey(Date.parse("2026-12-06T14:00:00Z")), tzOffset: KUWAIT, ...over });
@@ -309,6 +312,54 @@ test("remote start: a device with a start token and a deadline in the window sta
   await f.live.registerStartToken(U, { token: TOKEN2, deviceId: "device-0002" });
   await f.live.reconcileUser("u1");
   assert.equal(f.pushes.length, 0); assert.ok(f.booked.some((n) => n.includes("-start-")));
+});
+
+test("Android FCM: an authenticated device receives a data-only allowlisted start without academic text", async () => {
+  const h = liveHarness();
+  const token = "FCM_" + "x".repeat(120);
+  const registrationId = "a".repeat(32);
+  const { deviceKey } = await h.live.registerStartToken(U, { fcmToken: token, deviceId: "android-0002", registrationId, tzOffset: KUWAIT });
+  assert.equal(typeof deviceKey, "string");
+  await h.live.reconcileUser("u1");
+  assert.equal(h.androidPushes.length, 1);
+  const sent = h.androidPushes[0];
+  assert.equal(sent.data.liveAction, "start");
+  assert.equal(sent.data.liveKind, "academic");
+  assert.equal(sent.highPriority, true);
+  assert.equal(sent.data.liveDeviceKeyHash, createHash("sha256").update(deviceKey!).digest("hex"));
+  assert.equal(JSON.stringify(sent.data).includes(TITLE), false);
+  assert.deepEqual(Object.keys(sent.data).sort(), ["liveAction", "liveArabic", "liveDeviceKeyHash", "liveDone", "liveDueAt", "liveExpiresAt", "liveKey", "liveKind", "liveMoment", "liveOthers", "liveReceived", "liveRevisionAt", "liveTotal", "liveType", "liveVersion", "liveWaiting"].sort());
+  await h.live.reconcileUser("u1");
+  assert.equal(h.androidPushes.length, 1, "unchanged card is not sent again");
+  h.state.projects = [project({ deliverables: [{ status: "ready" }, { status: "in_progress" }] })];
+  await h.live.reconcileUser("u1");
+  assert.equal(h.androidPushes.at(-1)?.data.liveAction, "update");
+  h.state.submissions = [{ projectId: "p1", status: "submitted", submittedAtMs: NOW }];
+  await h.live.reconcileUser("u1");
+  assert.equal(h.androidPushes.at(-1)?.data.liveAction, "end");
+  assert.equal(h.androidPushes.at(-1)?.data.liveReceived, "1", "a real, recent hand-in gets its short received state");
+  assert.equal(h.androidPushes.at(-1)?.data.liveExpiresAt, String(NOW + LIVE_LINGER_S * 1000));
+  assert.equal(JSON.stringify(h.androidPushes).includes(TITLE), false);
+  await h.live.removeStartToken({ deviceId: "android-0002", registrationId, fcmToken: "FCM_" + "y".repeat(120) });
+  assert.equal((await h.db.collection(LIVE_COLLECTIONS.startTokens).get()).docs.length, 1, "wrong token cannot unregister the device");
+  await h.live.removeStartToken({ deviceId: "android-0002", registrationId, fcmToken: token });
+  assert.equal((await h.db.collection(LIVE_COLLECTIONS.startTokens).get()).docs.length, 0);
+  await assert.rejects(h.live.registerStartToken(U, { fcmToken: token, deviceId: "android-0002", registrationId }), (e: any) => e.code === "FORBIDDEN", "late request from a signed-out generation is tombstoned");
+  await h.live.registerStartToken(U, { fcmToken: token, deviceId: "android-0003", registrationId: "b".repeat(32) });
+  assert.equal((await h.db.collection(LIVE_COLLECTIONS.startTokens).get()).docs.length, 1, "a fresh installation generation can register");
+});
+
+test("Android FCM sender: fake only, data-only, bounded high priority and fail-closed default", async () => {
+  const sent: any[] = [];
+  const sender = createAcademicLiveFcmSender({ enabled: () => false, messaging: () => ({ send: async (m) => { sent.push(m); return "id"; } }) });
+  assert.deepEqual(await sender.send("x".repeat(100), { liveVersion: "1" }), { ok: false, skipped: true, reason: "FCM_DISABLED" });
+  assert.equal(sent.length, 0);
+  const enabled = createAcademicLiveFcmSender({ enabled: () => true, messaging: () => ({ send: async (m) => { sent.push(m); return "id"; } }) });
+  await enabled.send("x".repeat(100), { liveVersion: "1" }, true);
+  assert.deepEqual(sent[0].data, { liveVersion: "1" });
+  assert.equal(sent[0].notification, undefined, "FCM is data-only");
+  assert.equal(sent[0].android.priority, "high");
+  assert.equal(sent[0].android.ttl, 15 * 60 * 1000);
 });
 
 test("device key: an installation without a page proves itself; a wrong key and a stranger's token do nothing", async () => {
@@ -485,6 +536,17 @@ test("native: card requests never use URLSession.shared, and the hide button is 
     assert.equal(/"سلّمت"/.test(text), false, `${file} labels the hide button as a submission`);
     assert.match(text, /"إخفاء"/);
   }
+});
+
+test("native Android live card: account target gates page sync, registration replies, and FCM display", () => {
+  const plugin = readFileSync("google/android/app/src/main/java/kw/edu/academicos/app/AcademicLivePlugin.java", "utf8");
+  const service = readFileSync("google/android/app/src/main/java/kw/edu/academicos/app/AcademicLiveFcmService.java", "utf8");
+  const page = readFileSync("src/native/androidLive.ts", "utf8");
+  assert.match(plugin, /userId\.equals\(p\.getString\("fcmTargetUserId"/);
+  assert.match(plugin, /userId\.equals\(livePrefs\.getString\("fcmTargetUserId"/);
+  assert.match(plugin, /preserveTargetUser/);
+  assert.match(service, /targetUser\.equals\(p\.getString\("fcmRegisteredUserId"/);
+  assert.match(page, /userId !== activeAndroidUserId/);
 });
 
 test("native: the Mac stub takes fromCache, the Live reference is iOS-only, a failed dashboard is not a live reading", () => {

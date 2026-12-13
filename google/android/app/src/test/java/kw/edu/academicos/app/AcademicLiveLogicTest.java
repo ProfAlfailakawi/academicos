@@ -9,6 +9,11 @@ import static org.junit.Assert.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.security.MessageDigest;
+import java.nio.charset.StandardCharsets;
+import kw.edu.livekit.LiveFcm;
 import org.junit.Test;
 
 public class AcademicLiveLogicTest {
@@ -90,5 +95,31 @@ public class AcademicLiveLogicTest {
         assertEquals("وموعد آخر هذا الأسبوع", AcademicLiveLogic.others(1, true));
         assertEquals("و3 مواعيد أخرى هذا الأسبوع", AcademicLiveLogic.others(3, true));
         assertEquals("2 more this week", AcademicLiveLogic.others(2, false));
+    }
+
+    @Test public void serverStartedInstructorCardUsesOnlyCountsAndTheStableMomentKey() {
+        AcademicLiveLogic.State s = new AcademicLiveLogic.State(1796565600000L, true, 1, null, false,
+                "t1796565600", "teach", 12, 40);
+        assertEquals("t1796565600", s.key());
+        assertEquals("موعد تسليم طلابك", AcademicLiveLogic.title(s, true));
+        assertEquals("Your students' deadline", AcademicLiveLogic.title(s, false));
+        assertEquals("سلّم 12 من 40", AcademicLiveLogic.detail(s, true));
+        assertEquals("12 of 40 submitted", AcademicLiveLogic.detail(s, false));
+    }
+
+    @Test public void remoteFcmRequiresTheCurrentDeviceKeyAndAWellFormedUnexpiredEvent() throws Exception {
+        String key = "0123456789abcdef0123456789abcdef";
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
+        StringBuilder hash = new StringBuilder(); for (byte b : digest) hash.append(String.format(java.util.Locale.ROOT, "%02x", b));
+        Map<String, String> data = new HashMap<>();
+        data.put("liveVersion", "1"); data.put("liveAction", "start"); data.put("liveKind", "academic");
+        data.put("liveKey", "t1796565600"); data.put("liveExpiresAt", Long.toString(NOW + 3600000)); data.put("liveDeviceKeyHash", hash.toString());
+        assertTrue(AcademicLiveFcmBinding.isBoundToDeviceKey(data, key));
+        assertFalse(AcademicLiveFcmBinding.isBoundToDeviceKey(data, "fedcba9876543210fedcba9876543210"));
+        assertNotNull(LiveFcm.parse(data, NOW));
+        data.put("liveExpiresAt", Long.toString(NOW - 1));
+        assertNull(LiveFcm.parse(data, NOW));
+        data.put("liveAction", "notify-user");
+        assertNull(LiveFcm.parse(data, NOW));
     }
 }

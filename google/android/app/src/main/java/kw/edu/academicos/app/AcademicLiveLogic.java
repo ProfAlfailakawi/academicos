@@ -35,12 +35,16 @@ final class AcademicLiveLogic {
         final long dueMs;
         final boolean hasTime, received;
         final int others;
-        final String kind;
-        State(long dueMs, boolean hasTime, int others, String kind, boolean received) {
+        final String kind, explicitKey, moment;
+        final int done, total;
+        State(long dueMs, boolean hasTime, int others, String kind, boolean received) { this(dueMs, hasTime, others, kind, received, null, null, -1, -1); }
+        State(long dueMs, boolean hasTime, int others, String kind, boolean received, String explicitKey) { this(dueMs, hasTime, others, kind, received, explicitKey, null, -1, -1); }
+        State(long dueMs, boolean hasTime, int others, String kind, boolean received, String explicitKey, String moment, int done, int total) {
             this.dueMs = dueMs; this.hasTime = hasTime; this.others = others; this.kind = kind; this.received = received;
+            this.explicitKey = explicitKey; this.moment = "teach".equals(moment) ? "teach" : "deadline"; this.done = done; this.total = total;
         }
         /** The key the card follows (whole seconds, like the server's moment key). */
-        String key() { return Long.toString(dueMs / 1000); }
+        String key() { return explicitKey == null ? Long.toString(dueMs / 1000) : explicitKey; }
     }
 
     static String knownKind(String raw) {
@@ -134,10 +138,19 @@ final class AcademicLiveLogic {
 
     static String title(State s, boolean arabic) {
         if (s.received) return arabic ? "تم الاستلام" : "Received";
+        if ("teach".equals(s.moment)) return arabic ? "موعد تسليم طلابك" : "Your students' deadline";
         if ("assignment".equals(s.kind)) return arabic ? "واجب" : "Assignment";
         if ("project".equals(s.kind)) return arabic ? "مشروع" : "Project";
         if ("defense".equals(s.kind)) return arabic ? "مناقشة" : "Defense";
         return arabic ? "موعد تسليم" : "Deadline";
+    }
+
+    static String detail(State s, boolean arabic) {
+        if ("teach".equals(s.moment) && s.done >= 0) {
+            if (s.total >= 0) return arabic ? "سلّم " + s.done + " من " + s.total : s.done + " of " + s.total + " submitted";
+            return arabic ? "سلّم " + s.done + " طالبًا" : s.done + " submitted";
+        }
+        return others(s.others, arabic);
     }
 
     static String others(int n, boolean arabic) {

@@ -22,6 +22,7 @@ import {
 } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getAppCheck } from "firebase-admin/app-check";
+import { getMessaging } from "firebase-admin/messaging";
 import appletConfig from "./firebase-applet-config.json";
 import { aiConfigured, aiProviderStatus, getAIProvider } from "./src/server/ai";
 import {
@@ -157,6 +158,7 @@ import { registerNativePushRoutes } from "./src/server/routes/native-push";
 import { setDeviceCalm as setNativePushDeviceCalm } from "./src/server/native-push";
 import { registerAcademicLiveOpenRoutes, registerAcademicLiveSessionRoutes } from "./src/server/routes/academic-live";
 import { createAcademicLive } from "./src/server/academic-live-service";
+import { createAcademicLiveFcmSender } from "./src/server/academic-live-fcm";
 import { createWakeBooker } from "./src/server/live-tasks";
 import { isSubmissionType } from "./src/server/academic-live";
 import { liveChangeHook } from "./src/server/db";
@@ -2212,6 +2214,7 @@ async function startServer() {
     listTeaching: (userId, tenantId) => firestoreStore.listLiveTeaching(userId, tenantId),
     countTeaching: (item, tenantId) => firestoreStore.countLiveTeaching(item, tenantId),
     sender: createApnsSender(),
+    fcm: createAcademicLiveFcmSender({ enabled: () => process.env.ACADEMIC_ANDROID_LIVE_FCM === "1", messaging: () => { try { return getMessaging(); } catch { return null; } } }),
     setPushCalm: (owner, token, calm) => setNativePushDeviceCalm(owner, token, calm),
     book: createWakeBooker({ accessToken: async () => String((await googleAuth.getAccessToken()) || "") }),
     log: (message, detail) => console.warn(`[AcademicLive] ${message}`, detail instanceof Error ? detail.message : detail ?? ""),

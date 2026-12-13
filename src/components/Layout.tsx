@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { publishNativeNav } from "../native/nativeNav";
 import { buildNativeData, clearNativeData, publishNativeData, registerNativeRequest } from "../native/nativeData";
-import { androidLiveAvailable, clearAndroidLive } from "../native/androidLive";
+import { androidLiveAvailable, clearAndroidLiveAndWait } from "../native/androidLive";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { onNativePushOpened } from "../lib/native-push";
 import {
@@ -437,7 +437,7 @@ export function Layout() {
   // أندرويد: بطاقة الموعد (إشعار بعدّ تنازلي) تتبع لوحة التحكم؛ تُقرأ هنا عند الدخول ثم كل 20 دقيقة والصفحة ظاهرة. لا أثر في المتصفح ولا في iPhone.
   useEffect(() => {
     if (!androidLiveAvailable()) return;
-    if (!user?.id || demo) { clearAndroidLive(); return; }
+    if (!user?.id || demo) { void clearAndroidLiveAndWait(); return; }
     const refresh = () => { if (document.visibilityState === "visible") api.dashboard(user.id).catch(() => undefined); };
     refresh();
     const timer = window.setInterval(refresh, 20 * 60 * 1000);

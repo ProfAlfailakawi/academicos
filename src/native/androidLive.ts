@@ -24,6 +24,14 @@ function plugin(): LivePlugin | null {
 
 export const androidLiveAvailable = () => plugin() !== null;
 
+let accountWork: Promise<unknown> = Promise.resolve();
+/** Serialize account changes, registration requests and sign-out cleanup so an older dashboard reply cannot win last. */
+export function serializeAndroidLive<T>(operation: () => Promise<T>): Promise<T> {
+  const next = accountWork.then(operation, operation);
+  accountWork = next.then(() => undefined, () => undefined);
+  return next;
+}
+
 export async function androidLiveRegistration() {
   try { return await plugin()?.registration?.() ?? null; } catch { return null; }
 }
@@ -57,12 +65,13 @@ export function syncAndroidLive(upcoming: UpcomingItem[], locale: string) {
   if (p?.sync) quiet(() => p.sync!({ items: androidLiveItems(upcoming), locale: locale === "en" ? "en" : "ar" }));
 }
 
-/** Signed out or another account: nothing of the last person stays in the notification shade. */
-export function clearAndroidLive() {
-  const p = plugin();
-  if (p?.clear) quiet(() => p.clear!());
+export async function clearAndroidLiveAndWait() {
+  return serializeAndroidLive(async () => {
+    try { await plugin()?.clear?.(); } catch { /* local card cleanup remains best effort */ }
+  });
 }
 
-export async function clearAndroidLiveAndWait() {
+/** Used only from a serialized registration operation; does not enqueue behind itself. */
+export async function clearAndroidLiveNow() {
   try { await plugin()?.clear?.(); } catch { /* local card cleanup remains best effort */ }
 }

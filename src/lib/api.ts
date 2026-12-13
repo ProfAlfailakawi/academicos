@@ -63,7 +63,7 @@ import type {
   WorkspaceArtifact,
   WorkspaceArtifactVersion,
 } from "../types";
-import { androidLiveRegistration, clearAndroidLiveAndWait, markAndroidLiveRegistered, syncAndroidLive } from "../native/androidLive";
+import { androidLiveRegistration, clearAndroidLiveNow, markAndroidLiveRegistered, serializeAndroidLive, syncAndroidLive } from "../native/androidLive";
 import { deviceTrustHeaders } from "./device-trust";
 import { isPlatformUpdating, PLATFORM_UPDATING_CODE, showUpdatingNotice, updatingMessage } from "./updating-notice";
 
@@ -745,13 +745,13 @@ export const api = {
       syncAndroidLive(r.summary?.upcoming ?? [], document.documentElement.lang || "ar");
       // The server may start/update/end the same card while the WebView is closed. Registration uses this page's existing
       // Firebase session and App Check headers; no token is stored in web storage or sent to analytics.
-      void (async () => {
+      void serializeAndroidLive(async () => {
         let device = await androidLiveRegistration();
         if (!device?.token || !device.deviceId || !device.registrationId || !androidUserId) return;
         // A live registration belongs to exactly one account. Clear/rotate its native installation binding before B can
         // receive an FCM card registered while A was signed in.
         if (device.registeredUserId && device.registeredUserId !== androidUserId) {
-          await clearAndroidLiveAndWait();
+          await clearAndroidLiveNow();
           device = await androidLiveRegistration();
           if (!device?.token || !device.deviceId || !device.registrationId) return;
         }
@@ -771,7 +771,7 @@ export const api = {
             method: "POST", body: JSON.stringify({ deviceId: device.deviceId, registrationId: device.registrationId, fcmToken: device.token }),
           }).catch(() => undefined);
         }
-      })().catch(() => undefined);
+      }).catch(() => undefined);
       return r;
     }),
   learningBrain: () =>

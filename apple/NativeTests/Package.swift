@@ -11,6 +11,8 @@ let package = Package(
         .target(name: "NativeKit", path: "Sources/NativeKit"),
         .target(name: "AcademicLogic", path: "Sources/AcademicLogic"),
         .target(name: "MacLogic", path: "Sources/MacLogic"),
-        .testTarget(name: "NativeCoreTests", dependencies: ["NativeKit", "AcademicLogic", "MacLogic"], path: "Tests/NativeCoreTests"),
+        // What the iPhone hands the Apple Watch and what the watch makes of it (apple/WatchKit/Sources/Core with apple/watch/Shared).
+        .target(name: "WatchLogic", path: "Sources/WatchLogic"),
+        .testTarget(name: "NativeCoreTests", dependencies: ["NativeKit", "AcademicLogic", "MacLogic", "WatchLogic"], path: "Tests/NativeCoreTests"),
     ]
 )

@@ -63,7 +63,7 @@ final class AcademicCompanion {
     func updateTeaching(_ teaching: [APTeaching]) { liveTeaching = teaching }
 
     /// A switch changed on the control screen: judge the card again from the last reading (a stale one still writes nothing).
-    func resyncLive() { syncLive() }
+    func resyncLive() { syncLive(); AcademicWatchLink.shared.settingsChanged() }
 
     private func syncLive() {
         guard ShellModel.shared.signedIn else { AcademicLive.forget(); return }
@@ -99,6 +99,7 @@ final class AcademicCompanion {
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }
         activity?.invalidate(); activity = nil
         AcademicAssistant.shared.forget()
+        AcademicWatchLink.shared.signedOut()
     }
 
     // MARK: Spotlight (what the person's own screens already hold; the previous list goes first)
@@ -158,6 +159,8 @@ final class AcademicCompanion {
 
     /// A Handoff continuation or a Spotlight result of this file's own. Anything else is left to the shell.
     func handle(activity: NSUserActivity) -> Bool {
+        // «افتح على الآيفون» from the watch: a screen name only.
+        if AcademicWatchLink.open(activity: activity) { return true }
         if activity.activityType == NSUserActivityTypeBrowsingWeb {
             guard let url = activity.webpageURL, let target = AcademicWebLink.target(for: url, base: AcademicConfig.baseURL) else { return false }
             MainViewController.openLink(target, in: ShellModel.shared.bridge)

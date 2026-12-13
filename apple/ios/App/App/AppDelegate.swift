@@ -8,6 +8,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // The Apple Watch may have started the app in the background only to ask for its reading: answer first.
+        AcademicWatchLink.shared.activate()
         if #available(iOS 17.0, *) { try? Tips.configure() }
         // Widget buttons, Control Center controls and Siri open sections through the same validated link as a widget tap.
         AcademicIntentRouter.handler = { id in _ = AcademicCompanion.shared.handle(url: AcademicLink.url(id)) }

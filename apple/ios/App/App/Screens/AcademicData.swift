@@ -71,6 +71,10 @@ final class NoticesData: ObservableObject {
             AcademicCompanion.shared.update(AcademicBriefingBuild.make(feed: v, account: native.account, role: native.role, english: native.english))
             AcademicCompanion.shared.updateTeaching(v.teaching ?? [])
             AcademicCompanion.shared.updateLive(upcoming: v.upcoming, english: native.english, fromCache: !v.isLiveReading(stale: stale))
+            // The Apple Watch keeps the last live reading only (never the stored copy). iPhone only: the Mac builds this file too.
+            #if os(iOS)
+            AcademicWatchLink.shared.readingChanged(upcoming: v.upcoming, teaching: v.teaching, live: v.isLiveReading(stale: stale))
+            #endif
             AcademicAssistant.shared.record(feed: v, at: savedAt ?? Date())
             // The account this reading belongs to: if someone signs out or another account signs in while the projects
             // load, nothing of this one is indexed for the next.

@@ -63,7 +63,7 @@ import type {
   WorkspaceArtifact,
   WorkspaceArtifactVersion,
 } from "../types";
-import { androidLiveRegistration, clearAndroidLiveNow, markAndroidLiveRegistered, serializeAndroidLive, syncAndroidLive } from "../native/androidLive";
+import { androidLiveRegistration, clearAndroidLiveNow, isActiveAndroidLiveUser, markAndroidLiveRegistered, serializeAndroidLive, syncAndroidLive } from "../native/androidLive";
 import { deviceTrustHeaders } from "./device-trust";
 import { isPlatformUpdating, PLATFORM_UPDATING_CODE, showUpdatingNotice, updatingMessage } from "./updating-notice";
 
@@ -746,13 +746,17 @@ export const api = {
       // The server may start/update/end the same card while the WebView is closed. Registration uses this page's existing
       // Firebase session and App Check headers; no token is stored in web storage or sent to analytics.
       void serializeAndroidLive(async () => {
+        if (!androidUserId || !isActiveAndroidLiveUser(androidUserId)) return;
         let device = await androidLiveRegistration();
+        if (!isActiveAndroidLiveUser(androidUserId)) return;
         if (!device?.token || !device.deviceId || !device.registrationId || !androidUserId) return;
         // A live registration belongs to exactly one account. Clear/rotate its native installation binding before B can
         // receive an FCM card registered while A was signed in.
         if (device.registeredUserId && device.registeredUserId !== androidUserId) {
           await clearAndroidLiveNow();
+          if (!isActiveAndroidLiveUser(androidUserId)) return;
           device = await androidLiveRegistration();
+          if (!isActiveAndroidLiveUser(androidUserId)) return;
           if (!device?.token || !device.deviceId || !device.registrationId) return;
         }
         const fresh = device.token === device.registeredToken && device.deviceKey
@@ -765,11 +769,14 @@ export const api = {
             registrationId: device.registrationId, arabic: document.documentElement.lang !== "en", tzOffset: -new Date().getTimezoneOffset() * 60 }),
         });
         const key = answer.deviceKey || device.deviceKey || "";
+        if (!isActiveAndroidLiveUser(androidUserId)) {
+          // The identity changed while the request was in flight. Rotate/revoke this generation before the next queued account registers.
+          await clearAndroidLiveNow();
+          return;
+        }
         if (key && !(await markAndroidLiveRegistered(device.token, key, device.deviceId, device.registrationId, androidUserId))) {
-          // Sign-out may race the authenticated registration reply. Remove the just-created server record by its token proof.
-          await request("/api/academic-live/start-token/remove", {
-            method: "POST", body: JSON.stringify({ deviceId: device.deviceId, registrationId: device.registrationId, fcmToken: device.token }),
-          }).catch(() => undefined);
+          // Sign-out or an account switch may race the authenticated reply. Clear rotates the generation and writes its server tombstone.
+          await clearAndroidLiveNow();
         }
       }).catch(() => undefined);
       return r;

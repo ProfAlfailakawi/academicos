@@ -7,7 +7,7 @@ type UpcomingItem = { date?: string; type?: string; kind?: string; received?: bo
 type LivePlugin = {
   sync?: (o: { items: unknown[]; locale: string; userId: string }) => unknown;
   setActiveUser?: (o: { userId: string }) => unknown;
-  clear?: () => unknown;
+  clear?: (o?: { preserveTargetUser?: boolean }) => unknown;
   registration?: () => Promise<{ token?: string; deviceId?: string; registrationId?: string; deviceKey?: string; registeredToken?: string; registeredAt?: number; registeredUserId?: string }>;
   markRegistered?: (o: { token: string; deviceKey: string; deviceId: string; registrationId: string; userId: string }) => Promise<{ stored?: boolean }>;
 };
@@ -32,6 +32,7 @@ export function setActiveAndroidLiveUser(userId: string) {
   const p = plugin();
   if (p?.setActiveUser) quiet(() => p.setActiveUser!({ userId }));
 }
+export const isActiveAndroidLiveUser = (userId: string) => Boolean(userId) && userId === activeAndroidUserId;
 /** Serialize account changes, registration requests and sign-out cleanup so an older dashboard reply cannot win last. */
 export function serializeAndroidLive<T>(operation: () => Promise<T>): Promise<T> {
   const next = accountWork.then(operation, operation);
@@ -81,5 +82,5 @@ export async function clearAndroidLiveAndWait() {
 
 /** Used only from a serialized registration operation; does not enqueue behind itself. */
 export async function clearAndroidLiveNow() {
-  try { await plugin()?.clear?.(); } catch { /* local card cleanup remains best effort */ }
+  try { await plugin()?.clear?.({ preserveTargetUser: true }); } catch { /* local card cleanup remains best effort */ }
 }

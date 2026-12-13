@@ -134,12 +134,16 @@ public class AcademicLivePlugin extends Plugin {
     @PluginMethod
     public void clear(PluginCall call) {
         android.content.SharedPreferences p = getContext().getSharedPreferences("academic.live", android.content.Context.MODE_PRIVATE);
+        boolean preserveTargetUser = call.getBoolean("preserveTargetUser", false);
+        String targetUser = p.getString("fcmTargetUserId", "");
         String token = p.getString("fcmPendingToken", p.getString("fcmRegisteredToken", "")), deviceId = p.getString("fcmDeviceId", "");
         String registrationId = p.getString("fcmRegistrationId", "");
         AcademicLiveNotifier.clear(getContext());
-        p.edit()
+        android.content.SharedPreferences.Editor cleared = p.edit()
                 .remove("fcmDeviceKey").remove("fcmDeviceId").remove("fcmRegistrationId").remove("fcmPendingToken")
-                .remove("fcmRegisteredToken").remove("fcmRegisteredAt").remove("fcmRegisteredUserId").remove("fcmTargetUserId").apply();
+                .remove("fcmRegisteredToken").remove("fcmRegisteredAt").remove("fcmRegisteredUserId");
+        if (preserveTargetUser) cleared.putString("fcmTargetUserId", targetUser); else cleared.remove("fcmTargetUserId");
+        cleared.apply();
         new Thread(() -> {
             if (token.length() >= 80 && !deviceId.isEmpty() && registrationId.matches("[a-f0-9]{32}")) removeFcmRegistration(token, deviceId, registrationId);
             getActivity().runOnUiThread(call::resolve);

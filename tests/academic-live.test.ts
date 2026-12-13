@@ -538,6 +538,17 @@ test("native: card requests never use URLSession.shared, and the hide button is 
   }
 });
 
+test("native Android live card: account target gates page sync, registration replies, and FCM display", () => {
+  const plugin = readFileSync("google/android/app/src/main/java/kw/edu/academicos/app/AcademicLivePlugin.java", "utf8");
+  const service = readFileSync("google/android/app/src/main/java/kw/edu/academicos/app/AcademicLiveFcmService.java", "utf8");
+  const page = readFileSync("src/native/androidLive.ts", "utf8");
+  assert.match(plugin, /userId\.equals\(p\.getString\("fcmTargetUserId"/);
+  assert.match(plugin, /userId\.equals\(livePrefs\.getString\("fcmTargetUserId"/);
+  assert.match(plugin, /preserveTargetUser/);
+  assert.match(service, /targetUser\.equals\(p\.getString\("fcmRegisteredUserId"/);
+  assert.match(page, /userId !== activeAndroidUserId/);
+});
+
 test("native: the Mac stub takes fromCache, the Live reference is iOS-only, a failed dashboard is not a live reading", () => {
   assert.match(readFileSync("apple/macos/Sources/MacShell.swift", "utf8"), /func updateLive\(upcoming: \[APUpcoming\], english: Bool, fromCache: Bool = false\)/);
   assert.match(readFileSync("apple/ios/App/App/Assistant/AcademicAssistant.swift", "utf8"), /#if os\(iOS\)\s+await AcademicLive\.hide\(\)\s+#endif/);

@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Notification;
+import android.graphics.Color;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -75,12 +76,12 @@ final class AcademicLiveNotifier {
         Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
         PendingIntent tap = open == null ? null : PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification publicVersion = new NotificationCompat.Builder(c, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+                .setSmallIcon(R.drawable.ic_stat_deadline)
                 .setContentTitle("AcademicOS")
                 .setContentText(arabic ? "لديك تحديث" : "You have an update")
                 .build();
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_menu_recent_history)
+                .setSmallIcon(R.drawable.ic_stat_deadline)
                 .setContentTitle(AcademicLiveLogic.title(state, arabic))
                 .setOngoing(!state.received)
                 .setOnlyAlertOnce(true)
@@ -88,13 +89,16 @@ final class AcademicLiveNotifier {
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(publicVersion)
+                .setColor(Color.rgb(35, 52, 107))
                 .setContentIntent(tap);
         if (state.received) {
             p.edit().putString(RECEIVED, state.key()).apply();
             b.setTimeoutAfter(AcademicLiveLogic.LINGER_MS);
         } else {
             String more = AcademicLiveLogic.others(state.others, arabic);
-            if (!more.isEmpty()) b.setContentText(more);
+            String detail = AcademicLiveLogic.detail(state, arabic);
+            if (!detail.isEmpty()) b.setContentText(detail);
+            else if (!more.isEmpty()) b.setContentText(more);
             b.setShowWhen(true).setWhen(state.dueMs).setUsesChronometer(true).setChronometerCountDown(true)
                     .setTimeoutAfter(Math.max(1000, state.dueMs - nowMs))
                     .addAction(0, arabic ? "إخفاء" : "Hide", hide);

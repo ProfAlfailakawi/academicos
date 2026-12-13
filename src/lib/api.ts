@@ -63,7 +63,7 @@ import type {
   WorkspaceArtifact,
   WorkspaceArtifactVersion,
 } from "../types";
-import { syncAndroidLive } from "../native/androidLive";
+import { androidLiveRegistration, markAndroidLiveRegistered, syncAndroidLive } from "../native/androidLive";
 import { deviceTrustHeaders } from "./device-trust";
 import { isPlatformUpdating, PLATFORM_UPDATING_CODE, showUpdatingNotice, updatingMessage } from "./updating-notice";
 
@@ -743,6 +743,27 @@ export const api = {
     request<{ success: true; summary: DashboardSummary }>("/api/dashboard").then((r) => {
       // Android: the deadline card follows the dashboard (a no-op in the browser and on iPhone).
       syncAndroidLive(r.summary?.upcoming ?? [], document.documentElement.lang || "ar");
+      // The server may start/update/end the same card while the WebView is closed. Registration uses this page's existing
+      // Firebase session and App Check headers; no token is stored in web storage or sent to analytics.
+      void (async () => {
+        const device = await androidLiveRegistration();
+        if (!device?.token || !device.deviceId) return;
+        const fresh = device.token === device.registeredToken && device.deviceKey
+          && Date.now() - Number(device.registeredAt || 0) < 7 * 24 * 3600_000;
+        if (fresh) return;
+        const answer = await request<{ ok: boolean; deviceKey?: string }>("/api/academic-live/start-token", {
+          method: "POST",
+          body: JSON.stringify({ fcmToken: device.token, deviceId: device.deviceId, deviceKey: device.deviceKey || "",
+            arabic: document.documentElement.lang !== "en", tzOffset: -new Date().getTimezoneOffset() * 60 }),
+        });
+        const key = answer.deviceKey || device.deviceKey || "";
+        if (key && !(await markAndroidLiveRegistered(device.token, key, device.deviceId))) {
+          // Sign-out may race the authenticated registration reply. Remove the just-created server record by its token proof.
+          await request("/api/academic-live/start-token/remove", {
+            method: "POST", body: JSON.stringify({ deviceId: device.deviceId, fcmToken: device.token }),
+          }).catch(() => undefined);
+        }
+      })().catch(() => undefined);
       return r;
     }),
   learningBrain: () =>

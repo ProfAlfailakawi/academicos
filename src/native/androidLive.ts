@@ -4,7 +4,12 @@
  * و«تم التسليم» ومعرّف المشروع فقط. في المتصفح وفي iPhone لا يفعل شيئًا.
  */
 type UpcomingItem = { date?: string; type?: string; kind?: string; received?: boolean; projectId?: string };
-type LivePlugin = { sync?: (o: { items: unknown[]; locale: string }) => unknown; clear?: () => unknown };
+type LivePlugin = {
+  sync?: (o: { items: unknown[]; locale: string }) => unknown;
+  clear?: () => unknown;
+  registration?: () => Promise<{ token?: string; deviceId?: string; deviceKey?: string; registeredToken?: string; registeredAt?: number }>;
+  markRegistered?: (o: { token: string; deviceKey: string; deviceId: string }) => Promise<{ stored?: boolean }>;
+};
 
 function plugin(): LivePlugin | null {
   try {
@@ -18,6 +23,14 @@ function plugin(): LivePlugin | null {
 }
 
 export const androidLiveAvailable = () => plugin() !== null;
+
+export async function androidLiveRegistration() {
+  try { return await plugin()?.registration?.() ?? null; } catch { return null; }
+}
+
+export async function markAndroidLiveRegistered(token: string, deviceKey: string, deviceId: string) {
+  try { return (await plugin()?.markRegistered?.({ token, deviceKey, deviceId }))?.stored === true; } catch { return false; }
+}
 
 /** The payload the plugin gets: the titles of the dashboard's entries are dropped here, before anything leaves the page. */
 export function androidLiveItems(upcoming: UpcomingItem[]) {

@@ -68,7 +68,7 @@ projects stay as they are until their owner chooses. The workspace header has th
    `LIVE_EVENTS_HOSTS` on the container that serves). It reads the service first and uses the active gcloud account; it does
    not change it. Without these variables nothing is booked and the card only follows the open app.
 3. Next Apple build number must exceed 2026121102 (release tooling overrides `CURRENT_PROJECT_VERSION`).
-4. Android: versionCode 5.
+4. Android: versionCode 7 (FCM support for this release candidate; increase again only when making the next bundle).
 
 ## Tests
 * `npm run test:live` (server rules, auth, queue, ledger, dispatcher on an in-memory store with a fake APNs, contract file).
@@ -77,8 +77,9 @@ projects stay as they are until their owner chooses. The workspace header has th
 * `cd google/android && ./gradlew :app:testDebugUnitTest`.
 
 ## Limits that are real
-* Android has no push-to-start: its card follows the page (dashboard read on sign-in, every 20 minutes while visible, and on
-  the Notifications page) and is not started from the server while the app is closed.
+* Android now has a data-only FCM start/update/end path alongside the page-driven fallback. The server flag
+  `ACADEMIC_ANDROID_LIVE_FCM` is off by default and must remain off until a compatible Android build is distributed. Android
+  delivery is best-effort under FCM priority, Doze, notification permission, and Google Play services; it is not an exact timer.
 * The card cannot be tested end to end without a device and a real APNs key; the pushes were verified against a fake sender.
 * Date-only deadlines fall at the end of the day in the zone the phone reports at registration.
 

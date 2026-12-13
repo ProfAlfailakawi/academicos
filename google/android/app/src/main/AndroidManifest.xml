@@ -40,6 +40,11 @@
 
         <!-- «إخفاء» on the deadline card: hides this device's card only. -->
         <receiver android:name=".AcademicLiveHideReceiver" android:exported="false" />
+        <service android:name=".AcademicLiveFcmService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

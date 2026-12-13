@@ -15,10 +15,11 @@ import {
   LIVE_LINGER_S, LIVE_WINDOW_S, MAX_ACTIVITIES_PER_USER, MAX_START_TOKENS_PER_USER, REGISTRATION_TTL_MS, APPLE_EPOCH_S,
   MOMENT_KINDS, cleanOffset, cleanRegistration, decideLive, isApnsToken, isSafeId, kindOfKey, liveActivityAps, liveMoments, liveState,
   nearAlertDue, nearAlertText, nearLedgerId, nextWakes, pickStart, planLive, sha, stateHash, teachMoments, wakeTaskName,
-  type LiveProject, type LiveSubmission, type LiveTeaching, type Moment, type Wake,
+  type LiveProject, type LiveState, type LiveSubmission, type LiveTeaching, type Moment, type Wake,
 } from "./academic-live";
 import { calmFromStored, calmRecord, effectiveOff, hasCalmFields, kindOff, parseCalm, soundAllowed, type LiveCalm } from "./academic-live-calm";
 import { startOncePerDevice } from "./live-trigger";
+import { academicFcmTokenMatches, academicLiveFcmData, validAcademicFcmToken } from "./academic-live-fcm";
 
 export const LIVE_COLLECTIONS = { activities: "academicLiveActivities", startTokens: "academicLiveStartTokens", starts: "academicLiveStarts", alerts: "academicLiveAlerts" } as const;
 /** Two pushes to one card are at least this far apart unless the moment itself moved: a class handing in at once is one update. */
@@ -39,6 +40,8 @@ export type LiveDeps = {
   /** Submissions in and active students for ONE assignment: two counts, no records. Null: not available. */
   countTeaching?: (assignment: LiveTeaching, tenantId: string) => Promise<{ delivered: number; enrolled: number } | null>;
   sender: { configured: () => boolean; sendLiveActivity: (token: string, aps: Record<string, unknown>, extra?: { priority?: 5 | 10 }) => Promise<LiveApnsResult> };
+  /** Android data-only sender. Production stays off unless ACADEMIC_ANDROID_LIVE_FCM=1. */
+  fcm?: { configured: () => boolean; send: (token: string, data: Record<string, string>, highPriority?: boolean) => Promise<{ ok: boolean; gone?: boolean; skipped?: boolean; reason?: string }> };
   /** Keeps the person's quiet hours and alert switch on the push record of the phone that named its APNs token (ordinary notifications follow them). */
   setPushCalm?: (owner: { userId: string; tenantId: string }, token: string, calm: Record<string, unknown>) => Promise<boolean>;
   /** Books a Cloud Task; true when it is booked (or already was). Absent: no wake-ups, nothing else changes. */
@@ -131,7 +134,9 @@ export function createAcademicLive(deps: LiveDeps) {
 
   /** Returns a device key the first time (and when it was lost), so later registrations need no page. */
   async function registerStartToken(auth: { userId: string; tenantId: string }, body: any): Promise<{ deviceKey?: string }> {
-    if (!isApnsToken(body?.token) || !isSafeId(body?.deviceId)) throw new LiveError("INVALID");
+    const hasApns = isApnsToken(body?.token);
+    const hasFcm = validAcademicFcmToken(body?.fcmToken);
+    if ((!hasApns && !hasFcm) || !isSafeId(body?.deviceId)) throw new LiveError("INVALID");
     const ref = col(LIVE_COLLECTIONS.startTokens).doc(sha(body.deviceId));
     const mine = await col(LIVE_COLLECTIONS.startTokens).where("userId", "==", auth.userId).limit(MAX_START_TOKENS_PER_USER + 1).get();
     if (mine.docs.filter((d: any) => d.id !== ref.id).length >= MAX_START_TOKENS_PER_USER) throw new LiveError("TOO_MANY");
@@ -148,7 +153,9 @@ export function createAcademicLive(deps: LiveDeps) {
     const deviceKey = keepKey ? undefined : randomBytes(24).toString("hex");
     const at = now();
     await ref.set({
-      token: String(body.token).toLowerCase(), userId: auth.userId, tenantId: auth.tenantId, deviceId: body.deviceId,
+      token: hasApns ? String(body.token).toLowerCase() : null,
+      fcmToken: hasFcm ? String(body.fcmToken) : current?.fcmToken ?? null,
+      platform: hasFcm ? "android" : "ios", userId: auth.userId, tenantId: auth.tenantId, deviceId: body.deviceId,
       arabic: !(body.arabic === false || body.arabic === "false"), tzOffset: cleanOffset(body.tzOffset),
       keyHash: deviceKey ? sha(deviceKey) : current!.keyHash, updatedAt: at,
       // Choices the person made on this phone (cards off, quiet hours, the alert switch); an older app sends none and keeps the stored ones.
@@ -161,11 +168,18 @@ export function createAcademicLive(deps: LiveDeps) {
     return deviceKey ? { deviceKey } : {};
   }
 
-  async function removeStartToken(input: { deviceId: unknown; token: unknown }) {
-    if (!isSafeId(input.deviceId) || !isApnsToken(input.token)) throw new LiveError("INVALID");
+  async function removeStartToken(input: { deviceId: unknown; token?: unknown; fcmToken?: unknown }) {
+    const apns = isApnsToken(input.token), fcm = validAcademicFcmToken(input.fcmToken);
+    if (!isSafeId(input.deviceId) || (!apns && !fcm)) throw new LiveError("INVALID");
     const ref = col(LIVE_COLLECTIONS.startTokens).doc(sha(input.deviceId));
     const snap = await ref.get();
-    if (snap.exists && safeEqual(String(snap.data()?.token || ""), input.token.toLowerCase())) await ref.delete();
+    if (!snap.exists) return;
+    const data = snap.data() || {};
+    if (apns && safeEqual(String(data.token || ""), String(input.token).toLowerCase())) {
+      if (data.fcmToken) await ref.set({ token: null }, { merge: true }); else await ref.delete();
+    } else if (fcm && academicFcmTokenMatches(data.fcmToken, input.fcmToken)) {
+      if (data.token) await ref.set({ fcmToken: null, androidKeyHash: null, androidKey: null, androidState: null }, { merge: true }); else await ref.delete();
+    }
   }
 
   /**
@@ -207,7 +221,7 @@ export function createAcademicLive(deps: LiveDeps) {
 
   /** A project or a submission changed: the people it concerns are looked at soon, if they have a card or a start token. */
   async function noteProjectChanged(change: { userIds: string[] }) {
-    if (!deps.book || !deps.sender.configured()) return;
+    if (!deps.book || (!deps.sender.configured() && !deps.fcm?.configured())) return;
     for (const userId of [...new Set(change.userIds.filter(Boolean))].slice(0, 25)) {
       const reg = await registrationsFor(userId);
       if (!reg.activities.length && !reg.startTokens.length) continue;
@@ -298,12 +312,72 @@ export function createAcademicLive(deps: LiveDeps) {
     const withCard = new Set(activityDocs.filter((d) => d.data()?.active).map((d) => String(d.data()?.deviceId || "")));
     for (const doc of startDocs) {
       const device = doc.data() || {};
-      if (!device.token || withCard.has(String(device.deviceId))) continue;
+      if ((!device.token && !(device.fcmToken && deps.fcm?.configured())) || withCard.has(String(device.deviceId))) continue;
       if (now() - Number(device.updatedAt || 0) > START_TOKEN_TTL_MS) { await doc.ref.delete(); continue; }
       // The best card for this phone: the soonest ending, across the kinds the person has not switched off.
       const calm = calmFromStored(device.calm);
-      const pick = pickStart(momentsFor(cleanOffset(device.tzOffset)), now(), effectiveOff(device));
-      if (!pick) continue;
+      const deviceMoments = momentsFor(cleanOffset(device.tzOffset));
+      const pick = pickStart(deviceMoments, now(), effectiveOff(device));
+      if (device.fcmToken && deps.fcm?.configured()) {
+        const currentKey = String(device.androidKey || "");
+        if (!pick && currentKey) {
+          const previous = device.androidState as LiveState | undefined;
+          const handedIn = deviceMoments.find((m) => m.key === currentKey && typeof m.receivedAtMs === "number" && m.receivedAtMs > 0);
+          if (handedIn && now() < handedIn.receivedAtMs! + LIVE_LINGER_S * 1000) {
+            const receivedState = liveState(handedIn, 0, device.arabic !== false, true, 0, handedIn.receivedAtMs);
+            const data = academicLiveFcmData("end", receivedState, currentKey, device.androidKeyHash || "", handedIn.receivedAtMs! + LIVE_LINGER_S * 1000, now());
+            if (data) {
+              const sent = await deps.fcm.send(String(device.fcmToken), data, true);
+              if (sent.gone) await doc.ref.set({ fcmToken: null, androidKey: null, androidKeyHash: null, androidState: null }, { merge: true });
+              else if (sent.ok) await doc.ref.set({ androidKey: null, androidState: null, androidKeyHash: null, androidAt: now() }, { merge: true });
+              else if (!sent.skipped) log("Android FCM received failed", sent.reason);
+            }
+            continue;
+          }
+          // Older server records may not carry the exact state needed for a privacy-safe end. Let the client's real timeout
+          // finish that legacy card; never invent a due timestamp for a push.
+          if (!previous) { await doc.ref.set({ androidKey: null, androidStateHash: null }, { merge: true }); continue; }
+          const endedState = previous;
+          const data = academicLiveFcmData("end", endedState, currentKey, device.androidKeyHash || "", Number(endedState.due) * 1000 + APPLE_EPOCH_S * 1000 + LIVE_LINGER_S * 1000, now());
+          if (data) {
+            const sent = await deps.fcm.send(String(device.fcmToken), data, true);
+            if (sent.gone) await doc.ref.set({ fcmToken: null, androidKey: null, androidKeyHash: null, androidState: null }, { merge: true });
+            else if (sent.ok) await doc.ref.set({ androidKey: null, androidState: null, androidKeyHash: null, androidAt: now() }, { merge: true });
+            else if (!sent.skipped) log("Android FCM end failed", sent.reason);
+          }
+          continue;
+        }
+        if (!pick) continue;
+        const state = liveState(pick.moment, pick.others, device.arabic !== false, false, pick.waiting);
+        const action = currentKey === pick.moment.key ? "update" : "start";
+        const fcmKeyHash = String(device.keyHash || "");
+        const data = academicLiveFcmData(action, state, pick.moment.key, fcmKeyHash, pick.moment.dueMs + LIVE_LINGER_S * 1000, now());
+        if (!data) continue;
+        const hash = stateHash("update", state);
+        if (device.androidKey === pick.moment.key && device.androidStateHash === hash) continue;
+        let sent;
+        if (action === "start") {
+          const ledgerRef = col(LIVE_COLLECTIONS.starts).doc(sha(`${device.deviceId}|${pick.moment.key}`));
+          sent = await startOncePerDevice({
+            id: ledgerRef.id,
+            create: (entry) => deps.db().runTransaction(async (tx: any) => {
+              if ((await tx.get(ledgerRef)).exists) throw Object.assign(new Error("exists"), { code: 6 });
+              tx.set(ledgerRef, entry);
+            }),
+            delete: () => ledgerRef.delete(),
+          }, started, { at: now(), by: "android-fcm" }, async () => {
+            const result = await deps.fcm!.send(String(device.fcmToken), data, true);
+            return { ...result, sent: result.ok };
+          });
+        } else sent = await deps.fcm.send(String(device.fcmToken), data, true);
+        if (!sent) continue; // A duplicate worker already owns or completed this start.
+        if (sent.gone) { await doc.ref.set({ fcmToken: null, androidKey: null, androidKeyHash: null, androidState: null }, { merge: true }); continue; }
+        if (!sent.ok) { if (!sent.skipped) log("Android FCM start/update failed", sent.reason); continue; }
+        await doc.ref.set({ androidKey: pick.moment.key, androidKeyHash: fcmKeyHash, androidState: state,
+          androidStateHash: hash, androidAt: now(), updatedAt: now() }, { merge: true });
+        continue;
+      }
+      if (!pick || !device.token) continue;
       const ledgerRef = col(LIVE_COLLECTIONS.starts).doc(sha(`${device.deviceId}|${pick.moment.key}`));
       const ledger = {
         id: ledgerRef.id,
@@ -363,7 +437,7 @@ export function createAcademicLive(deps: LiveDeps) {
 
   /** What a wake does for one person. Never throws for a person with nothing registered. */
   async function reconcileUser(userId: string) {
-    if (!deps.sender.configured()) return;
+    if (!deps.sender.configured() && !deps.fcm?.configured()) return;
     const reg = await registrationsFor(userId);
     if (!reg.activities.length && !reg.startTokens.length) return;
     const tenantId = String((reg.activities[0] ?? reg.startTokens[0]).data()?.tenantId || "");

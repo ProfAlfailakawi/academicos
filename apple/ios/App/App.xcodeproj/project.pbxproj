@@ -111,6 +111,7 @@
 		A7C4E9000000000000000035 /* AcademicWristStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E9000000000000000010 /* AcademicWristStyle.swift */; };
 		A7C4E9000000000000000036 /* AcademicWristSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E9000000000000000011 /* AcademicWristSample.swift */; };
 		A7C4E9000000000000000037 /* AcademicWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E9000000000000000012 /* AcademicWatchApp.swift */; };
+		9CB004620AD91FCC1669D3B7 /* AcademicActionIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FABA0B3AF5EB0796837D1DA /* AcademicActionIntent.swift */; };
 		A7C4E9000000000000000038 /* AcademicWristViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E9000000000000000013 /* AcademicWristViews.swift */; };
 		A7C4E9000000000000000039 /* AcademicWristEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E9000000000000000014 /* AcademicWristEngine.swift */; };
 		A7C4E900000000000000003A /* WatchKitHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C4E9000000000000000005 /* WatchKitHaptics.swift */; };
@@ -285,6 +286,7 @@
 		A7C4E9000000000000000010 /* AcademicWristStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicWristStyle.swift; sourceTree = "<group>"; };
 		A7C4E9000000000000000011 /* AcademicWristSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicWristSample.swift; sourceTree = "<group>"; };
 		A7C4E9000000000000000012 /* AcademicWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicWatchApp.swift; sourceTree = "<group>"; };
+		0FABA0B3AF5EB0796837D1DA /* AcademicActionIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicActionIntent.swift; sourceTree = "<group>"; };
 		A7C4E9000000000000000013 /* AcademicWristViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicWristViews.swift; sourceTree = "<group>"; };
 		A7C4E9000000000000000014 /* AcademicWristEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicWristEngine.swift; sourceTree = "<group>"; };
 		A7C4E9000000000000000015 /* AcademicWatchWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicWatchWidgets.swift; sourceTree = "<group>"; };
@@ -561,6 +563,7 @@
 			isa = PBXGroup;
 			children = (
 				A7C4E9000000000000000012 /* AcademicWatchApp.swift */,
+				0FABA0B3AF5EB0796837D1DA /* AcademicActionIntent.swift */,
 				A7C4E9000000000000000013 /* AcademicWristViews.swift */,
 				A7C4E9000000000000000014 /* AcademicWristEngine.swift */,
 				A7C4E9000000000000000017 /* Assets.xcassets */,
@@ -872,6 +875,7 @@
 				A7C4E9000000000000000035 /* AcademicWristStyle.swift in Sources */,
 				A7C4E9000000000000000036 /* AcademicWristSample.swift in Sources */,
 				A7C4E9000000000000000037 /* AcademicWatchApp.swift in Sources */,
+				9CB004620AD91FCC1669D3B7 /* AcademicActionIntent.swift in Sources */,
 				A7C4E9000000000000000038 /* AcademicWristViews.swift in Sources */,
 				A7C4E9000000000000000039 /* AcademicWristEngine.swift in Sources */,
 			);

@@ -22,7 +22,7 @@ struct AcademicOSMacApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var delegate
     @StateObject private var model: ShellModel
     @StateObject private var menuStatus = MacMenuStatus.shared
-    @AppStorage(MacMenuStatus.key) private var showsMenuBarStatus = true
+    @State private var showsMenuBarStatus = UserDefaults.standard.object(forKey: MacMenuStatus.key) as? Bool ?? true
 
     init() {
         // The kit's identity (colours, address, the request bridge) before anything draws.
@@ -44,7 +44,7 @@ struct AcademicOSMacApp: App {
         .commands { AcademicCommands(model: model, bridge: model.bridge) }
 
         Settings {
-            MacSettingsView(model: model, bridge: model.bridge)
+            MacSettingsView(model: model, bridge: model.bridge, showsMenuBarStatus: $showsMenuBarStatus)
         }
 
         // What needs the person, in the menu bar, while the app runs.
@@ -156,8 +156,7 @@ struct AcademicCommands: Commands {
 struct MacSettingsView: View {
     @ObservedObject var model: ShellModel
     @ObservedObject var bridge: MacWebHost
-
-    @AppStorage(MacMenuStatus.key) private var showsMenuBarStatus = true
+    @Binding var showsMenuBarStatus: Bool
 
     private func t(_ ar: String, _ en: String) -> String { model.english ? en : ar }
 
@@ -209,6 +208,9 @@ struct MacSettingsView: View {
         .tint(KitTheme.accent)
         .environment(\.layoutDirection, model.direction)
         .environment(\.locale, AcademicLocale.locale(english: model.english))
+        .onChange(of: showsMenuBarStatus) { value in
+            UserDefaults.standard.set(value, forKey: MacMenuStatus.key)
+        }
     }
 }
 

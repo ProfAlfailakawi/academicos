@@ -64,6 +64,7 @@ private struct DeadlinePage: View {
                 if let s = snapshot, s.status == .signedIn, AcademicWrist.isTrusted(s, at: now) {
                     WatchKitUpdatedLine(readAt: s.readAt, now: now, zone: s.timeZone, words: text.kit)
                 }
+                WatchKitQuietHoursLink(arabic: text.kit.arabic)
             }
             .padding(.horizontal, 2)
         }

@@ -64,5 +64,5 @@ enum AcademicCues {
 /// The one switch that waits on the owner (prompt §9, decision 6: each app's default quiet hours). Until he decides, the wrist
 /// keeps the kit's standard window, 22:00 to 07:00 on the reading's own clock, the safest of the family's defaults.
 enum AcademicWristFlags {
-    static let quietHours = WatchQuietHours.standard
+    static var quietHours: WatchQuietHours { .chosen() }
 }

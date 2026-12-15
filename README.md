@@ -195,3 +195,7 @@ Push notifications (APNs) show only what kind of thing happened. They never carr
 | none / other | لديك إشعار جديد / افتح التطبيق للاطلاع عليه. | You have a new notification / Open the app to see it. |
 
 Unchanged: `url` route, `thread-id` and collapse id (`groupKey` or `type`), category `ACADEMIC_NOTICE`, quiet hours and the alert switch. Live Activity pushes are separate. Tests: `npm run test:push`.
+
+## Windows
+
+The native Windows desktop app uses WinUI 3 and MSIX. See [windows/README.md](windows/README.md) for build and release details.

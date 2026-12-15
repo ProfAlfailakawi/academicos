@@ -23,6 +23,11 @@ html[data-native-shell] body:not(#x) .app-main{padding-bottom:calc(env(safe-area
   background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13.5c2.2 1.6 3.9 3.4 5.2 6 2.6-6.4 7-11.5 12.8-15.5' fill='none' stroke='%23e0734f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   pointer-events:none;
 }
+/* The desktop margin has room for the supervisor mark; on a phone, keep it
+   inside the heading's content edge so the signature never gets clipped. */
+@media (max-width:640px){
+  .hero-refresh__title em::after{inset-inline-end:0}
+}
 @media (prefers-reduced-motion:no-preference){
   .hero-refresh__title em::after{animation:acos-tick 560ms cubic-bezier(.3,.7,.2,1) 900ms backwards}
 }

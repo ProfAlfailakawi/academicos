@@ -49,6 +49,10 @@ jobs:
           # ActivityKit widget rendering has no Windows counterpart. Restrict the
           # exception to reviewed activity-only files and a documented PR reason.
           activity_files = {
+              "apple/NativeTests/Tests/NativeCoreTests/AcademicLiveCalmTests.swift",
+              "apple/LiveActivityKit/Sources/LiveKitPatterns.swift",
+              "apple/LiveActivityKit/Tests/LiveActivityKitTests/LiveKitPatternsTests.swift",
+              "apple/LiveActivityKit/MANIFEST.sha256",
               "apple/ios/App/Shared/AcademicLive.swift",
               "apple/ios/App/Shared/AcademicLiveFaces.swift",
           }

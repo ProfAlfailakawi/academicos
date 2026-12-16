@@ -49,9 +49,7 @@ createRoot(document.getElementById('root')!).render(<StrictMode><ErrorBoundary><
 // حيث لا يعمل requestAnimationFrame؛ والاستدعاء آمن للتكرار.
 // حركة شريط التنقّل (بصرية فقط): الشريط السفلي وكبسولة الدوو، وعمود التنقّل على الدوو وحده.
 installDockMotion({ dock: '.mobile-dock', link: '.mobile-nav-link', active: '.mobile-nav-link[aria-current="page"]' });
-if (document.documentElement.dataset.device === 'duo') {
-  installDockMotion({ dock: '.app-sidebar--desktop nav', link: '.sidebar-nav-link', active: '.sidebar-nav-link[aria-current="page"]' });
-}
+installDockMotion({ dock: '.app-sidebar--desktop nav', link: '.sidebar-nav-link', active: '.sidebar-nav-link[aria-current="page"]' });
 
 const handOff = () => window.__acosBootReady?.();
 requestAnimationFrame(() => requestAnimationFrame(handOff));

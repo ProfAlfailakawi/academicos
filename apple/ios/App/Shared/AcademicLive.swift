@@ -131,6 +131,7 @@ enum AcademicLiveWords {
         return AcademicLiveKind.label(s.kind, arabic: s.arabic) ?? (s.arabic ? "موعد تسليم" : "Deadline")
     }
     static func ended(_ ar: Bool) -> String { ar ? "انتهى الموعد" : "Deadline passed" }
+    static func outdated(_ ar: Bool) -> String { ar ? "آخر تحديث قديم" : "Update is old" }
     static func others(_ n: Int, _ ar: Bool) -> String {
         if ar {
             switch n {
@@ -169,16 +170,17 @@ enum AcademicLiveWords {
         if s.received { return title(s) }
         let ar = s.arabic
         var parts = [title(s)]
-        if stale || now >= s.due { parts.append(ended(ar)) }
+        if stale { parts.append(outdated(ar)) }
+        else if now >= s.due { parts.append(ended(ar)) }
         else {
             let minutes = max(1, Int((s.due.timeIntervalSince(now) / 60).rounded(.up)))
             let h = minutes / 60, m = minutes % 60
             if ar { parts.append("متبقّي " + [h > 0 ? "\(h) ساعة" : nil, m > 0 ? "\(m) دقيقة" : nil].compactMap { $0 }.joined(separator: " و")) }
             else { parts.append("Time left " + [h > 0 ? "\(h) h" : nil, m > 0 ? "\(m) min" : nil].compactMap { $0 }.joined(separator: " ")) }
         }
-        if let c = counts(s) { parts.append(c) }
-        if s.others > 0 { parts.append(others(s.others, ar)) }
-        if s.waiting > 0 { parts.append(ar ? "و\(s.waiting) غيرها" : "+\(s.waiting) more") }
+        if !stale, let c = counts(s) { parts.append(c) }
+        if !stale, s.others > 0 { parts.append(others(s.others, ar)) }
+        if !stale, s.waiting > 0 { parts.append(ar ? "و\(s.waiting) غيرها" : "+\(s.waiting) more") }
         return parts.joined(separator: ar ? "، " : ". ")
     }
 }

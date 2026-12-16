@@ -100,10 +100,10 @@ enum AcademicLiveFace {
             out = LivePatternSummary(pattern: .sharedCard, hero: AcademicLiveWords.title(s), title: nil, footnote: nil, compactValue: "",
                                      compactGlyph: "checkmark", tone: .done, progress: LiveProgressData(fraction: 1))
         } else if isOver(s, now: now, stale: stale) {
-            // Stale or past: the card says the time is up, in words. It never leaves a number that looks current.
-            out = LivePatternSummary(pattern: .deadline, hero: AcademicLiveWords.ended(s.arabic), title: title, footnote: nil, compactValue: "",
-                                     compactGlyph: "exclamationmark", tone: .urgent, progress: LiveProgressData(fraction: 1))
-            out.isOld = stale && now < s.due
+            // A stale reading cannot establish that the deadline passed. Hide the timer and distinguish it from a confirmed time boundary.
+            out = LivePatternSummary(pattern: .deadline, hero: stale ? AcademicLiveWords.outdated(s.arabic) : AcademicLiveWords.ended(s.arabic), title: title, footnote: nil, compactValue: "",
+                                     compactGlyph: stale ? "clock.badge.exclamationmark" : "exclamationmark", tone: stale ? .muted : .urgent, progress: LiveProgressData(active: false))
+            out.isOld = stale
         } else {
             let deadline = LiveDeadline(since: s.due.addingTimeInterval(-AcademicLiveRules.window), target: s.due,
                                         policy: LiveDeadlinePolicy(nearWithin: near))
@@ -114,7 +114,7 @@ enum AcademicLiveFace {
             if let counts = AcademicLiveWords.counts(s) { parts.append(counts) } else if let others { parts.append(others) }
             out.footnote = parts.joined(separator: " · ")
         }
-        if s.waiting > 0, !s.received { out.chip = en ? "+\(s.waiting) more" : "و\(s.waiting) غيرها" }
+        if s.waiting > 0, !s.received, !stale { out.chip = en ? "+\(s.waiting) more" : "و\(s.waiting) غيرها" }
         return out
     }
 }

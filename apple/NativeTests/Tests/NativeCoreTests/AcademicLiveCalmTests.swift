@@ -140,7 +140,8 @@ final class AcademicLiveCalmTests: XCTestCase {
         let s = deadline(in: 3600)
         XCTAssertNil(AcademicLiveFace.timer(for: s, now: now, stale: true), "a stale card has no running timer")
         let summary = AcademicLiveFace.summary(for: s, now: now, stale: true)
-        XCTAssertEqual(summary.hero, "انتهى الموعد")
+        XCTAssertEqual(summary.hero, "آخر تحديث قديم")
+        XCTAssertEqual(AcademicLiveWords.spoken(s, now: now, stale: true).contains("آخر تحديث قديم"), true)
         XCTAssertTrue(summary.isOld)
         XCTAssertNil(AcademicLiveFace.summary(for: s, now: now, stale: true).chip)
     }

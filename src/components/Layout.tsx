@@ -877,7 +877,7 @@ export function Layout() {
           ))}
           <NavLink
             to={primaryWorkTarget}
-            className="focus-ring flex flex-col items-center justify-center -mt-5"
+            className="mobile-nav-link mobile-primary-link focus-ring flex flex-col items-center justify-center -mt-5"
           >
             <span className="mobile-add-button h-12 w-12 rounded-2xl brand-bg flex items-center justify-center">
               {academicWorkMode ? <Plus size={22} /> : <LogoMark variant="seal" size={24} inverted />}

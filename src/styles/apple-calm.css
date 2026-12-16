@@ -120,3 +120,63 @@ html[dir="ltr"] [role="dialog"] select { background-position: right 0.85rem cent
 .error-screen { min-height: 100dvh; padding: 24px; background: var(--bg); color: var(--ink); }
 .error-screen .error-scene { margin: 0 auto 16px; display: block; }
 .error-screen button { background: var(--brand); color: #fff; border-color: transparent !important; font-weight: 600; min-height: 44px; }
+/* Glass surfaces and navigation. Keep content panels opaque. */
+body {
+  --glass-surface: color-mix(in srgb, var(--panel) 88%, transparent);
+  --glass-edge: color-mix(in srgb, var(--brand) 18%, var(--line));
+  --glass-shadow: 0 14px 36px color-mix(in srgb, var(--brand) 15%, transparent), 0 2px 8px color-mix(in srgb, var(--brand) 9%, transparent);
+  background-image: radial-gradient(ellipse at 85% 0%, color-mix(in srgb, var(--brand-soft) 58%, transparent), transparent 45%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23777777' opacity='.035' filter='url(%23n)' d='M0 0h120v120H0z'/%3E%3C/svg%3E"), var(--bg) !important;
+}
+.academic-card { border-top: 1px solid var(--line); background-color: var(--panel); }
+.app-main :is(h1,h2,h3,.page-title,.section-title) { font-family: var(--font-sans); letter-spacing: normal; }
+.role-home .page-title, .student-hero .page-title { font-family: var(--font-display); }
+.mono-number { font-family: var(--font-sans); font-variant-numeric: tabular-nums lining-nums; }
+.app-shell :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (min-width: 1024px) {
+  html:not([data-device="duo"]):not([data-native-shell]):not([data-native-pending]) .app-shell .app-sidebar--desktop {
+    inset-block: 12px; inset-inline-start: 12px; width: 252px; border: 1px solid var(--glass-edge);
+    border-radius: 20px; background: var(--glass-surface); box-shadow: inset 0 1px 0 color-mix(in srgb, white 35%, transparent), var(--glass-shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+  }
+  html:not([data-device="duo"]) .app-sidebar--desktop nav { position: relative; isolation: isolate; }
+  html:not([data-device="duo"]) .app-sidebar--desktop nav[data-dm-ready] > .dm-ind {
+    position: absolute; z-index: 0; pointer-events: none; border-radius: 12px;
+    background: linear-gradient(150deg, color-mix(in srgb, var(--brand) 22%, var(--panel)), color-mix(in srgb, var(--brand) 12%, var(--panel)));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, white 36%, transparent), inset 0 0 0 1px var(--glass-edge);
+  }
+  html:not([data-device="duo"]) .app-sidebar--desktop nav[data-dm-ready] .sidebar-nav-link { position: relative; z-index: 1; min-height: 44px; }
+  html:not([data-device="duo"]) .app-shell .app-sidebar--desktop nav[data-dm-ready] .sidebar-nav-link[aria-current="page"] {
+    background: transparent; color: var(--brand-2); border-color: transparent; box-shadow: none;
+  }
+}
+@media (max-width: 1023.98px) {
+  html:not([data-device="duo"]):not([data-native-shell]):not([data-native-pending]) .app-shell .mobile-dock {
+    inset-inline: 12px; bottom: max(10px, env(safe-area-inset-bottom)); padding: 4px; border: 1px solid var(--glass-edge);
+    border-radius: 999px; background: var(--glass-surface); box-shadow: inset 0 1px 0 color-mix(in srgb, white 35%, transparent), var(--glass-shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+  }
+  html:not([data-device="duo"]) .mobile-dock > .grid { position: relative; z-index: 1; }
+  html:not([data-device="duo"]) .mobile-dock[data-dm-ready] {
+    --dm-ind-radius: 999px;
+    --dm-ind-bg: color-mix(in srgb, var(--brand) 17%, var(--panel));
+    --dm-ind-ring: var(--glass-edge);
+  }
+  html:not([data-device="duo"]) .mobile-dock .mobile-nav-link { min-height: 48px; border-radius: 999px; }
+  html:not([data-device="duo"]) .app-shell .mobile-dock[data-dm-ready] .mobile-nav-link[aria-current="page"] { color: var(--brand-2); }
+  html:not([data-device="duo"]) .mobile-dock .mobile-nav-link:not([aria-current="page"]) :is(.mobile-nav-link__label, .mobile-primary-link > .text-meta) {
+    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  html:not([data-device="duo"]) .mobile-dock .mobile-primary-link { margin-top: 0; }
+  html:not([data-device="duo"]) .mobile-dock .mobile-add-button { width: 36px; height: 36px; }
+  html:not([data-device="duo"]) .app-main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .mobile-dock.dm-kb { transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-shell .app-sidebar--desktop, .app-shell .mobile-dock, .app-shell .app-topbar {
+    background: var(--panel) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar--desktop .dm-ind, .mobile-dock { transition: none !important; }
+}

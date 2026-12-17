@@ -110,6 +110,32 @@ final class AcademicLiveCalmTests: XCTestCase {
         XCTAssertFalse(b.hideMemory.stopped.contains("teach"))
     }
 
+    func testTheMainSwitchOffSilencesEveryKindAndOnBringsTheChoicesBack() {
+        let d = suite()
+        let b = book(d)
+        var s = b.settings; s.setCard("teach", on: false); b.settings = s
+        var off = b.screen(kinds: ["deadline"]); off.allOff = true
+        b.saveScreen(off, kinds: ["deadline"], switchesSeen: b.switches)
+        XCTAssertEqual(AcademicCardRules.kindsOff(hide: book(d).hideMemory, settings: book(d).settings), ["deadline", "teach"], "the server hears every kind off")
+        var on = book(d).screen(kinds: ["deadline"]); XCTAssertTrue(on.allOff, "off stays off after a relaunch")
+        on.allOff = false
+        book(d).saveScreen(on, kinds: ["deadline"], switchesSeen: book(d).switches)
+        XCTAssertTrue(book(d).settings.cardAllowed(kind: "deadline"))
+        XCTAssertFalse(book(d).settings.cardAllowed(kind: "teach"), "the other choice is kept")
+    }
+
+    func testARolesOnlyKindSwitchedOffBeforeReadsAsOffAndCanComeBack() {
+        let b = book(suite())
+        b.answer(kind: "deadline", stop: true)
+        var page = b.screen(kinds: AcademicCardKinds.of(role: "student"))
+        XCTAssertTrue(page.allOff)
+        page.allOff = false
+        b.saveScreen(page, kinds: ["deadline"], switchesSeen: b.switches)
+        XCTAssertFalse(b.screen(kinds: ["deadline"]).allOff)
+        XCTAssertFalse(b.hideMemory.stopped.contains("deadline"))
+        XCTAssertEqual(AcademicCardKinds.of(role: "professor"), ["teach"])
+    }
+
     func testTheKindsAreCountedUnderTheirOwnStaticLabels() {
         let b = book(suite())
         b.seen(deadline(in: 3600)); b.seen(teach(in: 7200)); b.seen(teach(in: 7200))

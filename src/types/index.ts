@@ -239,6 +239,8 @@ export interface OcrExtractionRecord {
 
 export interface DashboardSummary {
   projects: ProjectDNA[];
+  /** Ids of the caller's projects already handed in (the widgets' «received»). */
+  handedIn?: string[];
   stats: {
     active: number;
     dueSoon: number;

@@ -157,6 +157,9 @@ import { registerInstructorRoutes } from "./src/server/routes/instructor";
 import { registerNativePushRoutes } from "./src/server/routes/native-push";
 import { setDeviceCalm as setNativePushDeviceCalm } from "./src/server/native-push";
 import { registerAcademicLiveOpenRoutes, registerAcademicLiveSessionRoutes } from "./src/server/routes/academic-live";
+import { createAcademicWidget, WIDGET_COLLECTION } from "./src/server/academic-widget";
+import { registerAcademicWidgetEnrollRoute, registerAcademicWidgetKeyRoutes } from "./src/server/routes/academic-widget";
+import { firestoreGlanceStore } from "./src/server/widget-glance";
 import { createAcademicLive } from "./src/server/academic-live-service";
 import { createAcademicLiveFcmSender } from "./src/server/academic-live-fcm";
 import { createWakeBooker } from "./src/server/live-tasks";
@@ -2207,7 +2210,33 @@ async function startServer() {
   });
   // بطاقة الموعد الحيّة: الإيقاظ (OIDC من Cloud Tasks) وإلغاء التسجيل بإثبات الرمز نفسه؛ لا رمز App Check لديهما.
   const googleAuth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] });
+  // Home Screen widgets: their reading comes from what the dashboard and the Live Activity wake have already loaded.
+  const widgetSender = createApnsSender();
+  const academicWidget = createAcademicWidget({
+    store: firestoreGlanceStore(() => getAppFirestore(), WIDGET_COLLECTION),
+    account: async (userId) => {
+      try {
+        const user = await getAuth().getUser(userId);
+        const claims = (user.customClaims || {}) as Record<string, unknown>;
+        return {
+          disabled: Boolean(user.disabled),
+          validAfterMs: Date.parse(user.tokensValidAfterTime || "") || 0,
+          role: normalizeServerRole(claims.role, "student"),
+          tenantId: String(claims.tenantId || `individual_${userId}`),
+        };
+      } catch (error: any) {
+        if (error?.code === "auth/user-not-found") return null;
+        throw error;
+      }
+    },
+    send: async (kind, token) => {
+      const r = await widgetSender.sendRefresh(kind, token);
+      return { sent: r.ok, dead: r.gone, reason: r.skipped ? "APNS_NOT_CONFIGURED" : r.error };
+    },
+    log: (message, detail) => console.warn(`[AcademicWidget] ${message}`, detail instanceof Error ? detail.message : detail ?? ""),
+  });
   const academicLive = createAcademicLive({
+    loaded: (data) => academicWidget.note(data),
     db: () => getAppFirestore(),
     listProjects: (userId, tenantId) => firestoreStore.listProjects(userId, tenantId),
     listSubmissions: (userId, tenantId) => firestoreStore.listLiveSubmissions(userId, tenantId),
@@ -2219,9 +2248,16 @@ async function startServer() {
     book: createWakeBooker({ accessToken: async () => String((await googleAuth.getAccessToken()) || "") }),
     log: (message, detail) => console.warn(`[AcademicLive] ${message}`, detail instanceof Error ? detail.message : detail ?? ""),
   });
-  liveChangeHook.notify = (change) => void academicLive.noteProjectChanged(change).catch(() => undefined);
+  liveChangeHook.notify = (change) => {
+    academicWidget.changedElsewhere(change.userIds);
+    if (change.removed && change.projectId && change.tenantId)
+      for (const userId of change.userIds.filter(Boolean))
+        void academicWidget.removedFromProject(change.tenantId, userId, change.projectId).catch((error) => console.warn("[AcademicWidget] revoke failed:", error));
+    void academicLive.noteProjectChanged(change).catch(() => undefined);
+  };
   const liveRouteDeps = { live: academicLive, authenticate: authenticate as any, isDemo: (req: AuthenticatedRequest) => req.actor?.tenantId === DEMO_TENANT_ID };
-  registerAcademicLiveOpenRoutes(app, liveRouteDeps);
+  registerAcademicLiveOpenRoutes(app, { ...liveRouteDeps, after: () => academicWidget.flush() });
+  registerAcademicWidgetKeyRoutes(app, academicWidget);
   app.use("/api", apiRateLimit);
   // LTI 1.3 endpoints are called by the LMS, not our client, so they sit
   // before the App Check gate (inert until LTI_* is configured).
@@ -3700,6 +3736,7 @@ async function startServer() {
   });
   registerNativePushRoutes(app, { authenticate });
   registerAcademicLiveSessionRoutes(app, liveRouteDeps);
+  registerAcademicWidgetEnrollRoute(app, academicWidget, liveRouteDeps);
   // اختيار اختياري لنوع التسليم (واجب / مشروع / مناقشة) لنص البطاقة الحيّة؛ لا يغيّر أي سجل أكاديمي آخر.
   app.patch(
     "/api/projects/:id/submission-type",
@@ -4099,7 +4136,11 @@ async function startServer() {
     async (req: AuthenticatedRequest, res, next) => {
       try {
         const a = req.actor!;
-        const summary = await buildDashboard(a.userId, a.tenantId, { teaching: req.query.live === "1" });
+        const summary = await buildDashboard(a.userId, a.tenantId, {
+          teaching: req.query.live === "1",
+          // A demo sandbox is not anyone's reading.
+          loaded: a.tenantId === DEMO_TENANT_ID || a.impersonatorId ? undefined : (data) => academicWidget.note({ userId: a.userId, tenantId: a.tenantId, role: a.role, ...data }),
+        });
         res.json({ success: true, summary });
       } catch (e) {
         next(e);
@@ -6101,6 +6142,7 @@ async function startServer() {
       try {
         const a = req.actor!;
         await getAuth().revokeRefreshTokens(a.userId);
+        await academicWidget.revokeUser(a.tenantId, a.userId).catch((error) => console.warn("[AcademicWidget] revoke failed:", error));
         await firestoreStore.writeAudit(
           a.tenantId,
           a.userId,
@@ -7894,7 +7936,7 @@ async function startServer() {
             : current.status) as ProjectMemberRecord["status"],
           updatedAt: new Date().toISOString(),
         };
-        await firestoreStore.saveProjectMember(member, a.userId);
+        await firestoreStore.saveProjectMember(member, a.userId, { removed: current.status === "active" && member.status !== "active" });
         res.json({ success: true, member });
       } catch (e) {
         next(e);
@@ -9966,6 +10008,9 @@ async function startServer() {
         // Force privileged role/status changes to take effect on active sessions.
         if (nextRole !== targetRole || updates.disabled !== undefined)
           await auth.revokeRefreshTokens(uid);
+        // The widgets' keys go with the sessions: a new role or a stopped account reads nothing.
+        if (nextRole !== targetRole || updates.disabled !== undefined)
+          await academicWidget.revokeUser(targetTenant, uid).catch((error) => console.warn("[AcademicWidget] revoke failed:", error));
         await firestoreStore.writeAudit(
           a.tenantId,
           a.userId,
@@ -10013,7 +10058,7 @@ async function startServer() {
     },
   );
   registerBillingApiRoutes(app, routeDeps());
-  registerTeacherRequestRoutes(app, { ...routeDeps(), requireRoles, requireRecentPrivilegedAuth });
+  registerTeacherRequestRoutes(app, { ...routeDeps(), requireRoles, requireRecentPrivilegedAuth, onRoleChanged: (tenantId, userId) => academicWidget.revokeUser(tenantId, userId) });
   // Advanced capabilities registry (router-registry pattern — see
   // docs/ARCHITECTURE_REFACTOR.md). One call mounts the eight advanced engines;
   // dependencies are injected via ctx so no engine reaches into server internals.

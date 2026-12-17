@@ -16,6 +16,7 @@
  */
 import { createHash, sign as signBytes } from "node:crypto";
 import http2 from "node:http2";
+import { glanceApns } from "./widget-glance";
 /** تنبيهٌ واحد: عنوانٌ ونصّ، ومسارٌ في الموقع يُفتح باللمس، ووسمٌ يجمع المتشابه. */
 /** category: فئة أزرار الإجراءات التي يسجّلها التطبيق (اختيارية؛ التطبيقات الأقدم تتجاهلها فلا تظهر أزرار). */
 export interface PushMessage { title: string; body?: string; url?: string; tag?: string; category?: string; /** The person's quiet hours or alert switch: the banner arrives with no sound. */ silent?: boolean }
@@ -174,6 +175,14 @@ export function createApnsSender(options: ApnsSenderOptions = {}) {
         "apns-expiration": String(nowSeconds + APNS_TTL_SECONDS),
         ...(extra.collapseId ? { "apns-collapse-id": extra.collapseId.slice(0, 64) } : {}),
       }, apnsPayload(message));
+    },
+    /** «Ask again» for the widgets (./widget-glance): no data at all. */
+    sendRefresh(kind: "widgets" | "background", token: string): Promise<ApnsResult> {
+      const config = apnsConfigFromEnv(readEnv());
+      if (!config) return Promise.resolve({ ok: false, gone: false, status: 0, skipped: true });
+      if (!APNS_TOKEN_PATTERN.test(token) && !/^[a-f0-9]{16,400}$/.test(token)) return Promise.resolve({ ok: false, gone: true, status: 0, error: "bad token" });
+      const push = glanceApns(kind, config.topic);
+      return deliver(config, token, push.headers, push.body);
     },
     /**
      * A Live Activity push (start, update or end): its own topic and push type, and no alert unless `aps` carries one.

@@ -22,6 +22,8 @@ import type { AuthenticatedRequest, RouteDeps } from "./types";
 type Extra = {
   requireRoles: (...roles: UserRole[]) => (req: AuthenticatedRequest, res: Response, next: NextFunction) => unknown;
   requireRecentPrivilegedAuth: (req: AuthenticatedRequest, res: Response, next: NextFunction) => unknown;
+  /** A role was just granted: what was issued under the old one ends now (the widgets' keys). */
+  onRoleChanged?: (tenantId: string, userId: string) => Promise<unknown>;
 };
 
 export function registerTeacherRequestRoutes(app: Express, deps: RouteDeps & Extra) {
@@ -91,6 +93,7 @@ export function registerTeacherRequestRoutes(app: Express, deps: RouteDeps & Ext
           reason: req.body?.reason,
         });
         const approved = request.status === "approved";
+        if (approved) await deps.onRoleChanged?.(request.tenantId, targetUserId).catch((error) => console.warn("[TeacherRequest] widget revoke failed:", error));
         await firestoreStore.writeAudit(
           a.tenantId,
           a.userId,

@@ -9989,11 +9989,11 @@ async function startServer() {
             role: nextRole,
           });
         // Force privileged role/status changes to take effect on active sessions.
-        if (nextRole !== targetRole || updates.disabled !== undefined) {
+        if (nextRole !== targetRole || updates.disabled !== undefined)
           await auth.revokeRefreshTokens(uid);
-          // The widgets' keys go with the sessions: a new role or a stopped account reads nothing.
+        // The widgets' keys go with the sessions: a new role or a stopped account reads nothing.
+        if (nextRole !== targetRole || updates.disabled !== undefined)
           await academicWidget.revokeUser(targetTenant, uid).catch((error) => console.warn("[AcademicWidget] revoke failed:", error));
-        }
         await firestoreStore.writeAudit(
           a.tenantId,
           a.userId,

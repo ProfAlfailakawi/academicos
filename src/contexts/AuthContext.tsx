@@ -27,7 +27,8 @@ import {
   firebaseAuth,
   firebaseClientConfigured,
 } from "../lib/firebase";
-import { readDemoRole, setApiAppCheckTokenProvider, setApiTokenProvider } from "../lib/api";
+import { glanceHeaders, readDemoRole, setApiAppCheckTokenProvider, setApiTokenProvider } from "../lib/api";
+import { academicGlanceOwner, syncAcademicGlance } from "../native/glance";
 import type { User, UserRole } from "../types";
 
 interface AuthState {
@@ -268,6 +269,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     return unsubscribe;
   }, []);
+
+  /* ودجت أندرويد تتبع الحساب: دخول وخروج وتبديل حساب أو دور. لا يُمسح شيء قبل أن تُعرف الجلسة. */
+  useEffect(() => {
+    if (loading) return;
+    const owner = academicGlanceOwner(user, Boolean(demoToken));
+    const give = () => {
+      if (!document.hidden) void syncAcademicGlance(owner, document.documentElement.lang, glanceHeaders);
+    };
+    give();
+    document.addEventListener("visibilitychange", give);
+    return () => document.removeEventListener("visibilitychange", give);
+  }, [loading, user?.id, user?.role, demoToken]);
 
   const value = useMemo<AuthState>(
     () => ({

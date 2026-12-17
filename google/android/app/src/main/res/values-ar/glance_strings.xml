@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gw_now_name">أقرب موعد</string>
+    <string name="gw_now_description">نوع التسليم والوقت الباقي.</string>
+    <string name="gw_path_name">مسار المشروع</string>
+    <string name="gw_path_description">المراحل المسجّلة: ما مضى والقادم.</string>
+    <string name="gw_sample_kind">تسليم مشروع</string>
+    <string name="gw_sample_when">24/12</string>
+    <string name="gw_sample_path">مضى 1 · بقي 2</string>
+    <string name="gw_sample_final">النهائي 24/12</string>
+</resources>

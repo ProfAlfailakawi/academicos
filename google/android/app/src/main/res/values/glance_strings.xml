@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gw_now_name">Next deadline</string>
+    <string name="gw_now_description">What is due and how long is left.</string>
+    <string name="gw_path_name">Project path</string>
+    <string name="gw_path_description">The recorded stages: passed and ahead.</string>
+    <string name="gw_sample_kind">Project due</string>
+    <string name="gw_sample_when">24/12</string>
+    <string name="gw_sample_path">1 passed · 2 ahead</string>
+    <string name="gw_sample_final">Final 24/12</string>
+</resources>

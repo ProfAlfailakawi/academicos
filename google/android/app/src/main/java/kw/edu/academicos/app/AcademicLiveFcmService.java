@@ -5,12 +5,15 @@ import android.content.SharedPreferences;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 import java.util.Map;
+import kw.edu.glancekit.GlanceKit;
 import kw.edu.livekit.LiveFcm;
 
 /** Data-only server events: validate the device binding and allowlisted fields, then render locally without network access. */
 public final class AcademicLiveFcmService extends FirebaseMessagingService {
     @Override public void onMessageReceived(RemoteMessage message) {
         Map<String, String> data = message.getData();
+        // A widget nudge carries no data about anyone: it only says «ask again».
+        if (GlanceKit.onMessage(getApplicationContext(), data)) return;
         SharedPreferences p = getSharedPreferences("academic.live", Context.MODE_PRIVATE);
         String targetUser = p.getString("fcmTargetUserId", "");
         if (targetUser.isEmpty() || !targetUser.equals(p.getString("fcmRegisteredUserId", ""))) return;
@@ -44,6 +47,7 @@ public final class AcademicLiveFcmService extends FirebaseMessagingService {
     }
 
     @Override public void onNewToken(String token) {
+        GlanceKit.onNewToken(getApplicationContext());
         // The next authenticated dashboard request re-registers the refreshed token.
         getSharedPreferences("academic.live", Context.MODE_PRIVATE).edit().remove("fcmRegisteredToken").apply();
     }

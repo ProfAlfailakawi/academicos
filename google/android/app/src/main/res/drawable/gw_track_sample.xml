@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="120dp" android:height="36dp" android:viewportWidth="120" android:viewportHeight="36">
+    <path android:strokeColor="@color/gw_brand" android:strokeWidth="2" android:pathData="M10,25C35,25 35,11 60,11C85,11 85,25 110,25"/>
+    <path android:fillColor="@color/gw_brand" android:pathData="M5,25a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
+    <path android:fillColor="@color/gw_seal" android:pathData="M53,11a7,7 0 1,0 14,0a7,7 0 1,0 -14,0"/>
+    <path android:fillColor="@color/gw_brand" android:pathData="M110,19l6,6l-6,6l-6,-6z"/>
+</vector>

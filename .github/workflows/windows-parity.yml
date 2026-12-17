@@ -204,6 +204,7 @@ jobs:
               "src/server/widget-glance.ts",
               "tests/academic-glance-page.test.ts",
               "tests/academic-widget.test.ts",
+              "google/android/app/src/main/res/values/strings.xml",
           }
           import re
           section = re.search(r"(?im)^## Windows exception\s*\n([^#]+)", os.environ.get("PR_BODY", ""))

@@ -66,3 +66,8 @@ test('iPhone Duo in the app: the page chrome steps aside, and «المقررات
   assert.match(read('src/App.tsx'), /<ProfessorOS view="courses" \/>/);
   assert.doesNotMatch(read('apple/ios/App/App/NativeShell.swift'), /SidebarButton \{/);
 });
+
+test('a cold launch of the app continues a signed-in person to /app, where quick actions can open', () => {
+  const home = readFileSync(new URL('../src/pages/PublicHome.tsx', import.meta.url), 'utf8');
+  assert.match(home, /if \(appleShell && !loading && user && key === "default"\) return <Navigate to="\/app" replace \/>;/);
+});

@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import {
   ArrowRight, BookOpenCheck, Check, FilePenLine, FileSearch,
   GraduationCap, Languages, MessageCircleQuestion, ScanSearch, ShieldCheck,
@@ -13,6 +13,7 @@ import { JourneyFlow } from "../components/dna/JourneyFlow";
 import { DnaDraw } from "../components/dna/DnaKit";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { ThemeSwitcher } from "../components/ThemeSwitcher";
+import { useAuth } from "../contexts/AuthContext";
 import { formatMoney, useI18n } from "../lib/i18n";
 import { isAppleNativeShell } from "../lib/platform";
 
@@ -28,6 +29,12 @@ export function PublicHome() {
   const projectPrice = formatMoney(6.99, "USD", locale);
   // iOS app (App Store 3.1.1 / 3.1.3(b)): no pricing link or section.
   const appleShell = isAppleNativeShell();
+  // The app opens at "/". A signed-in person continues to their own screens, which is also where the
+  // destinations are published that a Home Screen quick action waits for. Only on the first entry:
+  // going back to this page on purpose stays here.
+  const { user, loading } = useAuth();
+  const { key } = useLocation();
+  if (appleShell && !loading && user && key === "default") return <Navigate to="/app" replace />;
   return (
     <div className="public-shell min-h-screen bg-[var(--bg)] text-[var(--ink)]">
       {overtureActive && <Overture onDone={dismissOverture} />}

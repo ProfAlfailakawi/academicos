@@ -148,10 +148,10 @@ Deploy order matters for the instructor card: deploy the server first. A new app
 look); the app therefore asks for a given instructor moment at most once per 20 minutes instead of in a loop. The student card is
 unaffected.
 
-The control screen. «بطاقات شاشة القفل» / "Lock Screen cards" (`AcademicCardsScreen`, built on `LiveControlCenterModel`, the Orbit
-model): a switch per kind, the one alert switch, quiet hours. It is mounted in one place per screen: a row in «المزيد» on the phone
-(stack), a sidebar row opening a sheet on iPad and iPhone Duo open; it adds no search, help or bell. «ordinary notification when a card is off» is
-not drawn (AcademicOS has no such choice). It works offline: the choices are kept on the phone and posted when the server can be
+The control screen. «شاشة القفل» / "Lock Screen" (`AcademicCardsScreen`, the shared `LiveScreenPage`): the card's preview, one main
+switch, then the role's kinds, the alert switch and quiet hours. One row per screen opens it: «المزيد» on the phone, the sidebar on
+iPad and iPhone Duo open (in the detail column). The main switch off ends every card, removes the start registration and tells the
+server every kind is off; the per-kind choices come back when it is switched on. It adds no search, help or bell. It works offline: the choices are kept on the phone and posted when the server can be
 reached (also at launch). A kind switched off or stopped ends its card at once and the server never starts it. The third hide of a
 kind asks once («أوقفها» / «أبقِها»); stopping also turns the kind off on this page, and only that switch turns it back on. A hide
 is remembered per moment (kind + moment key) in the kit's `LiveHideMemory`, with the legacy last-hidden key still sent to the server;

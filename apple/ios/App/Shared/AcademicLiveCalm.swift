@@ -21,6 +21,15 @@ enum AcademicCardKinds {
     static let all: Set<String> = [deadline, teach]
     /// The kinds that may make a sound at their decisive moment (only a student's one hour).
     static let withAlert: Set<String> = [deadline]
+
+    /// What a signed-in role can receive: a student's own deadline, a faculty member's students' deadline.
+    static func of(role: String?) -> [String] {
+        let students = ["student", "student_group_leader"]
+        let faculty = ["professor", "course_coordinator", "department_admin", "college_admin", "university_admin", "admin", "superadmin", "root_owner"]
+        guard let role else { return [deadline, teach] }
+        if students.contains(role) { return [deadline] }
+        return faculty.contains(role) ? [teach] : [deadline, teach]
+    }
 }
 
 enum AcademicCardRules {
@@ -103,16 +112,22 @@ enum AcademicCardWords {
             ? pick(english, "في ساعاتها الأخيرة: كم سلّم من طلابك. بلا أسماء ولا درجات.", "In its last hours: how many of your students have submitted. No names, no grades.")
             : pick(english, "تظهر قبل موعد تسليمك بسبع ساعات وتنتهي عند التسليم.", "Appears seven hours before your deadline and goes when you hand in.")
     }
-    static func soundToggle(english: Bool) -> String { pick(english, "تنبيه قبل الموعد بساعة", "Alert one hour before") }
-    static func alertsFooter(english: Bool) -> String {
-        pick(english, "لتنبيه الساعة الأخيرة لموعد التسليم (بوقت محدد)، ويشمل صوت الإشعار العادي لهذا الجهاز. إن أطفأته تصل الرسائل بصمت، وتبقى البطاقة. وصول الإشعارات نفسه يُضبط من «الحساب».",
-             "For the last-hour alert of a submission deadline with a stated time, and this device's ordinary notification sound. Off, messages still arrive, silently, and the card stays. Whether notifications arrive at all is set in Account.")
+    static func settingsRowTitle(english: Bool) -> String { pick(english, "شاشة القفل", "Lock Screen") }
+
+    static func summary(kinds: [String], english: Bool) -> String {
+        switch kinds {
+        case [AcademicCardKinds.deadline]:
+            return pick(english, "قبل موعد تسليمك بسبع ساعات يظهر العدّاد، ويختفي حين تسلّم.",
+                        "Seven hours before your deadline a countdown appears, and goes when you hand in.")
+        case [AcademicCardKinds.teach]:
+            return pick(english, "في الساعات الأخيرة قبل موعد طلابك يظهر كم سلّم منهم.",
+                        "In the last hours before your students' deadline it shows how many have submitted.")
+        default:
+            return pick(english, "قبل موعد التسليم بسبع ساعات تظهر بطاقة بالعدّاد، ثم تختفي.",
+                        "Seven hours before a deadline a countdown card appears, then goes.")
+        }
     }
-    static func quietFooter(english: Bool) -> String {
-        pick(english, "في هذه الساعات يصل التنبيه والإشعار العادي بصمت، بلا صوت.", "In these hours the alert and the ordinary notification arrive silently, with no sound.")
-    }
-    static func settingsRowTitle(english: Bool) -> String { pick(english, "بطاقات شاشة القفل", "Lock Screen cards") }
-    static func settingsRowDetail(english: Bool) -> String { pick(english, "أي بطاقة تظهر، وساعات الهدوء", "Which cards, and quiet hours") }
+    static func privacy(english: Bool) -> String { pick(english, "لا أسماء ولا مواد ولا درجات على البطاقة.", "No names, courses or grades on the card.") }
 }
 
 // MARK: - What the phone remembers (pure, so it is tested: relaunch, hide, the one question, the counters)
@@ -195,6 +210,29 @@ struct AcademicCalmBook {
         }
     }
 
+    /// The card switches as stored (the main switch aside).
+    var switches: [String: Bool] {
+        let off = settings.disabledCards
+        return Dictionary(uniqueKeysWithValues: AcademicCardKinds.all.map { ($0, !off.contains($0)) })
+    }
+
+    /// What the «شاشة القفل» page shows to a role that receives `kinds`: with all of them off, the main switch is off.
+    func screen(kinds: [String]) -> LiveCalmSettings {
+        var s = settings
+        if kinds.allSatisfy(s.disabledCards.contains) { s.allOff = true }
+        return s
+    }
+
+    /// The page saved an edit. The main switch going on with every kind of the role off brings them back.
+    @discardableResult
+    func saveScreen(_ edited: LiveCalmSettings, kinds: [String], switchesSeen: [String: Bool]) -> [String: Bool] {
+        var next = edited
+        if screen(kinds: kinds).allOff, !next.allOff, kinds.allSatisfy(next.disabledCards.contains) {
+            for kind in kinds { next.setCard(kind, on: true) }
+        }
+        return saveEdit(next, switchesSeen: switchesSeen)
+    }
+
     /// The settings page saved an edit. `switchesSeen`: the card switches as the page last showed them. An edit that did not touch a
     /// switch leaves the stored one alone, so a «stop» answered meanwhile stands; only a switch going from off to on takes a «stop»
     /// back. Returns the switches as now stored.
@@ -202,20 +240,21 @@ struct AcademicCalmBook {
     func saveEdit(_ edited: LiveCalmSettings, switchesSeen: [String: Bool]) -> [String: Bool] {
         var next = edited
         var turnedOnKinds: [String] = []
+        // The switches are compared without the main one, which never changes them: off then on restores them.
         for kind in AcademicCardKinds.all {
-            let before = settings.cardAllowed(kind: kind)
-            if edited.cardAllowed(kind: kind) == (switchesSeen[kind] ?? before) { next.setCard(kind, on: before) }
-            if !before && next.cardAllowed(kind: kind) { turnedOnKinds.append(kind) }
+            let before = !settings.disabledCards.contains(kind)
+            if !edited.disabledCards.contains(kind) == (switchesSeen[kind] ?? before) { next.setCard(kind, on: before) }
+            if !before && !next.disabledCards.contains(kind) { turnedOnKinds.append(kind) }
         }
         settings = next
         for kind in turnedOnKinds { turnedOn(kind: kind) }
-        return Dictionary(uniqueKeysWithValues: AcademicCardKinds.all.map { ($0, next.cardAllowed(kind: $0)) })
+        return switches
     }
 
     /// The control centre turned a kind back on: a «stop» once answered is taken back too.
     func turnedOn(kind: String) {
         var s = settings
-        if !s.cardAllowed(kind: kind) { s.setCard(kind, on: true); settings = s }
+        if s.disabledCards.contains(kind) { s.setCard(kind, on: true); settings = s }
         var memory = hideMemory
         guard memory.stopped.contains(kind) else { return }
         memory.resume(kind: kind)

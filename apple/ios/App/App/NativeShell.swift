@@ -595,7 +595,7 @@ struct MoreView: View {
                     NavigationLink {
                         AcademicCardsScreen(english: model.english)
                     } label: {
-                        Label(AcademicCardWords.settingsRowTitle(english: model.english), systemImage: "rectangle.stack.badge.person.crop")
+                        Label(AcademicCardWords.settingsRowTitle(english: model.english), systemImage: "lock.iphone")
                     }
                     AssistantBriefControls(english: model.english)
                 } footer: {
@@ -654,7 +654,9 @@ struct SplitShell: View {
     @ObservedObject var model: ShellModel
     @ObservedObject private var native = AcademicNative.shared
     @State private var visibility: NavigationSplitViewVisibility = .all
-    @State private var showsCards = false
+    /// «شاشة القفل» covers the detail column (the page under it keeps its place).
+    @State private var lockScreen = false
+    private static let lockID = "__lockscreen"
     @State private var hingeSidebarWidth: CGFloat?
     @State private var width: CGFloat = 0
 
@@ -667,7 +669,7 @@ struct SplitShell: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
-            List(selection: Binding(get: { model.active }, set: choose)) {
+            List(selection: Binding(get: { lockScreen ? Self.lockID : model.active }, set: choose)) {
                 ForEach(model.grouped(model.destinations), id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { item in ShellRow(item: item).tag(Optional(item.id)) }
@@ -678,20 +680,8 @@ struct SplitShell: View {
                         .tag(Optional(ShellScript.assistantID))
                     ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: ShellText.account, badge: 0), neutral: true)
                         .tag(Optional(ShellScript.accountID))
-                    // A sheet, not a destination: it is a small settings page and must not replace the page the person is on.
-                    Button { showsCards = true } label: {
-                        Label(AcademicCardWords.settingsRowTitle(english: model.english), systemImage: "rectangle.stack.badge.person.crop")
-                            .foregroundStyle(Color.primary)
-                    }
-                }
-            }
-            .sheet(isPresented: $showsCards) {
-                NavigationStack {
-                    AcademicCardsScreen(english: model.english)
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button(ShellText.say("تم", "Done")) { showsCards = false } }
-                        }
+                    Label(AcademicCardWords.settingsRowTitle(english: model.english), systemImage: "lock.iphone")
+                        .tag(Optional(Self.lockID))
                 }
             }
             .navigationTitle(ShellBrand.name)
@@ -708,10 +698,18 @@ struct SplitShell: View {
             // Top and bottom only: the sidebar reports itself as a side safe area, so the page
             // stops at it rather than run underneath.
             AcademicContent(model: model, id: model.active ?? "", placement: .split, ignoredEdges: .vertical)
+                .overlay {
+                    if lockScreen {
+                        NavigationStack {
+                            AcademicCardsScreen(english: model.english)
+                                .navigationBarTitleDisplayMode(.inline)
+                        }
+                    }
+                }
                 // Rule q6: no floating button. While the sidebar is away the way back sits in a title bar above the
                 // page, with the search and alerts the page's own header would have offered. A native screen
                 // brings its own navigation bar, and the system puts the sidebar toggle in it.
-                .duoMenuBar(shown: visibility == .detailOnly && native.showsNative(for: model.active) == nil,
+                .duoMenuBar(shown: visibility == .detailOnly && !lockScreen && native.showsNative(for: model.active) == nil,
                             title: model.label(for: model.active ?? ""),
                             open: { selectionHaptic(); withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } },
                             trailing: { ShellRailButtons() })
@@ -749,9 +747,16 @@ struct SplitShell: View {
     private func choose(_ id: String?) {
         guard let id else { return }
         if id == ShellScript.assistantID { AcademicAssistant.shared.present(); return }
-        if id != ShellScript.accountID && id == model.active { return }
-        selectionHaptic()
-        model.openDestination(id)
+        if id == Self.lockID {
+            selectionHaptic()
+            lockScreen = true
+        } else {
+            let wasCovered = lockScreen
+            lockScreen = false
+            if id != ShellScript.accountID && id == model.active && !wasCovered { return }
+            selectionHaptic()
+            if id != model.active || id == ShellScript.accountID { model.openDestination(id) }
+        }
         if overlaysPage { withAnimation(.easeInOut(duration: 0.25)) { visibility = .detailOnly } }
     }
 }

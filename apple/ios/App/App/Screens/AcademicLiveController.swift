@@ -42,6 +42,27 @@ enum AcademicLive {
         AcademicLiveHideHook.handler = { await AcademicLive.hide() }
         host.kit.start()
         postSettings()
+        // Switched off stays off: a card the server started before it heard, and the start registration, go at launch.
+        if AcademicCalm.settings.allOff { stopAll() }
+        #endif
+    }
+
+    /// True while a card of the app is on the Lock Screen / Dynamic Island.
+    static var running: Bool {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { return false }
+        return host.kit.cards().contains { $0.phase.isLive }
+        #else
+        return false
+        #endif
+    }
+
+    /// The main switch is off: every card ends and the server stops starting them on this phone.
+    private static func stopAll() {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { return }
+        host.kit.endAll()
+        host.kit.removeStartRegistration(extra: ["deviceId": deviceID])
         #endif
     }
 
@@ -134,7 +155,7 @@ enum AcademicLive {
         let off = Set(AcademicCardRules.kindsOff(hide: AcademicCalm.hideMemory, settings: AcademicCalm.settings))
         for card in host.kit.activities where off.contains(AcademicCardRules.kind(of: card.content.state)) { host.kit.end(card) }
         postSettings()
-        host.kit.refreshStartRegistration()
+        if AcademicCalm.settings.allOff { stopAll() } else { host.kit.refreshStartRegistration() }
         AcademicCompanion.shared.resyncLive()
         #endif
     }
@@ -227,7 +248,7 @@ final class AcademicLiveHost: LiveHost {
     }
 
     func registration(_ activity: Activity<AcademicLiveAttributes>, token: String) -> [String: String]? {
-        guard AcademicLive.signedIn || AcademicLive.storedDeviceKey != nil else { return nil }
+        guard !AcademicCalm.settings.allOff, AcademicLive.signedIn || AcademicLive.storedDeviceKey != nil else { return nil }
         let s = activity.content.state
         return ["activityId": activity.id, "token": token, "deviceId": AcademicLive.deviceID, "arabic": s.arabic ? "true" : "false",
                 "due": s.key, "tzOffset": String(TimeZone.current.secondsFromGMT(for: s.due))]
@@ -235,7 +256,7 @@ final class AcademicLiveHost: LiveHost {
     }
 
     func startRegistration(token: String) -> [String: String]? {
-        guard AcademicLive.signedIn else { return nil }
+        guard AcademicLive.signedIn, !AcademicCalm.settings.allOff else { return nil }
         var body = ["token": token, "deviceId": AcademicLive.deviceID, "arabic": AcademicLive.englishNow ? "false" : "true",
                     "tzOffset": String(TimeZone.current.secondsFromGMT()),
                     "os": String(ProcessInfo.processInfo.operatingSystemVersion.majorVersion)]

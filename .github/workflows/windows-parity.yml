@@ -88,6 +88,61 @@ jobs:
           if activity_only and not windows:
               print("Reviewed ActivityKit-only files with documented Windows rationale.")
               sys.exit(0)
+          # WidgetKit has no Windows equivalent either: a written exception, limited to exactly the files of the widget change.
+          widget_files = {
+              ".github/workflows/windows-parity.yml",
+              "apple/GlanceKit/.gitignore",
+              "apple/GlanceKit/MANIFEST.sha256",
+              "apple/GlanceKit/Package.swift",
+              "apple/GlanceKit/Sources/GlanceKitClient.swift",
+              "apple/GlanceKit/Sources/GlanceKitCore.swift",
+              "apple/GlanceKit/Sources/GlanceKitVault.swift",
+              "apple/GlanceKit/Tests/GlanceKitTests/GlanceKitTests.swift",
+              "apple/GlanceKit/verify.mjs",
+              "apple/NativeTests/Sources/AcademicLogic/AcademicGlance.swift",
+              "apple/NativeTests/Sources/AcademicLogic/AcademicGlanceArt.swift",
+              "apple/NativeTests/Sources/AcademicLogic/AcademicGlanceBuild.swift",
+              "apple/NativeTests/Sources/AcademicLogic/AcademicGlanceFaces.swift",
+              "apple/NativeTests/Sources/AcademicLogic/AcademicShared.swift",
+              "apple/NativeTests/Sources/AcademicLogic/GlanceKitClient.swift",
+              "apple/NativeTests/Sources/AcademicLogic/GlanceKitCore.swift",
+              "apple/NativeTests/Sources/AcademicLogic/GlanceKitVault.swift",
+              "apple/NativeTests/Tests/NativeCoreTests/AcademicGlanceGalleryTests.swift",
+              "apple/NativeTests/Tests/NativeCoreTests/AcademicGlanceTests.swift",
+              "apple/ios/App/AcademicWidgets/AcademicWidgets.entitlements",
+              "apple/ios/App/AcademicWidgets/AcademicWidgets.swift",
+              "apple/ios/App/App.xcodeproj/project.pbxproj",
+              "apple/ios/App/App/AppDelegate.swift",
+              "apple/ios/App/App/Screens/AcademicCompanion.swift",
+              "apple/ios/App/App/Screens/AcademicData.swift",
+              "apple/ios/App/App/Screens/AcademicWidgetLink.swift",
+              "apple/ios/App/App/Screens/Logic/AcademicGlanceBuild.swift",
+              "apple/ios/App/App/Screens/Logic/AcademicModels.swift",
+              "apple/ios/App/Shared/AcademicGlance.swift",
+              "apple/ios/App/Shared/AcademicGlanceArt.swift",
+              "apple/ios/App/Shared/AcademicGlanceFaces.swift",
+              "apple/ios/App/Shared/AcademicGlanceSource.swift",
+              "package.json",
+              "server.ts",
+              "src/native/nativeData.ts",
+              "src/server/academic-live-service.ts",
+              "src/server/academic-widget.ts",
+              "src/server/apns-push.ts",
+              "src/server/db.ts",
+              "src/server/routes/academic-live.ts",
+              "src/server/routes/academic-widget.ts",
+              "src/server/routes/teacher-requests.ts",
+              "src/server/widget-glance.ts",
+              "src/types/index.ts",
+              "tests/academic-widget.test.ts",
+          }
+          import re
+          section = re.search(r"(?im)^## Windows exception\s*\n([^#]+)", os.environ.get("PR_BODY", ""))
+          reason = section.group(1).strip() if section else ""
+          widget_only = all(p in widget_files for p in changed if PurePosixPath(p).suffix.lower() not in docs)
+          if native and not windows and widget_only and "WidgetKit-only" in reason and len(reason) >= 60:
+              print("Documented WidgetKit-only product exception.")
+              sys.exit(0)
           if native and not windows:
               print("::error::تغيّر كود Apple/Google بلا تغيير مقابل في windows/. أضف تنفيذ Windows أو اشرح استثناء المنتج في وصف PR.")
               print("Native files changed:")

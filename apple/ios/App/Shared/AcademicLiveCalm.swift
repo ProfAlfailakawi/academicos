@@ -127,13 +127,7 @@ enum AcademicCardWords {
                         "Seven hours before a deadline a countdown card appears, then goes.")
         }
     }
-    static func privacy(kinds: [String], english: Bool) -> String {
-        let card = pick(english, "لا أسماء ولا مواد ولا درجات على البطاقة.", "No names, courses or grades on the card.")
-        guard kinds.contains(AcademicCardKinds.deadline) else { return card }
-        // These two also rule the ordinary notification's sound, so the page says it.
-        return card + " " + pick(english, "الصوت وساعات الهدوء يشملان إشعارات هذا الجهاز أيضاً.",
-                                 "Sound and quiet hours also apply to this device's notifications.")
-    }
+    static func privacy(english: Bool) -> String { pick(english, "لا أسماء ولا مواد ولا درجات على البطاقة.", "No names, courses or grades on the card.") }
 }
 
 // MARK: - What the phone remembers (pure, so it is tested: relaunch, hide, the one question, the counters)

@@ -35,7 +35,7 @@ private struct AcademicCardsPage: View {
             },
             settings: AcademicCalm.book.screen(kinds: kinds), english: english,
             onChange: { edited in
-                Task { @MainActor in
+                MainActor.assumeIsolated {
                     guard edited != AcademicCalm.book.screen(kinds: kinds) else { return }
                     // The rules (a «stop» stands unless the card switch itself goes off to on) live in the tested book.
                     memory.on = AcademicCalm.book.saveScreen(edited, kinds: kinds, switchesSeen: memory.on)
@@ -46,16 +46,23 @@ private struct AcademicCardsPage: View {
 
     var body: some View {
         LiveScreenPage(tint: AcademicLiveColors.indigo, summary: AcademicCardWords.summary(kinds: kinds, english: english),
-                       privacy: AcademicCardWords.privacy(kinds: kinds, english: english), model: model,
+                       privacy: AcademicCardWords.privacy(english: english), model: model,
+                       // Quiet hours and the sound switch also silence this phone's ordinary notifications, for every role.
+                       notificationSound: AcademicCardKinds.deadline,
                        hideToday: cardUp ? { Task { @MainActor in await AcademicLive.hide() } } : nil) { preview }
             .onAppear {
                 model.settings = AcademicCalm.book.screen(kinds: kinds)
                 cardUp = AcademicLive.running
             }
             // The last kind switched off is the main switch off: the page says so.
-            .onReceive(model.$settings.dropFirst().debounce(for: .milliseconds(250), scheduler: DispatchQueue.main)) { _ in
-                model.settings = AcademicCalm.book.screen(kinds: kinds)
-                cardUp = AcademicLive.running
+            .onChange(of: model.settings) { settings in
+                let stored = AcademicCalm.book.screen(kinds: kinds)
+                if settings != stored { model.settings = stored }
+                // A card that was just switched off takes a moment to leave.
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                    cardUp = AcademicLive.running
+                }
             }
             .onChange(of: phase) { _ in cardUp = AcademicLive.running }
     }

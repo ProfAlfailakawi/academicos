@@ -101,6 +101,8 @@ export function createAcademicWidget(deps: {
   /** Firebase Auth's record of one person (not a database read). */
   account(userId: string): Promise<WidgetAccount>;
   send(kind: "widgets" | "background", token: string): Promise<GlancePushResult>;
+  /** Android widgets' refresh. Without it they follow the phone's own schedule. */
+  sendFcm?(token: string): Promise<GlancePushResult>;
   now?: () => number;
   env?: () => Record<string, string | undefined>;
   log?: (message: string, detail?: unknown) => void;
@@ -183,7 +185,7 @@ export function createAcademicWidget(deps: {
   }
 
   const switches = { readingOn: () => env().ACADEMIC_WIDGET_GLANCE !== "off", pushOn: () => env().ACADEMIC_WIDGET_PUSH !== "off" };
-  const glance = createGlance({ store, send: deps.send, read: reading, now, perOwner: 5, ...switches });
+  const glance = createGlance({ store, send: deps.send, sendFcm: deps.sendFcm, read: reading, now, perOwner: 5, ...switches });
 
   /** Withdraws every key of one person. `tell`: their phones are asked to read now, find the key gone and clear what they show. */
   async function revokeUser(tenantId: string, userId: string, { tell = false } = {}) {
@@ -196,6 +198,7 @@ export function createAcademicWidget(deps: {
     if (!tell || !switches.pushOn()) return;
     await Promise.all(mine.map(async ({ record }) => {
       if (record.push || record.device) await deps.send(record.push ? "widgets" : "background", String(record.push || record.device)).catch(() => undefined);
+      else if (record.fcm) await deps.sendFcm?.(record.fcm).catch(() => undefined);
     }));
   }
 
@@ -257,7 +260,7 @@ export function createAcademicWidget(deps: {
         now() - known.updatedAt < DAY) return { status: 200, body: { ok: true } };
       return glance.enroll({ key: body?.key, owner, language, deviceId: body?.deviceId, device: body?.device, scope: scopeText });
     },
-    async snapshot(key: string, input: { known?: unknown; push?: unknown }) {
+    async snapshot(key: string, input: { known?: unknown; push?: unknown; fcm?: unknown }) {
       if (flooded(glanceShaOf(key))) return { status: 503 };
       try { return await glance.snapshot(key, input); } catch (error) {
         if (error instanceof NotLoaded) return { status: 503 };

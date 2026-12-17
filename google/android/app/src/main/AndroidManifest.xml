@@ -46,6 +46,21 @@
             </intent-filter>
         </service>
 
+        <!-- Home Screen widgets (GlanceKit). -->
+        <meta-data android:name="kw.edu.glancekit.app" android:value="kw.edu.academicos.app.AcademicGlanceApp" />
+        <receiver android:name=".AcademicNowWidget" android:exported="false" android:label="@string/gw_now_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_academic_now_info" />
+        </receiver>
+        <receiver android:name=".AcademicPathWidget" android:exported="false" android:label="@string/gw_path_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_academic_path_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

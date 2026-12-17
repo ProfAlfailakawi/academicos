@@ -144,6 +144,11 @@ async function authHeaders(init?: HeadersInit, forceRefresh = false) {
   return headers;
 }
 
+/** ترويسات الجلسة لتسجيل مفتاح ودجت أندرويد (src/native/glance.ts): لا تُحفظ في الودجت. */
+export async function glanceHeaders(): Promise<Record<string, string>> {
+  return Object.fromEntries((await authHeaders()).entries());
+}
+
 function shouldRetryWithFreshIdToken(status: number, code?: string) {
   return (
     status === 401 &&

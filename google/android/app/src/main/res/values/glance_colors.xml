@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gw_paper">#EDF0F6</color>
+    <color name="gw_ink">#131A33</color>
+    <color name="gw_muted">#565D78</color>
+    <color name="gw_line">#C0C9DD</color>
+    <color name="gw_brand">#23346B</color>
+    <color name="gw_seal">#C8452D</color>
+    <color name="gw_seal_text">#9C3421</color>
+    <color name="gw_margin">#73C8452D</color>
+</resources>

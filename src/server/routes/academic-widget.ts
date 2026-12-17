@@ -31,7 +31,7 @@ export function registerAcademicWidgetKeyRoutes(app: Express, widget: AcademicWi
   });
   const keyed: RequestHandler = (req, res, next) => (glanceBearer(req.headers.authorization) ? next() : void res.status(401).end());
   app.post("/api/widget/snapshot", keyed, perKey, small, (req, res) =>
-    run(res, () => widget.snapshot(glanceBearer(req.headers.authorization), { known: req.body?.known, push: req.body?.push })));
+    run(res, () => widget.snapshot(glanceBearer(req.headers.authorization), { known: req.body?.known, push: req.body?.push, fcm: req.body?.fcm })));
   app.post("/api/widget/revoke", keyed, perKey, small, (req, res) => run(res, () => widget.revoke(glanceBearer(req.headers.authorization))));
 }
 

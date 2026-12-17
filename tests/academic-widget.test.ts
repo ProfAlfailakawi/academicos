@@ -28,6 +28,7 @@ function setup() {
     store, now: () => clock.at, env: () => ({}),
     account: async (userId) => userId in accounts ? accounts[userId] : { disabled: false, validAfterMs: 0, role: "student", tenantId: "t1" },
     send: async (kind, token) => { sent.push(`${kind}:${token}`); return { sent: out.ok }; },
+    sendFcm: async (token) => { sent.push(`fcm:${token.slice(0, 4)}`); return { sent: out.ok }; },
   });
   return { map, calls, clock, sent, out, widget, accounts };
 }
@@ -172,4 +173,16 @@ test("removal from a project withdraws the key and tells the phone", async () =>
   await t.widget.removedFromProject("t1", "u1", "p1");
   assert.deepEqual(t.sent, [`widgets:${push}`]);
   assert.equal((await t.widget.snapshot(key, {})).status, 401);
+});
+
+test("an Android widget is nudged over FCM, on a change and when its key is withdrawn", async () => {
+  const t = setup();
+  await enroll(t);
+  t.widget.note({ userId: "u1", tenantId: "t1", role: "student", projects: [project()], submissions: [] });
+  await t.widget.snapshot(key, { fcm: "f".repeat(90) });
+  t.widget.note({ userId: "u1", tenantId: "t1", role: "student", projects: [], submissions: [] });
+  await t.widget.flush();
+  assert.deepEqual(t.sent, ["fcm:ffff"]);
+  await t.widget.revokeUser("t1", "u1", { tell: true });
+  assert.deepEqual(t.sent, ["fcm:ffff", "fcm:ffff"]);
 });

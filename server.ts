@@ -158,6 +158,7 @@ import { registerNativePushRoutes } from "./src/server/routes/native-push";
 import { setDeviceCalm as setNativePushDeviceCalm } from "./src/server/native-push";
 import { registerAcademicLiveOpenRoutes, registerAcademicLiveSessionRoutes } from "./src/server/routes/academic-live";
 import { createAcademicWidget, WIDGET_COLLECTION } from "./src/server/academic-widget";
+import { glanceFcmSender } from "./src/server/widget-glance";
 import { registerAcademicWidgetEnrollRoute, registerAcademicWidgetKeyRoutes } from "./src/server/routes/academic-widget";
 import { firestoreGlanceStore } from "./src/server/widget-glance";
 import { createAcademicLive } from "./src/server/academic-live-service";
@@ -2233,6 +2234,7 @@ async function startServer() {
       const r = await widgetSender.sendRefresh(kind, token);
       return { sent: r.ok, dead: r.gone, reason: r.skipped ? "APNS_NOT_CONFIGURED" : r.error };
     },
+    sendFcm: glanceFcmSender(() => { try { return getMessaging(); } catch { return null; } }),
     log: (message, detail) => console.warn(`[AcademicWidget] ${message}`, detail instanceof Error ? detail.message : detail ?? ""),
   });
   const academicLive = createAcademicLive({

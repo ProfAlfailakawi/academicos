@@ -39,6 +39,8 @@ export type LiveDeps = {
   listTeaching?: (userId: string, tenantId: string) => Promise<LiveTeaching[]>;
   /** Submissions in and active students for ONE assignment: two counts, no records. Null: not available. */
   countTeaching?: (assignment: LiveTeaching, tenantId: string) => Promise<{ delivered: number; enrolled: number } | null>;
+  /** Told what a wake has just loaded (the widgets' reading is made from it, ./academic-widget). */
+  loaded?: (data: { userId: string; tenantId: string; projects: LiveProject[]; submissions: LiveSubmission[]; teaching?: LiveTeaching[] }) => void;
   sender: { configured: () => boolean; sendLiveActivity: (token: string, aps: Record<string, unknown>, extra?: { priority?: 5 | 10 }) => Promise<LiveApnsResult> };
   /** Android data-only sender. Production stays off unless ACADEMIC_ANDROID_LIVE_FCM=1. */
   fcm?: { configured: () => boolean; send: (token: string, data: Record<string, string>, highPriority?: boolean) => Promise<{ ok: boolean; gone?: boolean; skipped?: boolean; reason?: string }> };
@@ -426,8 +428,9 @@ export function createAcademicLive(deps: LiveDeps) {
   async function momentsOf(userId: string, tenantId: string, offsets: number[]): Promise<(offset: number) => Moment[]> {
     const [projects, submissions] = await Promise.all([deps.listProjects(userId, tenantId), deps.listSubmissions(userId, tenantId)]);
     let teaching: LiveTeaching[] = [];
+    let teachingRead = !!deps.listTeaching;
     if (deps.listTeaching) {
-      teaching = await deps.listTeaching(userId, tenantId).catch((error) => { log("teaching not read", error); return [] as LiveTeaching[]; });
+      teaching = await deps.listTeaching(userId, tenantId).catch((error) => { log("teaching not read", error); teachingRead = false; return [] as LiveTeaching[]; });
       // Counts are read only for the few assignments that can be a card now: inside the window or just past it.
       const counted = new Map<string, LiveTeaching>();
       if (deps.countTeaching && teaching.length) {
@@ -449,6 +452,8 @@ export function createAcademicLive(deps: LiveDeps) {
       }
       teaching = teaching.map((t) => counted.get(t.assignmentId) ?? t);
     }
+    // The widgets' reading is made from exactly this load; a failed teaching read is not offered as «no deadlines».
+    try { deps.loaded?.({ userId, tenantId, projects, submissions, ...(teachingRead ? { teaching } : {}) }); } catch (error) { log("widget note failed", error); }
     const cache = new Map<number, Moment[]>();
     return (offset: number) => {
       let found = cache.get(offset);

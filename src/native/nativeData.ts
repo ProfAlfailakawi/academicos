@@ -78,6 +78,8 @@ const ALLOWED: Record<string, RegExp[]> = {
     /^\/api\/faculty\/copilot$/,
     // Deadline Live Activity: the phone hands its push tokens to the server through the signed-in page.
     /^\/api\/academic-live\/(register|start-token)$/,
+    // Home Screen widgets: the app asks for its widgets' read-only key through the signed-in page.
+    /^\/api\/widget\/enroll$/,
   ],
   PATCH: [
     // Announcements reach the list as `announcement:<uuid>` (listNotifications), and the page marks them like any other.

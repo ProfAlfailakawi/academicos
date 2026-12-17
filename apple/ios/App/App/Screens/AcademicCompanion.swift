@@ -43,6 +43,7 @@ final class AcademicCompanion {
                 Task { @MainActor in await AcademicCalm.askIfPending() }
                 // Web-first: no native screen reads the notices any more, so the widget, Spotlight and the Live Activity
                 // are refreshed here when the app comes back (at most once a minute).
+                Task { @MainActor in await AcademicWidgetLink.shared.refresh() }
                 guard let self, AcademicNative.shared.isSignedIn, Date().timeIntervalSince(self.lastOutsideRead) > 60 else { return }
                 self.lastOutsideRead = Date()
                 Task { @MainActor in await NoticesData.shared.load(force: true) }
@@ -94,6 +95,7 @@ final class AcademicCompanion {
         liveUpcoming = []; liveTeaching = []; liveLoadedAt = nil
         AcademicLive.forget()
         AcademicShared.clear()
+        AcademicWidgetLink.shared.signedOut()
         WidgetCenter.shared.reloadAllTimelines()
         Self.spotlight.deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }

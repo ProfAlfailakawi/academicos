@@ -32,6 +32,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // links the choices to this token (only for the signed-in owner of the token's push record).
         UserDefaults.standard.set(deviceToken.map { String(format: "%02x", $0) }.joined(), forKey: "academic.apnsToken")
         AcademicLive.resendSettingsSoon()
+        GlanceSilent.received(deviceToken: deviceToken)
+    }
+
+    /// The server's silent widget refresh (iOS 17 to 25). Any other push is left as it was.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard GlanceSilent.isRefresh(userInfo) else { completionHandler(.noData); return }
+        Task { @MainActor in completionHandler(await AcademicWidgetLink.shared.refresh(force: true) ? .newData : .noData) }
     }
 
     func application(_ application: UIApplication,

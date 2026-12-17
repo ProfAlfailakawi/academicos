@@ -16,6 +16,12 @@ final class ProjectsData: ObservableObject {
     private var native: AcademicNative { AcademicNative.shared }
 
     var projects: [APProject] { list.value?.projects ?? [] }
+    /// Nil: nothing to say (a student's list not loaded at all). False: the stored copy. Teachers have no list here.
+    var loadedFresh: Bool? {
+        guard APRole.isStudent(native.role) else { return true }
+        if case .loaded(_, let stale, _) = list.state { return !stale }
+        return nil
+    }
 
     func reset() { list = KitResource<APProjectList>() }
 
@@ -81,6 +87,13 @@ final class NoticesData: ObservableObject {
             guard let account = native.account else { return }
             await ProjectsData.shared.load()
             guard native.isSignedIn, native.account == account else { return }
+            #if os(iOS)
+            // The widgets: only lists that were really loaded (a failed projects load must not read as «no project»).
+            if let loaded = ProjectsData.shared.loadedFresh {
+                AcademicWidgetLink.shared.update(projects: ProjectsData.shared.projects, upcoming: v.upcoming, teaching: v.teaching,
+                                                 fresh: loaded && v.isLiveReading(stale: stale))
+            }
+            #endif
             AcademicCompanion.shared.index(AcademicSpot.items(from: v, projects: ProjectsData.shared.projects, english: native.english))
         }
     }

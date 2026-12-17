@@ -7,6 +7,7 @@ struct AcademicWidgetsBundle: WidgetBundle {
     var body: some Widget {
         if #available(iOS 17.0, *) { AcademicQuickAccessWidget() }
         AcademicNowWidget()
+        if #available(iOS 17.0, *) { AcademicProjectWidget() }
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) { AcademicDeadlineLiveActivity() }
         #endif
@@ -20,138 +21,232 @@ struct AcademicWidgetsBundle: WidgetBundle {
 
 struct AcademicEntry: TimelineEntry {
     let date: Date
-    let briefing: AcademicBriefing?
+    let state: AcademicGlanceState
+    var chosen: String? = nil
+    /// Only a real moment inside a day raises the widget in a stack.
+    var relevance: TimelineEntryRelevance? {
+        guard state.age == .fresh, let m = state.shown?.upcoming(after: date).first else { return nil }
+        let left = m.station.date.timeIntervalSince(date)
+        return left < 24 * 3600 ? TimelineEntryRelevance(score: Float(100 - left / 1800), duration: left) : TimelineEntryRelevance(score: 0)
+    }
+}
+
+/// One source for every widget: the reading (renewed here), else the app's own counts.
+enum AcademicTimeline {
+    static func entry(at date: Date = Date(), preview: Bool = false, chosen: String? = nil) -> AcademicEntry {
+        var state = AcademicGlanceState.of(saved: GlanceSource<AcademicGlance>.academic.saved, briefing: AcademicShared.readBriefing(), now: date)
+        if state == .signedOut, preview { state = .reading(sample, age: .fresh, checkedAt: date) }
+        return AcademicEntry(date: date, state: state, chosen: chosen)
+    }
+
+    static func timeline(chosen: String? = nil) async -> Timeline<AcademicEntry> {
+        let answer = await GlanceSource<AcademicGlance>.academic.renew()
+        let now = Date()
+        let first = entry(at: now, chosen: chosen)
+        let ahead = first.state.shown?.upcoming(after: now) ?? []
+        // Each moment passes by itself, and the day count turns at midnight.
+        let midnight = Calendar.current.startOfDay(for: now)
+        let moments = ahead.prefix(10).map(\.station.date) + (1...3).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: midnight) }
+        let dates = GlanceSchedule.dates(now: now, updatedAt: first.state.checkedAt, limits: AcademicGlance.limits, moments: moments)
+        let active = ahead.first.map { $0.station.date.timeIntervalSince(now) < 48 * 3600 } ?? false
+        return Timeline(entries: dates.map { entry(at: $0, chosen: chosen) },
+                        policy: .after(GlanceSchedule.reload(now: now, active: active, failed: answer == .failed)))
+    }
+
+    static var sample: AcademicGlance {
+        let now = Int(Date().timeIntervalSince1970), day = 86_400
+        return AcademicGlance(english: Locale.preferredLanguages.first?.hasPrefix("ar") != true, role: "student", projects: [
+            AcademicGlanceProject(id: "a", kind: "project", received: false, stations: [
+                AcademicStation(at: now - 6 * day, time: false, final: false), AcademicStation(at: now + 3 * day, time: false, final: false),
+                AcademicStation(at: now + 10 * day, time: false, final: true)]),
+        ], teach: [])
+    }
 }
 
 struct AcademicProvider: TimelineProvider {
-    func placeholder(in context: Context) -> AcademicEntry { AcademicEntry(date: Date(), briefing: Self.sample) }
+    func placeholder(in context: Context) -> AcademicEntry { AcademicEntry(date: Date(), state: .reading(AcademicTimeline.sample, age: .fresh, checkedAt: Date())) }
     func getSnapshot(in context: Context, completion: @escaping (AcademicEntry) -> Void) {
-        completion(AcademicEntry(date: Date(), briefing: AcademicShared.readBriefing() ?? (context.isPreview ? Self.sample : nil)))
+        completion(AcademicTimeline.entry(preview: context.isPreview))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<AcademicEntry>) -> Void) {
-        let now = Date()
-        completion(Timeline(entries: [AcademicEntry(date: now, briefing: AcademicShared.readBriefing())], policy: .after(now.addingTimeInterval(30 * 60))))
+        Task { completion(await AcademicTimeline.timeline()) }
     }
-    static let sample = AcademicBriefing(account: "", role: "", updatedAt: Date(), headline: "عنصران يحتاجان انتباهك", detail: "أقرب موعد بعد 3 أيام",
-                                    primary: 2, primaryLabel: "تحتاجك", secondary: 3, secondaryLabel: "غير مقروء", destination: "", arabic: true)
 }
 
+/// iOS 26 and later: the system hands the widgets their own push token; the next reading carries it to the server.
+@available(iOS 26.0, *)
+struct AcademicWidgetPush: WidgetPushHandler {
+    func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
+        // Like GlancePush.changed, through `renew` so a refused key takes the old counts with it.
+        let source = GlanceSource<AcademicGlance>.academic
+        source.vault.set(.push, text: pushInfo.token.map { String(format: "%02x", $0) }.joined())
+        Task { _ = await source.renew() }
+    }
+}
+
+extension WidgetConfiguration {
+    func academicPush() -> some WidgetConfiguration {
+        if #available(iOS 26.0, *) { return pushHandler(AcademicWidgetPush.self) }
+        return self
+    }
+}
+
+/// The paper behind every Home Screen size, the Home Screen's light or dark, and whether the system took the colours away.
+private struct AcademicInked<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.widgetFamily) private var family
+    let rightToLeft: Bool
+    let content: (AcademicInk, WidgetFamily) -> Content
+    var body: some View {
+        AcademicModeReader(light: scheme == .light) { ink in framed(ink) }
+    }
+
+    @ViewBuilder private func framed(_ ink: AcademicInk) -> some View {
+        let view = content(ink, family).environment(\.layoutDirection, rightToLeft ? .rightToLeft : .leftToRight)
+        if family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular {
+            if #available(iOS 17.0, *) { view.containerBackground(for: .widget) { Color.clear } } else { view }
+        } else if #available(iOS 17.0, *) {
+            view.containerBackground(for: .widget) { AcademicPaper(ink: ink, rightToLeft: rightToLeft) }
+        } else {
+            view.padding(14).background(AcademicPaper(ink: ink, rightToLeft: rightToLeft))
+        }
+    }
+}
+
+private struct AcademicModeReader<Content: View>: View {
+    @Environment(\.widgetRenderingMode) private var mode
+    let light: Bool
+    let content: (AcademicInk) -> Content
+    var body: some View { content(AcademicInk(light: light && mode == .fullColor, plain: mode != .fullColor)) }
+}
+
+private func faceSize(_ family: WidgetFamily) -> AcademicFaceSize {
+    switch family {
+    case .systemMedium: return .medium
+    case .systemLarge: return .large
+    default: return .small
+    }
+}
+
+private func buttons(english: Bool) -> AnyView? {
+    if #available(iOS 17.0, *) { return AnyView(AcademicWidgetButtons(arabic: !english)) }
+    return nil
+}
+
+/// «ما أقرب موعد؟»
 struct AcademicNowWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "AcademicNow", provider: AcademicProvider()) { entry in
-            AcademicNowView(entry: entry).widgetURL(entry.briefing.flatMap { $0.destination.isEmpty ? nil : AcademicLink.url($0.destination) })
+            AcademicNowView(entry: entry).widgetURL(AcademicLink.url(AcademicQuickOpen.calendar))
         }
-        .configurationDisplayName("أكاديمك")
-        .description("ما يحتاج انتباهك الآن: القرارات والمواعيد القادمة.")
+        .configurationDisplayName("أقرب موعد · Next deadline")
+        .description("نوع التسليم والوقت الباقي. · What is due and how long is left.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
         .accountCarPlayPolicy()
-    }
-}
-
-private extension View {
-    /// iOS 17+: containerBackground for every size (clear on the Lock Screen). iOS 16: a padded background on the Home Screen sizes only.
-    @ViewBuilder func fieldBackground(_ family: WidgetFamily) -> some View {
-        let isAccessory = family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular
-        if #available(iOS 17.0, *) {
-            if isAccessory { self.containerBackground(for: .widget) { Color.clear } }
-            else { self.containerBackground(for: .widget) { AcademicPalette.field } }
-        } else {
-            if isAccessory { self } else { self.padding(14).background(AcademicPalette.field) }
-        }
+        .academicPush()
     }
 }
 
 struct AcademicNowView: View {
     let entry: AcademicEntry
-    @Environment(\.widgetFamily) private var family
-
-    private var arabic: Bool { entry.briefing?.arabic ?? AcademicShared.deviceIsArabic }
-    private var openLabel: String { arabic ? "افتح أكاديمك" : "Open AcademicOS" }
-    private var name: String { arabic ? "أكاديمك" : "AcademicOS" }
-
     var body: some View {
-        Group {
-            switch family {
-            case .accessoryInline: inline
-            case .accessoryCircular: circular
-            case .accessoryRectangular: rectangular
-            case .systemMedium: medium
-            default: small
-            }
-        }
-        .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
-        .fieldBackground(family)
-    }
-
-    private var inline: some View {
-        if let b = entry.briefing { Text(b.headline) } else { Text(name) }
-    }
-
-    private var circular: some View {
-        ZStack {
-            AccessoryWidgetBackground()
-            VStack(spacing: 0) {
-                Text(verbatim: String(entry.briefing?.primary ?? 0)).font(.title3.weight(.bold).monospacedDigit())
-                Image(systemName: "bell").font(.caption2)
-            }
-        }
-    }
-
-    private var rectangular: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let b = entry.briefing {
-                Text(name).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                Text(b.headline).font(.headline).lineLimit(2)
-                if !b.detail.isEmpty { Text(b.detail).font(.caption).lineLimit(1) }
-            } else { Text(openLabel).font(.headline) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(name, systemImage: "graduationcap").font(.caption.weight(.semibold)).foregroundStyle(AcademicPalette.tint)
-            Spacer(minLength: 0)
-            if let b = entry.briefing {
-                Text(b.headline).font(.headline).foregroundStyle(.white).lineLimit(3)
-                if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(2) }
-                if b.primary > 0 { Text(verbatim: "\(b.primary) \(b.primaryLabel)").font(.caption2.weight(.semibold)).foregroundStyle(AcademicPalette.tint).lineLimit(1) }
-            } else { Text(openLabel).font(.headline).foregroundStyle(.white) }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    }
-
-    private var medium: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(name, systemImage: "graduationcap").font(.caption.weight(.semibold)).foregroundStyle(AcademicPalette.tint)
-                    Spacer(minLength: 0)
-                    if let b = entry.briefing {
-                        Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(2)
-                        if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.85)).lineLimit(hasButtons ? 1 : 2) }
-                    } else { Text(openLabel).font(.title3.weight(.bold)).foregroundStyle(.white) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let b = entry.briefing {
-                    VStack(alignment: .leading, spacing: 10) {
-                        stat(b.primary, b.primaryLabel)
-                        if !b.secondaryLabel.isEmpty { stat(b.secondary, b.secondaryLabel) }
-                    }
-                    .frame(width: 112, alignment: .leading)
+        AcademicInked(rightToLeft: !entry.state.english) { ink, family in
+            Group {
+                switch family {
+                case .accessoryInline: Text(AcademicGlanceLine.words(entry.state, now: entry.date))
+                case .accessoryCircular: ZStack { AccessoryWidgetBackground(); AcademicCircularFace(state: entry.state, now: entry.date).widgetAccentable() }
+                case .accessoryRectangular: AcademicRectangularFace(state: entry.state, now: entry.date)
+                default:
+                    AcademicNowFace(state: entry.state, now: entry.date, size: faceSize(family), ink: ink,
+                                    actions: family == .systemSmall ? nil : buttons(english: entry.state.english))
                 }
             }
-            if #available(iOS 17.0, *) { AcademicWidgetButtons(arabic: arabic) }
+            .privacySensitive(entry.state != .signedOut)
         }
     }
+}
 
-    private var hasButtons: Bool { if #available(iOS 17.0, *) { return true } else { return false } }
-
-    private func stat(_ n: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: String(n)).font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(n > 0 ? AcademicPalette.tint : .white)
-            Text(label).font(.caption2).foregroundStyle(.white.opacity(0.8)).lineLimit(2)
+/// «أين وصل مشروعي؟» (the kind stays, so a widget already on a Home Screen stays too).
+@available(iOS 17.0, *)
+struct AcademicQuickAccessWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "AcademicQuickAccess", provider: AcademicProvider()) { entry in
+            AcademicPathView(entry: entry).widgetURL(AcademicLink.url(AcademicQuickOpen.projects))
         }
+        .configurationDisplayName("مسار المشروع · Project path")
+        .description("المراحل كما سجّلها النظام: ما مضى والتالي والقادم. · The recorded stages of your projects.")
+        .supportedFamilies([.systemMedium, .systemLarge])
+        .accountCarPlayPolicy()
+        .academicPush()
+    }
+}
+
+struct AcademicPathView: View {
+    let entry: AcademicEntry
+    var body: some View {
+        AcademicInked(rightToLeft: !entry.state.english) { ink, family in
+            AcademicPathFace(state: entry.state, now: entry.date, size: faceSize(family), ink: ink, chosen: entry.chosen,
+                             actions: family == .systemLarge ? buttons(english: entry.state.english) : nil)
+                .privacySensitive(entry.state != .signedOut)
+        }
+    }
+}
+
+// MARK: - «مشروع محدد»
+
+@available(iOS 17.0, *)
+struct AcademicProjectChoice: AppEntity {
+    var id: String
+    var name: String
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "مشروع · Project"
+    static let defaultQuery = AcademicProjectChoiceQuery()
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+    static let automatic = AcademicProjectChoice(id: AcademicGlance.automatic, name: "تلقائي (الأقرب موعدًا) · Automatic")
+}
+
+@available(iOS 17.0, *)
+struct AcademicProjectChoiceQuery: EntityQuery {
+    private func all() -> [AcademicProjectChoice] {
+        guard let g = GlanceSource<AcademicGlance>.academic.saved?.reading else { return [.automatic] }
+        return [.automatic] + g.projects.enumerated().map { AcademicProjectChoice(id: $0.element.id, name: AcademicGlanceWords.choice($0.element, index: $0.offset, english: g.english)) }
+    }
+    /// A saved choice stays chosen even when its project is gone: the widget then says so and shows the automatic one.
+    func entities(for identifiers: [String]) async throws -> [AcademicProjectChoice] {
+        let known = all()
+        return identifiers.map { id in known.first { $0.id == id } ?? AcademicProjectChoice(id: id, name: "مشروع · Project") }
+    }
+    func suggestedEntities() async throws -> [AcademicProjectChoice] { all() }
+    func defaultResult() async -> AcademicProjectChoice? { .automatic }
+}
+
+@available(iOS 17.0, *)
+struct AcademicProjectIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "اختر المشروع · Choose a project"
+    @Parameter(title: "المشروع · Project") var project: AcademicProjectChoice?
+}
+
+@available(iOS 17.0, *)
+struct AcademicProjectProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> AcademicEntry { AcademicProvider().placeholder(in: context) }
+    func snapshot(for configuration: AcademicProjectIntent, in context: Context) async -> AcademicEntry {
+        AcademicTimeline.entry(preview: context.isPreview, chosen: configuration.project?.id)
+    }
+    func timeline(for configuration: AcademicProjectIntent, in context: Context) async -> Timeline<AcademicEntry> {
+        await AcademicTimeline.timeline(chosen: configuration.project?.id)
+    }
+}
+
+@available(iOS 17.0, *)
+struct AcademicProjectWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "AcademicProject", intent: AcademicProjectIntent.self, provider: AcademicProjectProvider()) { entry in
+            AcademicPathView(entry: entry).widgetURL(AcademicLink.url(AcademicQuickOpen.projects))
+        }
+        .configurationDisplayName("مشروع محدد · One project")
+        .description("مسار مشروع تختاره. · The path of a project you choose.")
+        .supportedFamilies([.systemMedium])
+        .accountCarPlayPolicy()
+        .academicPush()
     }
 }
 
@@ -224,117 +319,6 @@ struct AcademicAssistantControl: ControlWidget {
     }
 }
 
-
-// Home Screen reading of the app's existing, role-scoped briefing.
-@available(iOS 17.0, *)
-struct AcademicQuickAccessWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "AcademicQuickAccess", provider: AcademicProvider()) { entry in
-            QuickPanel(title: "أكاديمك", tint: Color(red: 0.1451, green: 0.2980, blue: 0.3490),
-                first: ("التقويم", "calendar", AcademicLink.url("/app/calendar")),
-                second: ("ما يحتاج انتباهك", "list.bullet", AcademicLink.url("/app/notifications")), reading: reading(entry), symbol: "graduationcap")
-        }
-        .configurationDisplayName("أكاديمك · نظرة موجزة")
-        .description("نظرة على المعلومات المتاحة في التطبيق.")
-        .supportedFamilies([.systemMedium, .systemLarge])
-        .accountCarPlayPolicy()
-    }
-
-    private func reading(_ entry: AcademicEntry) -> QuickReading? {
-        guard let b = entry.briefing, !b.account.isEmpty else { return nil }
-        return QuickReading(headline: b.headline, detail: b.detail,
-            metrics: [(b.primaryLabel, b.primary), (b.secondaryLabel, b.secondary)],
-            url: AcademicLink.url(b.destination), date: b.updatedAt, english: !b.arabic)
-    }
-}
-
-@available(iOS 17.0, *)
-private struct QuickReading {
-    var headline: String
-    var detail: String
-    var metrics: [(String, Int)]
-    var url: URL
-    var date: Date?
-    var english = false
-    var progress: Double? = nil
-}
-
-@available(iOS 17.0, *)
-private struct QuickPanel: View {
-    let title: String
-    let tint: Color
-    let first: (String, String, URL)
-    let second: (String, String, URL)
-    let reading: QuickReading?
-    let symbol: String
-    @Environment(\.widgetFamily) private var family
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 7) {
-                Image(systemName: symbol).font(.caption.weight(.semibold))
-                    .padding(6).background(.white.opacity(0.17), in: Circle())
-                Text(title).font(.subheadline.weight(.semibold))
-                Spacer(minLength: 0)
-                if let date = reading?.date {
-                    Text(date, style: .relative).font(.caption2).foregroundStyle(.white.opacity(0.8))
-                }
-            }
-            if let reading {
-                Link(destination: reading.url) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(reading.headline).font(.headline.weight(.semibold)).lineLimit(family == .systemLarge ? 4 : 2)
-                        if !reading.detail.isEmpty {
-                            Text(reading.detail).font(.caption).foregroundStyle(.white.opacity(0.84)).lineLimit(2)
-                        }
-                        if let progress = reading.progress {
-                            ProgressView(value: progress).tint(.white)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.privacySensitive()
-                if !reading.metrics.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(Array(reading.metrics.prefix(2).enumerated()), id: \.offset) { _, metric in
-                            HStack(spacing: 5) {
-                                Text("\(metric.1)").font(.subheadline.monospacedDigit().weight(.bold))
-                                Text(metric.0).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 9))
-                        }
-                    }.privacySensitive()
-                }
-            }
-            if family == .systemLarge || reading == nil {
-                Spacer(minLength: 0)
-                HStack(spacing: 8) {
-                    shortcut(first)
-                    shortcut(second)
-                }
-            }
-        }
-        .foregroundStyle(.white)
-        .environment(\.layoutDirection, reading?.english == true ? .leftToRight : .rightToLeft)
-        .containerBackground(for: .widget) {
-            ZStack(alignment: .topTrailing) {
-                LinearGradient(colors: [tint, tint.opacity(0.85), Color(white: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle().stroke(.white.opacity(0.08), lineWidth: 20).frame(width: 120, height: 120).offset(x: 35, y: -65)
-            }.clipped()
-        }
-    }
-
-    private func shortcut(_ item: (String, String, URL)) -> some View {
-        Link(destination: item.2) {
-            HStack(spacing: 6) {
-                Image(systemName: item.1).font(.caption.weight(.semibold))
-                Text(item.0).font(.caption.weight(.semibold)).lineLimit(2)
-                Spacer(minLength: 0)
-            }.padding(9).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 11))
-        }
-    }
-}
 
 /// CarPlay displays small widgets in a shared vehicle. Keep account-specific screens disfavored there.
 extension WidgetConfiguration {

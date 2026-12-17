@@ -74,14 +74,30 @@
 		D74A7FA468A1C82BDEB827B6 /* AcademicWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B5FE76EFF6A8EED4DD6943 /* AcademicWidgets.swift */; };
 		EAE7D64F9456CE0F2A4ADCF6 /* AcademicBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F43E37750B11BC73A8217516 /* AcademicBriefing.swift */; };
 		0A4F6B95CA5185E7723647D4 /* AcademicShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */; };
+		5A9AF7E6E847B6AC3151F3E9 /* GlanceKitClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */; };
+		EA9D315EA224C1FA509D7E9B /* GlanceKitVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */; };
+		2AA82AEF73BE97DE7BD042E8 /* GlanceKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */; };
+		6D85DEE9FF0EE6C18F56AFD4 /* AcademicGlanceSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD31C441F8C8CB31F6CE53EA /* AcademicGlanceSource.swift */; };
+		119B58991579CBF2045BDCCC /* AcademicGlanceFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4852C6414A2CF9BBDCD0D3B /* AcademicGlanceFaces.swift */; };
+		0F9445D21586CC7273106FA2 /* AcademicGlanceArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67947212C85F311E2532D59B /* AcademicGlanceArt.swift */; };
+		7E57D6F47492E301AF524F2A /* AcademicGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70782D91CB398D8C88EC94F /* AcademicGlance.swift */; };
 		CCBD3E9A564766518D38D408 /* AcademicBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F43E37750B11BC73A8217516 /* AcademicBriefing.swift */; };
 		292A0DB23AC0A7511F39731D /* AcademicShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */; };
+		8ABDD8C7AC89354ACB0FC45D /* GlanceKitClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */; };
+		6D9867213B4AD8FD4AF9022A /* GlanceKitVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */; };
+		03B5CD4DA2B528B453B7A787 /* GlanceKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */; };
+		BD03E3784F125FC243BEBC23 /* AcademicGlanceSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD31C441F8C8CB31F6CE53EA /* AcademicGlanceSource.swift */; };
+		2D148C6DE69931B4283F2EF7 /* AcademicGlanceFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4852C6414A2CF9BBDCD0D3B /* AcademicGlanceFaces.swift */; };
+		DE12994B5AF0B759B30DEDCC /* AcademicGlanceArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67947212C85F311E2532D59B /* AcademicGlanceArt.swift */; };
+		AAFFA2A339D6E22BBD0D5AD8 /* AcademicGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70782D91CB398D8C88EC94F /* AcademicGlance.swift */; };
 		C0FFEE7A0000000000000002 /* AcademicOpenIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE7A0000000000000001 /* AcademicOpenIntents.swift */; };
 		C0FFEE7A0000000000000003 /* AcademicOpenIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE7A0000000000000001 /* AcademicOpenIntents.swift */; };
 		C0FFEE7A0000000000000005 /* AcademicIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE7A0000000000000004 /* AcademicIntents.swift */; };
 		C0FFEE7A0000000000000008 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = C0FFEE7A0000000000000006 /* AppShortcuts.strings */; };
 		B8BC242E726EB2CD6AEEF14C /* AcademicCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29791D33B0603FFE5251C73A /* AcademicCompanion.swift */; };
+		28A7BDC470B560B50D70BFE0 /* AcademicWidgetLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58825D7257D17B4BFC7DD5E8 /* AcademicWidgetLink.swift */; };
 		3E8216746309660DD41A699F /* AcademicBriefingBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */; };
+		FA339C4B3A02C79E62382B30 /* AcademicGlanceBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24E8E53835C0DC538CBA882 /* AcademicGlanceBuild.swift */; };
 		C70675ADC463B7DF6570AC20 /* AcademicWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A55157A0000000000000D51 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A0000000000000C01 /* LiveKitCore.swift */; };
 		A55157A0000000000000D52 /* LiveKitOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55157A0000000000000C02 /* LiveKitOutbox.swift */; };
@@ -258,11 +274,20 @@
 		F54C05A85F7602D320710475 /* AcademicWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = AcademicWidgets.entitlements; sourceTree = "<group>"; };
 		F43E37750B11BC73A8217516 /* AcademicBriefing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicBriefing.swift; sourceTree = "<group>"; };
 		979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicShared.swift; sourceTree = "<group>"; };
+		94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlanceKitClient.swift; path = ../../../GlanceKit/Sources/GlanceKitClient.swift; sourceTree = "<group>"; };
+		217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlanceKitVault.swift; path = ../../../GlanceKit/Sources/GlanceKitVault.swift; sourceTree = "<group>"; };
+		5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlanceKitCore.swift; path = ../../../GlanceKit/Sources/GlanceKitCore.swift; sourceTree = "<group>"; };
+		BD31C441F8C8CB31F6CE53EA /* AcademicGlanceSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicGlanceSource.swift; sourceTree = "<group>"; };
+		C4852C6414A2CF9BBDCD0D3B /* AcademicGlanceFaces.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicGlanceFaces.swift; sourceTree = "<group>"; };
+		67947212C85F311E2532D59B /* AcademicGlanceArt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicGlanceArt.swift; sourceTree = "<group>"; };
+		D70782D91CB398D8C88EC94F /* AcademicGlance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicGlance.swift; sourceTree = "<group>"; };
 		C0FFEE7A0000000000000001 /* AcademicOpenIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AcademicOpenIntents.swift; sourceTree = "<group>"; };
 		C0FFEE7A0000000000000004 /* AcademicIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AcademicIntents.swift; path = Intents/AcademicIntents.swift; sourceTree = "<group>"; };
 		C0FFEE7A0000000000000007 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		29791D33B0603FFE5251C73A /* AcademicCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicCompanion.swift; sourceTree = "<group>"; };
+		58825D7257D17B4BFC7DD5E8 /* AcademicWidgetLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicWidgetLink.swift; sourceTree = "<group>"; };
 		7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicBriefingBuild.swift; sourceTree = "<group>"; };
+		B24E8E53835C0DC538CBA882 /* AcademicGlanceBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicGlanceBuild.swift; sourceTree = "<group>"; };
 		27CCAF8ED52469F99C01C1E1 /* AcademicWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AcademicWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A55157A0000000000000C01 /* LiveKitCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveKitCore.swift; sourceTree = "<group>"; };
 		A55157A0000000000000C02 /* LiveKitOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveKitOutbox.swift; sourceTree = "<group>"; };
@@ -454,6 +479,7 @@
 			isa = PBXGroup;
 			children = (
 				29791D33B0603FFE5251C73A /* AcademicCompanion.swift */,
+				58825D7257D17B4BFC7DD5E8 /* AcademicWidgetLink.swift */,
 				0250E9F2054356CD12E928A6 /* AcademicLiveController.swift */,
 				527387C0406F54EC2E8036FF /* AcademicCardsScreen.swift */,
 				BA9F440A3FE69AACF4AEE82E /* AcademicNative.swift */,
@@ -471,6 +497,7 @@
 			isa = PBXGroup;
 			children = (
 				7D5782E3E9FBBD1B4D786D39 /* AcademicBriefingBuild.swift */,
+				B24E8E53835C0DC538CBA882 /* AcademicGlanceBuild.swift */,
 				3468F96B864181C04013B29B /* AcademicModels.swift */,
 				A55157A00000000000000F07 /* AcademicAssistantLogic.swift */,
 				1D3A7C2E0B5F4A6400C0FFEE /* IdentitySheetLogic.swift */,
@@ -486,6 +513,13 @@
 				7BF3792AADB923291BDE75E3 /* AcademicLiveCalm.swift */,
 				6FE7CEEB36EEFF8CB86CE8B5 /* AcademicLiveFaces.swift */,
 				979C8F191C7AFACF8FF7D1AA /* AcademicShared.swift */,
+				94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */,
+				217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */,
+				5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */,
+				BD31C441F8C8CB31F6CE53EA /* AcademicGlanceSource.swift */,
+				C4852C6414A2CF9BBDCD0D3B /* AcademicGlanceFaces.swift */,
+				67947212C85F311E2532D59B /* AcademicGlanceArt.swift */,
+				D70782D91CB398D8C88EC94F /* AcademicGlance.swift */,
 				C0FFEE7A0000000000000001 /* AcademicOpenIntents.swift */,
 			);
 			name = Shared;
@@ -773,9 +807,17 @@
 				A7C4E9000000000000000025 /* AcademicWatchLink.swift in Sources */,
 				CCBD3E9A564766518D38D408 /* AcademicBriefing.swift in Sources */,
 				292A0DB23AC0A7511F39731D /* AcademicShared.swift in Sources */,
+				8ABDD8C7AC89354ACB0FC45D /* GlanceKitClient.swift in Sources */,
+				6D9867213B4AD8FD4AF9022A /* GlanceKitVault.swift in Sources */,
+				03B5CD4DA2B528B453B7A787 /* GlanceKitCore.swift in Sources */,
+				BD03E3784F125FC243BEBC23 /* AcademicGlanceSource.swift in Sources */,
+				2D148C6DE69931B4283F2EF7 /* AcademicGlanceFaces.swift in Sources */,
+				DE12994B5AF0B759B30DEDCC /* AcademicGlanceArt.swift in Sources */,
+				AAFFA2A339D6E22BBD0D5AD8 /* AcademicGlance.swift in Sources */,
 				C0FFEE7A0000000000000002 /* AcademicOpenIntents.swift in Sources */,
 				C0FFEE7A0000000000000005 /* AcademicIntents.swift in Sources */,
 				B8BC242E726EB2CD6AEEF14C /* AcademicCompanion.swift in Sources */,
+				28A7BDC470B560B50D70BFE0 /* AcademicWidgetLink.swift in Sources */,
 				8DD6BFE660E7F0EE84C90AC1 /* AcademicLive.swift in Sources */,
 				A55157A0000000000000D51 /* LiveKitCore.swift in Sources */,
 				A55157A0000000000000D52 /* LiveKitOutbox.swift in Sources */,
@@ -794,6 +836,7 @@
 				3CBCE3BDF582B1869A9BCBD6 /* AcademicCardsScreen.swift in Sources */,
 				C3F351183EFD3B12011D394F /* AcademicLiveController.swift in Sources */,
 				3E8216746309660DD41A699F /* AcademicBriefingBuild.swift in Sources */,
+				FA339C4B3A02C79E62382B30 /* AcademicGlanceBuild.swift in Sources */,
 				BED86A6F05E4EA98FF599AC8 /* OfflineBanner.swift in Sources */,
 				66970D0902F466AF04B45B56 /* NetworkWatcher.swift in Sources */,
 				5C0A11D0A0C0DE0000000001 /* ShellCore.swift in Sources */,
@@ -849,6 +892,13 @@
 				F1C8F288ADD435FC5E927352 /* AcademicLiveActivity.swift in Sources */,
 				EAE7D64F9456CE0F2A4ADCF6 /* AcademicBriefing.swift in Sources */,
 				0A4F6B95CA5185E7723647D4 /* AcademicShared.swift in Sources */,
+				5A9AF7E6E847B6AC3151F3E9 /* GlanceKitClient.swift in Sources */,
+				EA9D315EA224C1FA509D7E9B /* GlanceKitVault.swift in Sources */,
+				2AA82AEF73BE97DE7BD042E8 /* GlanceKitCore.swift in Sources */,
+				6D85DEE9FF0EE6C18F56AFD4 /* AcademicGlanceSource.swift in Sources */,
+				119B58991579CBF2045BDCCC /* AcademicGlanceFaces.swift in Sources */,
+				0F9445D21586CC7273106FA2 /* AcademicGlanceArt.swift in Sources */,
+				7E57D6F47492E301AF524F2A /* AcademicGlance.swift in Sources */,
 				C0FFEE7A0000000000000003 /* AcademicOpenIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

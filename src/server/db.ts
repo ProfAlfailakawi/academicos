@@ -2231,18 +2231,31 @@ async function cachedLiveTeaching(userId: string, tenantId: string, now: number)
 export async function buildDashboard(
   userId: string,
   tenantId: string,
-  options: { teaching?: boolean } = {},
+  options: {
+    teaching?: boolean;
+    /** Told what this call has just loaded (the widgets' reading, ./academic-widget). Never a second read. */
+    loaded?: (data: { projects: ProjectDNA[]; handedIn?: Set<string>; teaching?: Array<{ assignmentId: string; deadline: string }> }) => void;
+  } = {},
 ): Promise<DashboardSummary> {
   const list = await firestoreStore.listProjects(userId, tenantId);
   // Which projects the person already handed in: the deadline cards say «received» for those. A failure here only hides that.
+  let handedInRead = true;
   const handedIn = new Set<string>(
     await firestoreStore.listLiveSubmissions(userId, tenantId)
       .then((rows) => rows.filter((r) => r.status !== "returned").map((r) => r.projectId))
-      .catch(() => []),
+      .catch(() => { handedInRead = false; return []; }),
   );
   const now = Date.now();
   const sevenDays = now + 7 * 86400000;
   const liveTeaching = options.teaching ? await cachedLiveTeaching(userId, tenantId, now) : [];
+  try {
+    options.loaded?.({
+      projects: list,
+      // A failed read is not «nothing handed in», and an empty teaching list may be a failed one: neither is noted.
+      ...(handedInRead ? { handedIn } : {}),
+      ...(liveTeaching.length ? { teaching: liveTeaching.map((t) => ({ assignmentId: t.id, deadline: t.deadline })) } : {}),
+    });
+  } catch { /* the widgets never fail the dashboard */ }
   return {
     projects: list,
     stats: {

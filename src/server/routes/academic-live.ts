@@ -35,6 +35,8 @@ type Deps = {
   isDemo: (req: AuthenticatedRequest) => boolean;
   /** The wake-up signer's account and the hosts it may address: env LIVE_TRIGGER_SA / LIVE_EVENTS_HOSTS. */
   env?: () => Record<string, string | undefined>;
+  /** Runs after the run's Live Activity pushes (the widgets' refresh), never before them. */
+  after?: () => Promise<unknown>;
   verify?: (idToken: string) => Promise<any>;
 };
 
@@ -68,6 +70,8 @@ export function registerAcademicLiveOpenRoutes(app: Express, deps: Deps) {
     if (!userId) return void res.status(204).end();
     try {
       await queue.wake([userId]);
+      // Bounded, and after the cards: widget work never delays a Live Activity.
+      if (deps.after) await Promise.race([deps.after().catch((error) => console.warn("[AcademicLive] after-wake work failed:", error)), new Promise((done) => setTimeout(done, 5000).unref())]);
       res.status(204).end();
     } catch (error) {
       console.warn("[AcademicLive] wake failed:", error);

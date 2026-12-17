@@ -285,6 +285,8 @@ struct APProject: Codable, Hashable, Identifiable {
     var tasks: [APTask]
     var group: Bool
     var updatedAt: String
+    /// `assignment`, `project` or `defense`, when the owner chose one (nil in copies stored before this field).
+    var submissionType: String? = nil
 
     init(id: String, title: String, course: String = "", instructor: String = "", status: String = "in_progress", progress: Int = 0,
          nextAction: String = "", finalDeadline: String? = nil, milestones: [APMilestone] = [], tasks: [APTask] = [], group: Bool = false, updatedAt: String = "") {
@@ -302,6 +304,7 @@ struct APProject: Codable, Hashable, Identifiable {
                   milestones: d.map { APJSON.rows($0, "milestones").compactMap(APMilestone.init(json:)) } ?? [],
                   tasks: APJSON.rows(o, "tasks").compactMap(APTask.init(json:)),
                   group: (APJSON.s(o, "collaborationMode") ?? "") == "group", updatedAt: APJSON.s(o, "updatedAt") ?? "")
+        submissionType = APJSON.s(o, "submissionType")
     }
 
     var statusKind: APStatus { APStatus(raw: status) }

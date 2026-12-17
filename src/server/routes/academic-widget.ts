@@ -10,7 +10,6 @@ import type { AuthenticatedRequest } from "./types";
 
 const WINDOW_MS = 10 * 60 * 1000;
 const callerKey = (req: Request) => liveClientKey(String(req.socket?.remoteAddress || req.ip || ""), req.headers["x-forwarded-for"], (ip) => ipKeyGenerator(ip));
-const byCaller = (max: number) => rateLimit({ windowMs: WINDOW_MS, max, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => callerKey(req as Request) });
 const small = express.json({ limit: "2kb" });
 
 function run(res: Response, work: () => Promise<{ status: number; body?: object }>) {
@@ -24,22 +23,28 @@ function run(res: Response, work: () => Promise<{ status: number; body?: object 
 }
 
 export function registerAcademicWidgetKeyRoutes(app: Express, widget: AcademicWidget) {
-  // Behind Hosting many phones share an address, so the caller limit is only a flood backstop; each key has its own.
+  // No per-address limit: behind Hosting many phones share one, and junk from it must not use up theirs. Each key has its own
+  // allowance; unknown keys are bounded in the widget itself (short «no such key» memory and a cap on lookups).
   const perKey = rateLimit({
     windowMs: 60 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false,
     keyGenerator: (req) => { const key = glanceBearer(req.headers.authorization); return key ? glanceSha(key) : callerKey(req as Request); },
   });
   const keyed: RequestHandler = (req, res, next) => (glanceBearer(req.headers.authorization) ? next() : void res.status(401).end());
-  app.post("/api/widget/snapshot", byCaller(1200), keyed, perKey, small, (req, res) =>
+  app.post("/api/widget/snapshot", keyed, perKey, small, (req, res) =>
     run(res, () => widget.snapshot(glanceBearer(req.headers.authorization), { known: req.body?.known, push: req.body?.push })));
-  app.post("/api/widget/revoke", byCaller(300), small, (req, res) => run(res, () => widget.revoke(glanceBearer(req.headers.authorization))));
+  app.post("/api/widget/revoke", keyed, perKey, small, (req, res) => run(res, () => widget.revoke(glanceBearer(req.headers.authorization))));
 }
 
 export function registerAcademicWidgetEnrollRoute(app: Express, widget: AcademicWidget, deps: { authenticate: RequestHandler; isDemo: (req: AuthenticatedRequest) => boolean }) {
-  app.post("/api/widget/enroll", byCaller(600), deps.authenticate, (req: AuthenticatedRequest, res) => {
+  // Counted after the session, per person.
+  const perUser = rateLimit({
+    windowMs: WINDOW_MS, max: 30, standardHeaders: true, legacyHeaders: false,
+    keyGenerator: (req) => (req as AuthenticatedRequest).actor?.userId || callerKey(req as Request),
+  });
+  app.post("/api/widget/enroll", deps.authenticate, perUser, (req: AuthenticatedRequest, res) => {
     const a = req.actor!;
     // A demo sandbox or an impersonation never gets a key.
     if (deps.isDemo(req) || a.impersonatorId) return void res.status(403).end();
-    run(res, () => widget.enroll({ userId: a.userId, tenantId: a.tenantId, role: a.role }, req.body));
+    run(res, () => widget.enroll({ userId: a.userId, tenantId: a.tenantId, role: a.role, authTime: a.authTime }, req.body));
   });
 }

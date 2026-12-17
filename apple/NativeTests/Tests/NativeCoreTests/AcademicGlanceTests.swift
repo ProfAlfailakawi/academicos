@@ -53,6 +53,12 @@ final class AcademicGlanceTests: XCTestCase {
         XCTAssertEqual(received.first { $0.id == "p2" }?.received, true)
     }
 
+    func testReceivedComesFromTheDashboardListAfterTheDatePasses() {
+        let done = [APProject(id: "p2", title: "", status: "completed", finalDeadline: "2027-01-10")]
+        XCTAssertEqual(AcademicGlanceBuild.student(projects: done, upcoming: [], handedIn: ["p2"], now: glanceNow).first?.received, true)
+        XCTAssertEqual(APNoticeFeed.handedIn(from: ["summary": ["handedIn": ["p2"]]]), ["p2"])
+    }
+
     func testRolesAndChoiceNamesCarryNoTitle() {
         XCTAssertNil(AcademicGlanceBuild.role("superadmin"))
         XCTAssertEqual(AcademicGlanceBuild.role("professor"), "teacher")

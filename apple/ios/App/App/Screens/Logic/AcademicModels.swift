@@ -581,9 +581,13 @@ struct APNoticeFeed: Codable, Equatable {
     var dashboardOK: Bool?
     /// An instructor's assignments about to fall (nil in a copy stored before this field, and for everyone who teaches nothing).
     var teaching: [APTeaching]?
+    /// Ids of the person's projects already handed in (nil from an older server or a stored copy).
+    var handedIn: [String]?
 
-    init(records: [APNotificationRecord] = [], risks: [APRisk] = [], upcoming: [APUpcoming] = [], dashboardOK: Bool? = nil, teaching: [APTeaching]? = nil) {
+    init(records: [APNotificationRecord] = [], risks: [APRisk] = [], upcoming: [APUpcoming] = [], dashboardOK: Bool? = nil, teaching: [APTeaching]? = nil,
+         handedIn: [String]? = nil) {
         self.records = records; self.risks = risks; self.upcoming = upcoming; self.dashboardOK = dashboardOK; self.teaching = teaching
+        self.handedIn = handedIn
     }
 
     /// May the Live Activity trust `upcoming`? Not from a stored copy, and not when the dashboard call failed (an empty list
@@ -594,6 +598,10 @@ struct APNoticeFeed: Codable, Equatable {
 
     static func teaching(from o: [String: Any]) -> [APTeaching] {
         APJSON.rows(APJSON.obj(o, "summary") ?? [:], "liveTeaching").prefix(20).compactMap(APTeaching.init(json:))
+    }
+
+    static func handedIn(from o: [String: Any]) -> [String]? {
+        (APJSON.obj(o, "summary")?["handedIn"] as? [String]).map { Array($0.prefix(100)) }
     }
 
     static func dashboard(from o: [String: Any]) -> (risks: [APRisk], upcoming: [APUpcoming]) {

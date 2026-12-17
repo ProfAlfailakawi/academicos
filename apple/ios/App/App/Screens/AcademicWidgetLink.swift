@@ -38,7 +38,7 @@ final class AcademicWidgetLink {
 
     /// Just after the app has read its lists. `fresh`: they came from the server now, not from the stored copy.
     /// A role without moments (administrators, the demo) keeps the app's own counts and gets no key.
-    func update(projects: [APProject], upcoming: [APUpcoming], teaching: [APTeaching]?, fresh: Bool) {
+    func update(projects: [APProject], upcoming: [APUpcoming], teaching: [APTeaching]?, handedIn: [String], fresh: Bool) {
         let native = AcademicNative.shared
         guard !native.demo, let account = native.account, let role = AcademicGlanceBuild.role(native.role) else {
             if owner != nil { signedOut() }
@@ -50,7 +50,7 @@ final class AcademicWidgetLink {
         owner = who
         let now = Date()
         let reading = AcademicGlance(english: native.english, role: role,
-                                     projects: role == "student" ? AcademicGlanceBuild.student(projects: projects, upcoming: upcoming, now: now) : [],
+                                     projects: role == "student" ? AcademicGlanceBuild.student(projects: projects, upcoming: upcoming, handedIn: handedIn, now: now) : [],
                                      teach: role == "teacher" ? AcademicGlanceBuild.teacher(teaching ?? [], now: now) : [])
         var proof = ["deviceId": deviceID, "language": native.english ? "en" : "ar", "tzOffset": String(TimeZone.current.secondsFromGMT())]
         if let device = GlanceSilent.deviceToken { proof["device"] = device }

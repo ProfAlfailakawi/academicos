@@ -11,8 +11,9 @@ enum AcademicGlanceBuild {
         APRole.isStudent(role) ? "student" : APRole.isTeacherHome(role) ? "teacher" : nil
     }
 
-    static func student(projects: [APProject], upcoming: [APUpcoming], now: Date, calendar: Calendar = .current) -> [AcademicGlanceProject] {
-        let handedIn = Set(upcoming.filter(\.received).compactMap(\.projectId))
+    static func student(projects: [APProject], upcoming: [APUpcoming], handedIn ids: [String] = [], now: Date, calendar: Calendar = .current) -> [AcademicGlanceProject] {
+        // The dashboard's own list: `upcoming` drops a project once its date has passed.
+        let handedIn = Set(upcoming.filter(\.received).compactMap(\.projectId)).union(ids)
         func station(_ raw: String, final: Bool) -> AcademicStation? {
             AcademicLiveBuild.moment(raw, calendar: calendar).map { AcademicStation(at: Int($0.due.timeIntervalSince1970), time: $0.hasTime, final: final) }
         }

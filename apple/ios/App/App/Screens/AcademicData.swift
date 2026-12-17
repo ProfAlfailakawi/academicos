@@ -68,7 +68,8 @@ final class NoticesData: ObservableObject {
             let dashboard = await dash
             let d = dashboard.map { APNoticeFeed.dashboard(from: $0.dict) } ?? ([], [])
             return APNoticeFeed(records: records, risks: d.0, upcoming: d.1, dashboardOK: dashboard != nil,
-                                teaching: dashboard.map { APNoticeFeed.teaching(from: $0.dict) })
+                                teaching: dashboard.map { APNoticeFeed.teaching(from: $0.dict) },
+                                handedIn: dashboard.flatMap { APNoticeFeed.handedIn(from: $0.dict) })
         }
         native.unread = feed.value?.records.filter { ($0.readAt ?? "").isEmpty }.count ?? native.unread
         // What leaves the app: the widget's reading, the Live Activity, the morning brief's numbers (kept on this device),
@@ -91,7 +92,7 @@ final class NoticesData: ObservableObject {
             // The widgets: only lists that were really loaded (a failed projects load must not read as «no project»).
             if let loaded = ProjectsData.shared.loadedFresh {
                 AcademicWidgetLink.shared.update(projects: ProjectsData.shared.projects, upcoming: v.upcoming, teaching: v.teaching,
-                                                 fresh: loaded && v.isLiveReading(stale: stale))
+                                                 handedIn: v.handedIn ?? [], fresh: loaded && v.isLiveReading(stale: stale))
             }
             #endif
             AcademicCompanion.shared.index(AcademicSpot.items(from: v, projects: ProjectsData.shared.projects, english: native.english))

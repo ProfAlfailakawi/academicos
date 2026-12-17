@@ -115,8 +115,8 @@ function db(): any {
  * (academic-live-service). It only passes the ids on: it never reads or writes a record, never throws, and is silent in
  * a demo sandbox.
  */
-export const liveChangeHook: { notify?: (change: { userIds: string[]; projectId?: string; tenantId?: string }) => void } = {};
-function noteLiveChange(change: { userIds: string[]; projectId?: string; tenantId?: string }) {
+export const liveChangeHook: { notify?: (change: { userIds: string[]; projectId?: string; tenantId?: string; removed?: boolean }) => void } = {};
+function noteLiveChange(change: { userIds: string[]; projectId?: string; tenantId?: string; removed?: boolean }) {
   if (DemoSandbox.currentFirestore()) return;
   try { liveChangeHook.notify?.(change); } catch { /* the Live Activity must never fail a save */ }
 }
@@ -726,7 +726,7 @@ export const firestoreStore = {
     const doc = await db().collection(COLLECTIONS.projectMembers).doc(id).get();
     return doc.exists ? (doc.data() as ProjectMemberRecord) : null;
   },
-  async saveProjectMember(member: ProjectMemberRecord, actorId: string) {
+  async saveProjectMember(member: ProjectMemberRecord, actorId: string, options: { removed?: boolean } = {}) {
     await db()
       .collection(COLLECTIONS.projectMembers)
       .doc(member.id)
@@ -739,7 +739,7 @@ export const firestoreStore = {
       undefined,
       { memberId: member.id, status: member.status, role: member.role },
     );
-    noteLiveChange({ userIds: [String((member as any).userId || "")], projectId: member.projectId, tenantId: member.tenantId });
+    noteLiveChange({ userIds: [String((member as any).userId || "")], projectId: member.projectId, tenantId: member.tenantId, ...(options.removed ? { removed: true } : {}) });
     return member;
   },
   /**
@@ -2258,6 +2258,8 @@ export async function buildDashboard(
   } catch { /* the widgets never fail the dashboard */ }
   return {
     projects: list,
+    // Ids only, for the caller's own widgets («received»); left out when the read failed.
+    ...(handedInRead ? { handedIn: [...handedIn] } : {}),
     stats: {
       active: list.filter((p) => p.status !== "completed").length,
       dueSoon: list.filter(

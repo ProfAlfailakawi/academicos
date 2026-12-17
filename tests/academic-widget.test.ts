@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAcademicWidget, studentReading, teacherReading, widgetOwner } from "../src/server/academic-widget";
+import { createAcademicWidget, MAX_MISSES, studentReading, teacherReading, widgetOwner } from "../src/server/academic-widget";
 import { GLANCE_MIN_GAP_MS, glanceApns, glanceSha, type GlanceRecord, type GlanceStore } from "../src/server/widget-glance";
 
 const key = "ab".repeat(32), other = "cd".repeat(32), push = "ef".repeat(32);
@@ -12,23 +12,24 @@ const project = (over: Record<string, unknown> = {}) => ({
 
 function setup() {
   const map = new Map<string, GlanceRecord>();
-  const calls = { get: 0, set: 0, all: 0 };
+  const calls = { get: 0, set: 0, byOwner: 0 };
+  const accounts: Record<string, any> = {};
   const store: GlanceStore = {
     get: async (id) => { calls.get++; return map.get(id) ?? null; },
     set: async (id, v) => { calls.set++; map.set(id, v); },
     patch: async (id, v) => { const old = map.get(id); if (old) map.set(id, { ...old, ...v }); },
     remove: async (id) => { map.delete(id); },
-    byOwner: async (owner) => [...map].filter(([, r]) => r.owner === owner).map(([id, record]) => ({ id, record })),
+    byOwner: async (owner) => { calls.byOwner++; return [...map].filter(([, r]) => r.owner === owner).map(([id, record]) => ({ id, record })); },
   };
   const clock = { at: NOW };
   const sent: string[] = [];
   const out = { ok: true };
   const widget = createAcademicWidget({
     store, now: () => clock.at, env: () => ({}),
-    all: async () => { calls.all++; return [...map].map(([id, record]) => ({ id, record })); },
+    account: async (userId) => userId in accounts ? accounts[userId] : { disabled: false, validAfterMs: 0, role: "student", tenantId: "t1" },
     send: async (kind, token) => { sent.push(`${kind}:${token}`); return { sent: out.ok }; },
   });
-  return { map, calls, clock, sent, out, widget };
+  return { map, calls, clock, sent, out, widget, accounts };
 }
 const actor = { userId: "u1", tenantId: "t1", role: "student" };
 const enroll = (t: ReturnType<typeof setup>, k = key, a = actor) => t.widget.enroll(a, { key: k, deviceId: "d1", language: "ar", tzOffset: 10800 });
@@ -108,7 +109,6 @@ test("a change pushes once, a failed or deferred push is not recorded as deliver
   note("2026-12-26");
   await t.widget.flush();
   assert.equal(t.sent.length, 3);
-  assert.equal(t.calls.all, 1);
 });
 
 test("without a key holder nothing is read for a change; owners are per tenant", async () => {
@@ -121,4 +121,55 @@ test("without a key holder nothing is read for a change; owners are per tenant",
 
 test("the push carries no data", () => {
   assert.equal(glanceApns("widgets", "x").body, JSON.stringify({ aps: { "content-changed": true } }));
+});
+
+test("a password change, a disable, a deletion or another role kills the key", async () => {
+  const ok = { disabled: false, validAfterMs: 0, role: "student", tenantId: "t1" };
+  for (const changed of [{ ...ok, validAfterMs: NOW + 1000 }, { ...ok, disabled: true }, null, { ...ok, role: "professor" }]) {
+    const t = setup();
+    assert.equal((await enroll(t)).status, 200);
+    t.accounts.u1 = changed;
+    t.clock.at += 6 * 60 * 1000;
+    assert.equal((await t.widget.snapshot(key, {})).status, 401);
+    assert.equal(t.map.size, 0);
+  }
+  const t = setup();
+  t.accounts.u1 = { ...ok, validAfterMs: NOW };
+  assert.equal((await t.widget.enroll({ ...actor, authTime: NOW / 1000 - 60 }, { key, deviceId: "d1" })).status, 403);
+});
+
+test("repeat enrolment and changes for people without widgets cost no write and one lookup", async () => {
+  const t = setup();
+  await enroll(t);
+  const writes = t.calls.set;
+  await enroll(t);
+  assert.equal(t.calls.set, writes);
+  const before = t.calls.byOwner;
+  for (let i = 0; i < 3; i++) {
+    t.widget.note({ userId: "nobody", tenantId: "t1", projects: [project()], submissions: [] });
+    await t.widget.flush();
+  }
+  assert.equal(t.calls.byOwner, before + 1);
+});
+
+test("junk keys are remembered, capped, and never block a known key", async () => {
+  const t = setup();
+  await enroll(t);
+  await t.widget.snapshot(other, {});
+  const reads = t.calls.get;
+  await t.widget.snapshot(other, {});
+  assert.equal(t.calls.get, reads);
+  for (let i = 0; i < MAX_MISSES + 20; i++) await t.widget.snapshot(glanceSha(`junk${i}`), {});
+  assert.ok(t.calls.get <= MAX_MISSES + 2);
+  t.widget.note({ userId: "u1", tenantId: "t1", role: "student", projects: [project()], submissions: [] });
+  assert.equal((await t.widget.snapshot(key, {})).status, 200);
+});
+
+test("removal from a project withdraws the key and tells the phone", async () => {
+  const t = setup();
+  await enroll(t);
+  t.map.get(glanceSha(key))!.push = push;
+  await t.widget.removedFromProject("t1", "u1", "p1");
+  assert.deepEqual(t.sent, [`widgets:${push}`]);
+  assert.equal((await t.widget.snapshot(key, {})).status, 401);
 });

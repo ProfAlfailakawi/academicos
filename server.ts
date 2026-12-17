@@ -2214,7 +2214,21 @@ async function startServer() {
   const widgetSender = createApnsSender();
   const academicWidget = createAcademicWidget({
     store: firestoreGlanceStore(() => getAppFirestore(), WIDGET_COLLECTION),
-    all: async () => (await getAppFirestore().collection(WIDGET_COLLECTION).limit(2000).get()).docs.map((d: any) => ({ id: d.id, record: d.data() })),
+    account: async (userId) => {
+      try {
+        const user = await getAuth().getUser(userId);
+        const claims = (user.customClaims || {}) as Record<string, unknown>;
+        return {
+          disabled: Boolean(user.disabled),
+          validAfterMs: Date.parse(user.tokensValidAfterTime || "") || 0,
+          role: normalizeServerRole(claims.role, "student"),
+          tenantId: String(claims.tenantId || `individual_${userId}`),
+        };
+      } catch (error: any) {
+        if (error?.code === "auth/user-not-found") return null;
+        throw error;
+      }
+    },
     send: async (kind, token) => {
       const r = await widgetSender.sendRefresh(kind, token);
       return { sent: r.ok, dead: r.gone, reason: r.skipped ? "APNS_NOT_CONFIGURED" : r.error };
@@ -2236,6 +2250,9 @@ async function startServer() {
   });
   liveChangeHook.notify = (change) => {
     academicWidget.changedElsewhere(change.userIds);
+    if (change.removed && change.projectId && change.tenantId)
+      for (const userId of change.userIds.filter(Boolean))
+        void academicWidget.removedFromProject(change.tenantId, userId, change.projectId).catch((error) => console.warn("[AcademicWidget] revoke failed:", error));
     void academicLive.noteProjectChanged(change).catch(() => undefined);
   };
   const liveRouteDeps = { live: academicLive, authenticate: authenticate as any, isDemo: (req: AuthenticatedRequest) => req.actor?.tenantId === DEMO_TENANT_ID };
@@ -7919,7 +7936,7 @@ async function startServer() {
             : current.status) as ProjectMemberRecord["status"],
           updatedAt: new Date().toISOString(),
         };
-        await firestoreStore.saveProjectMember(member, a.userId);
+        await firestoreStore.saveProjectMember(member, a.userId, { removed: current.status === "active" && member.status !== "active" });
         res.json({ success: true, member });
       } catch (e) {
         next(e);
@@ -10041,7 +10058,7 @@ async function startServer() {
     },
   );
   registerBillingApiRoutes(app, routeDeps());
-  registerTeacherRequestRoutes(app, { ...routeDeps(), requireRoles, requireRecentPrivilegedAuth });
+  registerTeacherRequestRoutes(app, { ...routeDeps(), requireRoles, requireRecentPrivilegedAuth, onRoleChanged: (tenantId, userId) => academicWidget.revokeUser(tenantId, userId) });
   // Advanced capabilities registry (router-registry pattern — see
   // docs/ARCHITECTURE_REFACTOR.md). One call mounts the eight advanced engines;
   // dependencies are injected via ctx so no engine reaches into server internals.

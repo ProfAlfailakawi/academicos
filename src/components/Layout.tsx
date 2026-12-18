@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { publishNativeNav } from "../native/nativeNav";
+import { rememberAppDemo } from "../lib/app-demo-memory";
 import { buildNativeData, clearNativeData, publishNativeData, registerNativeRequest } from "../native/nativeData";
 import { androidLiveAvailable, clearAndroidLiveAndWait, setActiveAndroidLiveUser } from "../native/androidLive";
 import { ThemeSwitcher } from "./ThemeSwitcher";
@@ -86,6 +87,7 @@ export function Layout() {
     setDemoRoleState(role);
     try {
       window.sessionStorage.setItem(DEMO_ROLE_KEY, role);
+      rememberAppDemo(role);
     } catch {
       /* تخزين محجوب: يبقى الدور الحالي ولا يُكسر شيء. */
     }

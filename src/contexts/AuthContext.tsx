@@ -27,7 +27,8 @@ import {
   firebaseAuth,
   firebaseClientConfigured,
 } from "../lib/firebase";
-import { glanceHeaders, readDemoRole, setApiAppCheckTokenProvider, setApiTokenProvider } from "../lib/api";
+import { forgetAppDemo, recallAppDemo, rememberAppDemo } from "../lib/app-demo-memory";
+import { DEMO_ROLE_KEY, glanceHeaders, readDemoRole, setApiAppCheckTokenProvider, setApiTokenProvider } from "../lib/api";
 import { academicGlanceOwner, syncAcademicGlance } from "../native/glance";
 import type { User, UserRole } from "../types";
 
@@ -86,8 +87,13 @@ function readDemoToken(): string {
 
 function writeDemoToken(token: string): void {
   try {
-    if (token) window.sessionStorage.setItem(DEMO_SESSION_KEY, token);
-    else window.sessionStorage.removeItem(DEMO_SESSION_KEY);
+    if (token) {
+      window.sessionStorage.setItem(DEMO_SESSION_KEY, token);
+      rememberAppDemo(readDemoRole());
+    } else {
+      forgetAppDemo();
+      window.sessionStorage.removeItem(DEMO_SESSION_KEY);
+    }
   } catch {
     // Private windows and blocked site data throw here. A demo that cannot be
     // remembered simply does not start; nothing else is affected.
@@ -250,15 +256,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (!firebaseAuth || !firebaseClientConfigured) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
+    let stopped = false;
+    let unsubscribe: (() => void) | undefined;
+    const followAccount = () => {
+      if (stopped) return;
+      if (!firebaseAuth || !firebaseClientConfigured) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
 
-    const unsubscribe = onIdTokenChanged(firebaseAuth, async (current) => {
+      unsubscribe = onIdTokenChanged(firebaseAuth, async (current) => {
       try {
         if (demoTokenRef.current) return;
+        if (current) forgetAppDemo();
         setUser(current ? await mapFirebaseUser(current) : null);
       } catch (error) {
         console.error("Failed to map authenticated Firebase user", error);
@@ -266,8 +277,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } finally {
         setLoading(false);
       }
-    });
-    return unsubscribe;
+      });
+    };
+
+    /* تطبيق Apple: عرضٌ كان مفتوحًا قبل إغلاق التطبيق يُفتح من جديد بالدور نفسه (صندوق جديد). */
+    const resume = recallAppDemo();
+    if (!resume) followAccount();
+    else
+      void (async () => {
+        try {
+          const response = await fetch("/api/demo/session", { method: "POST" });
+          if (!response.ok) throw new Error("Demo is not available");
+          const data = (await response.json()) as { token: string };
+          if (stopped) return;
+          if (resume.role) window.sessionStorage.setItem(DEMO_ROLE_KEY, resume.role);
+          writeDemoToken(data.token);
+          demoTokenRef.current = data.token;
+          setDemoToken(data.token);
+          setUser(demoUserForRole());
+          setLoading(false);
+        } catch {
+          followAccount();
+        }
+      })();
+
+    return () => {
+      stopped = true;
+      unsubscribe?.();
+    };
   }, []);
 
   /* ودجت أندرويد تتبع الحساب: دخول وخروج وتبديل حساب أو دور. لا يُمسح شيء قبل أن تُعرف الجلسة. */
@@ -289,10 +326,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       configured: firebaseClientConfigured,
       login: async (email, password) => {
         const auth = requireFirebase();
+        forgetAppDemo();
         await signInWithEmailAndPassword(auth, email.trim(), password);
       },
       signup: async (name, email, password) => {
         const auth = requireFirebase();
+        forgetAppDemo();
         const result = await createUserWithEmailAndPassword(
           auth,
           email.trim().toLowerCase(),
@@ -323,6 +362,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       signInWithLinkedToken: async (customToken) => {
         const auth = requireFirebase();
+        forgetAppDemo();
         await signInWithCustomToken(auth, customToken);
       },
       confirmPassword: async (password) => {

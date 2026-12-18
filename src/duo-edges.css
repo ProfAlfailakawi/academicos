@@ -610,12 +610,16 @@
    (390/402/430 wide), narrow iPad/desktop windows and phone landscape: an empty ~116px strip
    on the right. The fixed box belongs to a real iPhone Duo only (html[data-device="duo"], where
    duo-device.css replaces it with the insets iOS reports), so every other screen is reset here.
-   Higher specificity than ":root" above; the native shell's inline values (real occlusion
-   regions on <html style>) still win. */
+   Higher specificity than ":root" above. The native shell writes the measured occlusion
+   region on <html style> and that wins on the Duo (html[data-device="duo"]) only: on any other
+   screen it may report a strip as wide as the whole page (iPhone 17 simulator: 402px), which
+   became 418px of padding and collapsed the sign-in card to 2px right after a SPA navigation
+   from the home page (a reload dropped the inline value, which is why it "fixed itself").
+   The flag on the three lines below keeps that inline value off a phone, an iPad or a Mac. */
 :root:not([data-device="duo"]) {
-  --duo-widget-w: 0px;
-  --duo-widget-gap: 0px;
-  --duo-widget-h: 0px;
+  --duo-widget-w: 0px !important; /* !important: answers the native shell's inline value on <html> */
+  --duo-widget-gap: 0px !important; /* !important: answers the native shell's inline value on <html> */
+  --duo-widget-h: 0px !important; /* !important: answers the native shell's inline value on <html> */
 }
 
 /* Floating dock: it sits at the bottom, far below the box, so it keeps the

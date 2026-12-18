@@ -99,7 +99,7 @@ test('book/laptop layers: no stacked !important — each one answers an existing
   const s = await css('duo-edges.css');
   const fresh = s.slice(s.indexOf('7) Book spread'));
   const lines = fresh.split('\n').filter((l) => l.includes('!important'));
-  assert.ok(lines.length <= 24, `${lines.length} !important in the book/laptop layers`);
+  assert.ok(lines.length <= 27, `${lines.length} !important in the book/laptop layers`);
   for (const l of lines) assert.match(l, /\/\* !important: .+ \*\//, l.trim());
 });
 
@@ -162,11 +162,11 @@ test('fixed widget reservation is unreachable outside a real Duo: a higher-speci
   const reset = s.match(/:root:not\(\[data-device="duo"\]\) \{([^}]*)\}/);
   assert.ok(reset, 'reset rule for every screen that is not the Duo');
   const resetAt = s.indexOf(reset![0]);
-  const live = [...s.matchAll(/(--duo-widget-(?:w|gap|h)):\s*([^;]+);/g)].filter((m) => !/^0(px)?$/.test(m[2].trim()));
+  const live = [...s.matchAll(/(--duo-widget-(?:w|gap|h)):\s*([^;]+);/g)].filter((m) => !/^0(px)?(\s*!important)?$/.test(m[2].trim()));
   assert.ok(live.length >= 3, 'the size-only activation is still there (the reset neutralises it)');
   for (const m of live) {
     assert.ok(m.index! < resetAt, `${m[1]}: ${m[2]} must come before the reset`);
-    assert.match(reset![1], new RegExp(`${m[1]}:\\s*0px;`), `${m[1]} reset to 0`);
+    assert.match(reset![1], new RegExp(`${m[1]}:\\s*0px !important;`), `${m[1]} reset to 0, !important so the native inline value cannot reach it`);
   }
   // Only ":root" (0,1,0) sets the live values, so ":root:not([data-device=duo])" (0,2,0) always wins.
   for (const m of s.matchAll(/([^{}]+)\{[^{}]*--duo-widget-w:\s*96px/g)) assert.equal(m[1].trim(), ':root');

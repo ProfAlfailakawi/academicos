@@ -109,14 +109,26 @@ export async function pushToUser(tenantId: string, userId: string, message: Push
 }
 
 /*
- * Notification privacy. A push is read on a Lock Screen, so it carries only WHAT KIND of thing happened, never who, which
- * assignment, what grade, or any text a person typed. The full detail stays in the in-app inbox (behind login) and the app opens
- * the notification's targetPath to show it. The visible text is chosen ONLY by `pushKind` (set by each call site); the stored
- * notification title/body are never copied into the push, so a new call site that forgets `pushKind` still gets the generic text.
+ * Lock Screen text. The owner wants the notice to say what happened (who, which assignment, how much) so nobody has to open the
+ * app to find out: an icon, a short title and one line. The text is built HERE, in the RECIPIENT's language
+ * (profiles/{userId}.language), from `pushVars` that each call site passes next to `pushKind`; the stored inbox title/body (built
+ * in the ACTOR's language) are never copied. With no pushKind, or when a kind's variables are missing, the old generic text is
+ * used. The inbox, bell and email keep the full text as before.
+ *
+ * Grade scores are the one sensitive field: shown by default, but hidden for school / minor tenants (an institution record typed
+ * as a school, or an active minor-user policy) and for any person who switched «show the grade on the Lock Screen» off.
  */
 export type PushKind = "grade" | "returned" | "submission" | "clarification" | "teacher-request" | "account" | "generic";
 
-const KIND_TEXT: Record<PushKind, { ar: [string, string]; en: [string, string] }> = {
+export type PushVars = {
+  assignment?: string; name?: string; attempt?: number | string; score?: number | string; max?: number | string;
+  reason?: string; answer?: string; institution?: string; approved?: boolean; date?: string;
+};
+
+type Text = { title: string; body: string };
+type Lang = "ar" | "en";
+
+const GENERIC: Record<PushKind, { ar: [string, string]; en: [string, string] }> = {
   grade: { ar: ["تم نشر درجة جديدة", "افتح التطبيق للاطلاع على التفاصيل."], en: ["A new grade is available", "Open the app to see the details."] },
   returned: { ar: ["أُعيد تسليم للمراجعة", "افتح التطبيق لمراجعة الملاحظات."], en: ["A submission was returned", "Open the app to review the notes."] },
   submission: { ar: ["وصل تسليم جديد", "افتح التطبيق للمراجعة."], en: ["New submission received", "Open the app to review it."] },
@@ -126,19 +138,116 @@ const KIND_TEXT: Record<PushKind, { ar: [string, string]; en: [string, string] }
   generic: { ar: ["لديك إشعار جديد", "افتح التطبيق للاطلاع عليه."], en: ["You have a new notification", "Open the app to see it."] },
 };
 
-/** The visible push text for a kind. Anything but Arabic gets English (the app is bilingual on the Lock Screen). */
-export function pushTextFor(kind: PushKind | undefined, language?: string): { title: string; body: string } {
-  const row = KIND_TEXT[kind && kind in KIND_TEXT ? kind : "generic"];
-  const [title, body] = String(language || "ar").toLowerCase().startsWith("ar") ? row.ar : row.en;
-  return { title, body };
+const TITLE_MAX = 60;
+const BODY_MAX = 140;
+const URL_OR_ID = /https?:\/\/\S+|www\.\S+|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b[0-9a-f]{24,}\b/gi;
+
+/** Free text typed by a person: links and long ids removed, whitespace collapsed, cut to `max` characters. */
+export function cleanPushText(value: unknown, max: number): string {
+  const text = String(value ?? "").replace(URL_OR_ID, " ").replace(/\s+/g, " ").trim();
+  return text.length > max ? `${text.slice(0, Math.max(0, max - 1)).trimEnd()}…` : text;
+}
+
+const clip = (title: string, body: string): Text => ({ title: cleanPushText(title, TITLE_MAX), body: cleanPushText(body, BODY_MAX) });
+const has = (v: unknown) => cleanPushText(v, 200).length > 0;
+const num = (v: unknown) => (v === undefined || v === null || v === "" ? "" : String(v));
+
+/** A date (ISO or date-only) in the recipient's language; unparseable input is returned as typed. */
+export function formatPushDate(value: unknown, lang: Lang): string {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return cleanPushText(raw, 40);
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeZone: "UTC" }).format(d);
+}
+
+export const langOf = (language?: string): Lang => (String(language || "ar").toLowerCase().startsWith("ar") ? "ar" : "en");
+
+/**
+ * The visible push text. `showGrade` false hides the score (title only mentions the assignment). Anything but Arabic gets English
+ * (the app is bilingual on the Lock Screen). Missing variables fall back to the generic text of the kind.
+ */
+export function pushTextFor(kind: PushKind | undefined, language?: string, vars: PushVars = {}, opts: { showGrade?: boolean } = {}): Text {
+  const lang = langOf(language);
+  const k: PushKind = kind && kind in GENERIC ? kind : "generic";
+  const generic = (): Text => ({ title: GENERIC[k][lang][0], body: GENERIC[k][lang][1] });
+  const ar = lang === "ar";
+  switch (k) {
+    case "submission":
+      if (!has(vars.name) || !has(vars.assignment)) return generic();
+      return clip(ar ? "📄 تسليم جديد" : "📄 New submission",
+        `${cleanPushText(vars.name, 40)} · ${cleanPushText(vars.assignment, 60)}${num(vars.attempt) ? ` · ${ar ? "محاولة" : "attempt"} ${num(vars.attempt)}` : ""}`);
+    case "grade": {
+      if (!has(vars.assignment)) return generic();
+      const title = ar ? `📊 درجة ${cleanPushText(vars.assignment, 40)}` : `📊 Grade · ${cleanPushText(vars.assignment, 40)}`;
+      if (opts.showGrade === false || !num(vars.score) || !num(vars.max)) {
+        return clip(title, ar ? "نُشرت درجتك. افتح التطبيق للاطلاع عليها." : "Your grade is published. Open the app to see it.");
+      }
+      return clip(title, `${num(vars.score)}/${num(vars.max)}`);
+    }
+    case "returned": {
+      if (!has(vars.assignment)) return generic();
+      const title = ar ? `↩️ أُعيد ${cleanPushText(vars.assignment, 40)}` : `↩️ Returned · ${cleanPushText(vars.assignment, 40)}`;
+      const reason = cleanPushText(vars.reason, 100);
+      return clip(title, reason || (ar ? "راجع ملاحظات المعلم ثم أعد التسليم." : "Review the instructor's notes, then resubmit."));
+    }
+    case "clarification":
+      if (!has(vars.assignment) || !has(vars.answer)) return generic();
+      return clip(ar ? `💡 توضيح · ${cleanPushText(vars.assignment, 40)}` : `💡 Clarification · ${cleanPushText(vars.assignment, 40)}`, cleanPushText(vars.answer, 120));
+    case "teacher-request":
+      if (vars.approved === true) {
+        return clip(ar ? "✅ قُبل حساب المعلم" : "✅ Teacher account approved", cleanPushText(vars.institution, 100) || (ar ? "أصبح بإمكانك إنشاء المقررات." : "You can now create courses."));
+      }
+      if (vars.approved === false) {
+        return clip(ar ? "لم يُقبل طلب حساب المعلم" : "Teacher account not approved", has(vars.reason) ? `${ar ? "السبب" : "Reason"}: ${cleanPushText(vars.reason, 100)}` : GENERIC[k][lang][1]);
+      }
+      return generic();
+    case "account": {
+      const date = formatPushDate(vars.date, lang);
+      if (!date) return generic();
+      return clip(ar ? "🗑 سُجّل طلب الحذف" : "🗑 Deletion request recorded", ar ? `التراجع حتى ${date}` : `You can undo until ${date}`);
+    }
+    default:
+      return generic();
+  }
+}
+
+const SCHOOL_TYPES = new Set(["school", "k12", "k-12", "primary", "secondary", "high_school", "highschool", "kindergarten", "مدرسة"]);
+
+/**
+ * Whether a score may show on this person's Lock Screen. Default yes. No when the person turned it off
+ * (notificationPreferences.showGradeOnLock === false), the institution is a school or marks itself hide-grade, or the tenant has an
+ * active minor-user policy. A read that fails hides it (safe side).
+ */
+export async function gradeVisibleOnLock(tenantId: string, userId: string): Promise<boolean> {
+  try {
+    const pref = await store().collection(PREFERENCES).doc(`${tenantId}__${userId}`).get();
+    if (pref.exists && pref.data()?.showGradeOnLock === false) return false;
+    const institutions = await store().collection("platform_institutions").where("tenantId", "==", tenantId).limit(20).get();
+    for (const doc of institutions.docs) {
+      const row = doc.data() || {};
+      if (row.deletedAt) continue;
+      const data = row.data || {};
+      const kind = String(data.type || data.kind || data.institutionType || "").toLowerCase();
+      if (SCHOOL_TYPES.has(kind) || data.hideGradeOnLock === true) return false;
+    }
+    const minors = await store().collection("platform_minorUserPolicies").where("tenantId", "==", tenantId).limit(20).get();
+    for (const doc of minors.docs) {
+      const row = doc.data() || {};
+      if (!row.deletedAt && row.status === "active") return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** يُستدعى بعد حفظ كل إشعار شخصي. يُطلق ولا يُنتظر. */
-export function pushForNotification(item: { tenantId: string; userId: string; title?: string; body?: string; targetPath?: string; groupKey?: string; type?: string; id: string; pushKind?: PushKind }) {
+export function pushForNotification(item: { tenantId: string; userId: string; title?: string; body?: string; targetPath?: string; groupKey?: string; type?: string; id: string; pushKind?: PushKind; pushVars?: PushVars }) {
   if (!item.userId || !item.tenantId || !sender.configured()) return;
   if (!storeOverride && DemoSandbox.currentFirestore()) return;
   const url = item.targetPath && item.targetPath.startsWith("/") && !item.targetPath.startsWith("//") ? item.targetPath : "/app/notifications";
-  /* tag/url come from the ORIGINAL item (unchanged); only the visible title/body are replaced. */
+  /* tag/url come from the ORIGINAL item (unchanged); only the visible title/body are built from pushKind + pushVars. */
   const tag = (item.groupKey || item.type || "notice").slice(0, 64);
   void (async () => {
     let language = "ar";
@@ -146,7 +255,8 @@ export function pushForNotification(item: { tenantId: string; userId: string; ti
       const profile = await store().collection("profiles").doc(item.userId).get();
       if (profile.exists && typeof profile.data()?.language === "string") language = profile.data().language;
     } catch { /* the Arabic text is the safe default */ }
-    const text = pushTextFor(item.pushKind, language);
+    const showGrade = item.pushKind === "grade" ? await gradeVisibleOnLock(item.tenantId, item.userId) : true;
+    const text = pushTextFor(item.pushKind, language, item.pushVars || {}, { showGrade });
     await pushToUser(item.tenantId, item.userId, {
       title: text.title,
       body: text.body,

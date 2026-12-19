@@ -33,6 +33,7 @@ export async function publishClarification(
   const { thread: next, broadcast } = answerClarification(thread, input);
   await firestoreStore.saveClarificationThread(next);
   const projects = await firestoreStore.listAssignmentProjects(tenantId, thread.assignmentId);
+  const assignmentTitle = (await firestoreStore.getAssignmentById(thread.assignmentId, tenantId).catch(() => null))?.title || "";
   let patched = 0;
   for (const project of projects) {
     if (!next.dnaPatch) break;
@@ -55,6 +56,7 @@ export async function publishClarification(
       title: thread.question.slice(0, 140),
       body: next.answer || "",
       pushKind: "clarification",
+      pushVars: { assignment: assignmentTitle, answer: next.answer || "" },
       targetPath: `/app/project/${encodeURIComponent(project.id)}`,
       groupKey: `clarification:${thread.id}`,
       requiresAction: false,

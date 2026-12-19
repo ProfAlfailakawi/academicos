@@ -3,7 +3,7 @@ import { getAppFirestore } from './firebase-services';
 import type { NotificationPreferences, NotificationRecord, UserRole } from '../types';
 import { platformStore } from './platform-store';
 import { DemoSandbox } from './demoSandbox';
-import { pushForNotification, type PushKind } from './native-push';
+import { pushForNotification, type PushKind, type PushVars } from './native-push';
 
 const COLLECTION='notifications';
 const PREFERENCES='notificationPreferences';
@@ -13,13 +13,13 @@ const db=():any=>DemoSandbox.currentFirestore()||getAppFirestore();
 
 type CreateNotice=Omit<NotificationRecord,'id'|'createdAt'|'delivery'>;
 
-// pushKind picks the generic Lock Screen text only; it is not stored and the title/body never reach the push (see native-push.ts).
-export async function createNotification(inputWithKind:CreateNotice&{pushKind?:PushKind}){
-  const {pushKind,...input}=inputWithKind;
+// pushKind + pushVars build the Lock Screen text in the recipient's language; neither is stored and the stored title/body never reach the push (see native-push.ts).
+export async function createNotification(inputWithKind:CreateNotice&{pushKind?:PushKind;pushVars?:PushVars}){
+  const {pushKind,pushVars,...input}=inputWithKind;
   const item:NotificationRecord={...input,id:randomUUID(),createdAt:now(),delivery:Object.fromEntries(input.channels.map(c=>[c,c==='in_app'?'sent':'pending']))};
   await db().collection(COLLECTION).doc(item.id).set(item);
   // كل إشعارٍ شخصي يصل كذلك إلى تطبيق صاحبه على iOS (إن فعّل التنبيهات). لا يُنتظر.
-  pushForNotification({...item,pushKind});
+  pushForNotification({...item,pushKind,pushVars});
   return item;
 }
 

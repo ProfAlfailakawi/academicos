@@ -165,9 +165,9 @@ choices per phone: the settings call names the phone's APNs token (`apns`), the 
 (only for the record's signed-in owner and tenant; an unknown token creates nothing), and `pushToUser` sends the banner with no
 `sound` inside the person's quiet hours or with alerts off. Delivery is unchanged (the banner still arrives), a phone with no
 choice rings as before, and the «التنبيهات» switch in Account stays the separate «do notifications arrive at all» switch.
-The ordinary grade-release push still says the assignment title and the score on a Lock Screen: this PR does not touch its text
-(sanitizing regular notifications is a separate later task, §8 answer 4). The new cards do not duplicate it: neither card shows a
-title or a grade, and no «result» card was built.
+The ordinary grade-release push is a separate path (`src/server/native-push.ts`): since 2026-12-19 it says the assignment and, unless the
+tenant is a school / has a minor policy or the person turned it off, the score (see README «Notification text»). The new cards do not
+duplicate it: neither card shows a title or a grade, and no «result» card was built.
 
 ### Every string on the Lock Screen (Arabic | English)
 Card title (one of):
@@ -188,10 +188,10 @@ at the start of an instructor's card «موعد تسليم طلابك» / «تا
 the one alert «موعد التسليم قريب» / «بقيت ساعة واحدة» | "Submission due soon" / "One hour left" (with sound only outside quiet hours and when alerts are on).
 Stop question: «أخفيت بطاقة «موعد التسليم» أكثر من مرة. هل نوقفها؟» | "You have hidden the deadline card a few times. Turn it off?" (and the same for «موعد تسليم طلابك» | "the students' deadline card"), with «أوقفها» / «أبقِها» | "Turn off" / "Keep it".
 Control screen: «بطاقات شاشة القفل» | "Lock Screen cards"; «موعد التسليم» | "Submission deadline" — «تظهر قبل موعد تسليمك بسبع ساعات وتنتهي عند التسليم.» | "Appears seven hours before your deadline and goes when you hand in."; «موعد تسليم طلابك» | "Your students' deadline" — «في ساعاتها الأخيرة: كم سلّم من طلابك. بلا أسماء ولا درجات.» | "In its last hours: how many of your students have submitted. No names, no grades."; «تنبيه قبل الموعد بساعة» | "Alert one hour before" with its footer; the kit's quiet-hours rows and strings.
-Never on a Lock Screen: a project or assignment title, a course, a name, a grade, a score, a message, an amount.
+Never on a Live Activity card: a project or assignment title, a course, a name, a grade, a score, a message, an amount. (The ordinary push is separate and does carry them, README «Notification text».)
 
 ### Not built, and why
-- The student's «result released» card: the ordinary grade-release push already says the title and the score. A card would either repeat that or hide it; sanitizing regular notifications is a separate later task (§8 answer 4). That push is unchanged by this PR.
+- The student's «result released» card: the ordinary grade-release push says the assignment and the score (when allowed, see README «Notification text»); a card would only repeat it.
 - Instructor «grading queue» and student «feedback arrived» cards: they would need names or grades, or a new read per instructor; deferred.
 - Payment-adjacent cards: none. AcademicOS has no payment on a Lock Screen card, no money amount, no pricing (prices stay in dollars and off the card).
 - Professor and student cards for Jadwal (§8 answer 1). Admin kitchen / accountant roles: skipped (§8 answer 5).

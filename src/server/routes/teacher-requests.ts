@@ -118,6 +118,7 @@ export function registerTeacherRequestRoutes(app: Express, deps: RouteDeps & Ext
             title,
             body,
             pushKind: "teacher-request",
+            pushVars: { approved, institution: request.institution, reason: request.reason },
             targetPath: "/app/settings",
             channels: ["in_app"],
           });

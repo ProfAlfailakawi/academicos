@@ -5,7 +5,7 @@ import { EventEmitter } from "node:events";
 import { createDemoFirestore } from "../src/server/demoFirestore";
 import { createApnsSender, apnsPayload } from "../src/server/apns-push";
 import {
-  deviceId, devicesFor, pushForNotification, pushToUser, removeDevice, saveDevice, setNativePushTestHooks,
+  deviceId, devicesFor, pushForNotification, pushTextFor, pushToUser, removeDevice, saveDevice, setNativePushTestHooks,
 } from "../src/server/native-push";
 
 /*
@@ -166,14 +166,13 @@ test("registering the same token again keeps the phone's Lock Screen choices; an
   setNativePushTestHooks({ store: null, sender: null });
 });
 
-/* ── Notification privacy ─────────────────────────────────────────────────── */
-const SENSITIVE = ["سارة المطيري", "Sara Almutairi", "مقال الأدب الحديث", "Modern Lit Essay", "97/100", "88.5", "0551234567", "sara@example.com", "لماذا اخترنا هذه المنهجية؟", "تعليق المعلم السري", "KWD 25", "CONFIDENTIAL-REASON"];
-
-async function pushOf(item: Record<string, unknown>, profile?: Record<string, unknown>) {
+/* ── Lock Screen detail text ──────────────────────────────────────────────── */
+async function pushOf(item: Record<string, unknown>, opts: { profile?: Record<string, unknown>; seed?: (store: any) => Promise<void> } = {}) {
   const store = createDemoFirestore();
   const fake = fakeApns();
   setNativePushTestHooks({ store, sender: createApnsSender({ env: () => apnsEnv, connect: fake.connect as never }) });
-  if (profile) await store.collection("profiles").doc("student").set(profile);
+  if (opts.profile) await store.collection("profiles").doc("student").set(opts.profile);
+  if (opts.seed) await opts.seed(store);
   await saveDevice(TENANT, "student", TOKEN_A);
   pushForNotification({ id: "n", tenantId: TENANT, userId: "student", ...item } as never);
   await settle();
@@ -181,69 +180,94 @@ async function pushOf(item: Record<string, unknown>, profile?: Record<string, un
   return { payload: JSON.parse(fake.sent[0].body), headers: fake.sent[0].headers, raw: fake.sent[0].body };
 }
 
-test("privacy: every push kind carries no name, title, score, phone, email, free text or amount; route, tag and thread are unchanged", async () => {
-  const kinds = ["grade", "returned", "submission", "clarification", "teacher-request", "account", "generic", undefined] as const;
-  for (const kind of kinds) {
-    for (const language of ["ar", "en", "tr"]) {
-      const { payload, raw, headers } = await pushOf({
-        pushKind: kind, type: "assignment", groupKey: "clarification:thread-9", targetPath: "/app/project/p-77",
-        title: `تم نشر درجة ${SENSITIVE[2]} — ${SENSITIVE[0]} ${SENSITIVE[4]}`,
-        body: SENSITIVE.join(" | "),
-      }, { language });
-      for (const secret of SENSITIVE) assert.ok(!raw.includes(secret), `${kind}/${language} leaked ${secret}`);
-      assert.ok(!/\d{2,}/.test(`${payload.aps.alert.title} ${payload.aps.alert.body}`), "no digits or counts of anything personal");
-      assert.equal(payload.url, "/app/project/p-77", "route unchanged");
-      assert.equal(payload.aps.category, "ACADEMIC_NOTICE");
-      assert.equal(payload.aps["thread-id"], "clarification:thread-9");
-      assert.equal(headers["apns-collapse-id"], "clarification:thread-9", "tag/collapse id still computed from the original groupKey");
-      assert.ok(payload.aps.alert.title.length > 0 && payload.aps.alert.body.length > 0);
-    }
-  }
+test("detail: submission, grade, returned, clarification, decisions and deletion show who, which assignment and how much", () => {
+  assert.deepEqual(pushTextFor("submission", "ar", { name: "سارة", assignment: "مقال الأدب", attempt: 2 }), { title: "📄 تسليم جديد", body: "سارة · مقال الأدب · محاولة 2" });
+  assert.deepEqual(pushTextFor("grade", "ar", { assignment: "مقال الأدب", score: 88, max: 100 }), { title: "📊 درجة مقال الأدب", body: "88/100" });
+  assert.deepEqual(pushTextFor("grade", "en", { assignment: "Essay", score: 88, max: 100 }), { title: "📊 Grade · Essay", body: "88/100" });
+  assert.deepEqual(pushTextFor("returned", "ar", { assignment: "مقال", reason: "أضف مراجع" }), { title: "↩️ أُعيد مقال", body: "أضف مراجع" });
+  assert.deepEqual(pushTextFor("clarification", "ar", { assignment: "مقال", answer: "التسليم PDF فقط" }), { title: "💡 توضيح · مقال", body: "التسليم PDF فقط" });
+  assert.deepEqual(pushTextFor("teacher-request", "ar", { approved: true, institution: "جامعة الكويت" }), { title: "✅ قُبل حساب المعلم", body: "جامعة الكويت" });
+  assert.deepEqual(pushTextFor("teacher-request", "ar", { approved: false, reason: "بيانات ناقصة" }), { title: "لم يُقبل طلب حساب المعلم", body: "السبب: بيانات ناقصة" });
+  const del = pushTextFor("account", "en", { date: "2026-12-30T10:00:00.000Z" });
+  assert.equal(del.title, "🗑 Deletion request recorded");
+  assert.match(del.body, /Dec 30, 2026/);
+  assert.match(pushTextFor("account", "ar", { date: "2026-12-30T10:00:00.000Z" }).body, /^التراجع حتى .*2026/);
 });
 
-test("privacy: Arabic and English text per kind, and an old app still gets a normal alert title and body", async () => {
-  const ar = await pushOf({ pushKind: "grade", title: "x", body: "y" });
-  assert.deepEqual(ar.payload.aps.alert, { title: "تم نشر درجة جديدة", body: "افتح التطبيق للاطلاع على التفاصيل." });
-  const en = await pushOf({ pushKind: "submission", title: "x", body: "y" }, { language: "en" });
-  assert.deepEqual(en.payload.aps.alert, { title: "New submission received", body: "Open the app to review it." });
-  assert.equal((await pushOf({ pushKind: "returned" })).payload.aps.alert.title, "أُعيد تسليم للمراجعة");
-  assert.equal((await pushOf({ pushKind: "clarification" })).payload.aps.alert.title, "وصل توضيح جديد على أحد مشاريعك");
-  assert.equal((await pushOf({ pushKind: "teacher-request" })).payload.aps.alert.title, "وصل قرار بشأن طلبك");
-  assert.equal((await pushOf({ pushKind: "account" })).payload.aps.alert.title, "تم تسجيل طلبك");
-  assert.deepEqual(Object.keys(ar.payload.aps.alert).sort(), ["body", "title"], "the alert shape old apps read is unchanged");
-  assert.equal(ar.payload.aps["thread-id"], "notice", "thread-id is the unchanged tag");
+test("detail: missing variables fall back to the old generic text; free text is cleaned and cut", () => {
+  assert.deepEqual(pushTextFor("submission", "ar", {}), { title: "وصل تسليم جديد", body: "افتح التطبيق للمراجعة." });
+  assert.deepEqual(pushTextFor(undefined, "en"), { title: "You have a new notification", body: "Open the app to see it." });
+  assert.equal(pushTextFor("account", "ar", { date: "" }).title, "تم تسجيل طلبك");
+  const long = pushTextFor("returned", "ar", { assignment: "ت".repeat(200), reason: `انظر https://evil.example/x?id=1 ${"س".repeat(400)}` });
+  assert.ok(long.title.length <= 60 && long.body.length <= 140, "title <= 60, body <= 140");
+  assert.ok(!long.body.includes("https"), "links are stripped from free text");
+});
+
+test("detail: grade score hidden by the person's switch, a school institution, a minor policy; shown by default", async () => {
+  const vars = { assignment: "مقال", score: 91, max: 100 };
+  const shown = await pushOf({ pushKind: "grade", pushVars: vars, title: "x", body: "y" });
+  assert.deepEqual(shown.payload.aps.alert, { title: "📊 درجة مقال", body: "91/100" });
+  const byUser = await pushOf({ pushKind: "grade", pushVars: vars }, { seed: async (s) => { await s.collection("notificationPreferences").doc(`${TENANT}__student`).set({ push: true, showGradeOnLock: false }); } });
+  assert.ok(!byUser.raw.includes("91"), "user switched the score off");
+  assert.equal(byUser.payload.aps.alert.title, "📊 درجة مقال");
+  const school = await pushOf({ pushKind: "grade", pushVars: vars }, { seed: async (s) => { await s.collection("platform_institutions").doc("i1").set({ tenantId: TENANT, data: { type: "school" } }); } });
+  assert.ok(!school.raw.includes("91"), "school institution hides the score");
+  const minors = await pushOf({ pushKind: "grade", pushVars: vars }, { seed: async (s) => { await s.collection("platform_minorUserPolicies").doc("m1").set({ tenantId: TENANT, status: "active" }); } });
+  assert.ok(!minors.raw.includes("91"), "active minor policy hides the score");
+  const draftPolicy = await pushOf({ pushKind: "grade", pushVars: vars }, { seed: async (s) => { await s.collection("platform_minorUserPolicies").doc("m1").set({ tenantId: TENANT, status: "draft" }); } });
+  assert.ok(draftPolicy.raw.includes("91/100"), "a draft policy does not hide it");
+  const otherTenant = await pushOf({ pushKind: "grade", pushVars: vars }, { seed: async (s) => { await s.collection("platform_institutions").doc("i2").set({ tenantId: "other", data: { type: "school" } }); } });
+  assert.ok(otherTenant.raw.includes("91/100"), "another tenant's institution does not matter");
+});
+
+test("detail: the text follows the recipient's language, route/tag/thread/category are unchanged", async () => {
+  const item = { pushKind: "submission", pushVars: { name: "Sara", assignment: "Essay", attempt: 1 }, type: "assignment", groupKey: "g-9", targetPath: "/app/project/p-77", title: "تسليم جديد: مقال", body: "سارة سلّم" };
+  const ar = await pushOf(item);
+  assert.deepEqual(ar.payload.aps.alert, { title: "📄 تسليم جديد", body: "Sara · Essay · محاولة 1" });
+  const en = await pushOf(item, { profile: { language: "en" } });
+  assert.deepEqual(en.payload.aps.alert, { title: "📄 New submission", body: "Sara · Essay · attempt 1" }, "built in the recipient's language, not the actor's");
+  for (const r of [ar, en]) {
+    assert.equal(r.payload.url, "/app/project/p-77");
+    assert.equal(r.payload.aps.category, "ACADEMIC_NOTICE");
+    assert.equal(r.payload.aps["thread-id"], "g-9");
+    assert.equal(r.headers["apns-collapse-id"], "g-9");
+    assert.deepEqual(Object.keys(r.payload.aps.alert).sort(), ["body", "title"]);
+  }
+  const stored = await pushOf({ pushKind: "grade", title: "STORED-TITLE-SECRET", body: "STORED-BODY-SECRET" });
+  assert.ok(!stored.raw.includes("SECRET"), "the stored inbox title/body never reach the push; without vars the generic text is used");
+  assert.equal(stored.payload.aps.alert.title, "تم نشر درجة جديدة");
   setNativePushTestHooks({ store: null, sender: null });
 });
 
-test("privacy: createNotification keeps the full text in the inbox record, strips pushKind, and pushes only the generic text", async () => {
+test("detail: createNotification keeps the full inbox text, stores neither pushKind nor pushVars, and pushes the detail text", async () => {
   const { createNotification } = await import("../src/server/notifications");
   const { DemoSandbox } = await import("../src/server/demoSandbox");
   const fake = fakeApns();
   setNativePushTestHooks({ store: createDemoFirestore(), sender: createApnsSender({ env: () => apnsEnv, connect: fake.connect as never }) });
   await saveDevice(TENANT, "student", TOKEN_A);
   const token = DemoSandbox.create(60_000);
-  let saved: any = null;
   let stored: any = null;
-  const done = new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     DemoSandbox.run(token, 60_000, () => {
       void (async () => {
-        saved = await createNotification({
+        const saved = await createNotification({
           tenantId: TENANT, userId: "student", type: "assignment", priority: "important", channels: ["in_app"], groupKey: "g1",
-          title: `تم نشر درجة ${SENSITIVE[2]}`, body: `درجتك ${SENSITIVE[4]}`, targetPath: "/app/project/p1", pushKind: "grade",
+          title: "تم نشر درجة مقال", body: "درجتك 97/100. افتح الإيصال والتغذية الراجعة.", targetPath: "/app/project/p1",
+          pushKind: "grade", pushVars: { assignment: "مقال", score: 97, max: 100 },
         });
         stored = (await DemoSandbox.currentFirestore().collection("notifications").doc(saved.id).get()).data();
       })().then(resolve, reject);
     });
   });
-  await done;
   await settle();
-  assert.ok(stored.title.includes(SENSITIVE[2]) && stored.body.includes(SENSITIVE[4]), "inbox keeps the full text");
-  assert.equal("pushKind" in stored, false, "pushKind is not stored");
+  assert.equal(stored.title, "تم نشر درجة مقال");
+  assert.ok(stored.body.includes("97/100"), "inbox keeps the full text");
+  assert.equal("pushKind" in stored, false);
+  assert.equal("pushVars" in stored, false);
   assert.equal(fake.sent.length, 1);
   const body = JSON.parse(fake.sent[0].body);
-  assert.equal(body.aps.alert.title, "تم نشر درجة جديدة");
+  assert.deepEqual(body.aps.alert, { title: "📊 درجة مقال", body: "97/100" });
   assert.equal(body.aps["thread-id"], "g1");
   assert.equal(body.url, "/app/project/p1");
-  assert.ok(!fake.sent[0].body.includes(SENSITIVE[2]) && !fake.sent[0].body.includes(SENSITIVE[4]));
   setNativePushTestHooks({ store: null, sender: null });
 });

@@ -38,6 +38,10 @@ const PROFESSOR = { userId: "demo_user_instructor", name: "د. سارة الخا
 const TA = { userId: "demo_user_ta", name: "م. عبدالعزيز الشايع" };
 const ADMIN = { userId: "demo_user_admin", name: "د. محمد البدر" };
 const SUPPORT = { userId: "demo_user_support", name: "أ. هند المطيري" };
+const ACC = { userId: "demo_user_accreditation", name: "د. ليلى العنزي" };
+const NAT = { userId: "demo_user_national", name: "أ. فهد الرشيدي" };
+const FIN = { userId: "demo_user_finance", name: "أ. منى الصباح" };
+const EMP = { userId: "demo_user_employer", name: "شركة المسار للتقنية" };
 const emailOf = (userId: string) => `${userId}@demo.academicos.test`;
 
 /* ------------------------------------------------------------------ */
@@ -510,7 +514,7 @@ export function seedDemoDepth(store: DemoFirestore, ctx: DemoDepthContext): void
       );
   });
   ["demo_project_staff_2", "demo_project_staff_4"].forEach((pid) =>
-    [ADMIN, SUPPORT].forEach((who) =>
+    [ADMIN, SUPPORT, ACC, NAT, FIN, EMP].forEach((who) =>
       push("projectMembers", `${pid}__${who.userId}`, {
         projectId: pid, tenantId, userId: who.userId, email: emailOf(who.userId), displayName: who.name,
         role: "reviewer", status: "active", invitedBy: PROFESSOR.userId, createdAt: ago(30), updatedAt: ago(2),
@@ -534,6 +538,10 @@ export function seedDemoDepth(store: DemoFirestore, ctx: DemoDepthContext): void
     ["demo_project_8_1", TA, "reviewer", students[7]],
     ["demo_project_staff_1", ADMIN, "reviewer", PROFESSOR],
     ["demo_project_staff_3", SUPPORT, "reviewer", PROFESSOR],
+    ["demo_project_staff_1", ACC, "reviewer", PROFESSOR],
+    ["demo_project_staff_3", NAT, "reviewer", PROFESSOR],
+    ["demo_project_staff_1", FIN, "reviewer", PROFESSOR],
+    ["demo_project_staff_3", EMP, "reviewer", PROFESSOR],
   ];
   invites.forEach(([pid, who, role, by], k) => {
     if (!project(pid)) return;
@@ -578,6 +586,26 @@ export function seedDemoDepth(store: DemoFirestore, ctx: DemoDepthContext): void
       ["system", "normal", "اكتمل تصدير سجل التذاكر", "ملف التذاكر الأسبوعي جاهز للتنزيل.", "/app/jobs", false],
       ["team", "normal", "دعوة لمراجعة مشروع", "د. سارة الخالد دعتك مراجعةً لمشروعها.", "/app/invitations", true],
     ],
+    [ACC.userId]: [
+      ["audit", "important", "تقرير ربط المخرجات جاهز", "كل التكليفات المنشورة مرتبطة بمخرجات تعلّم.", "/app/control", true],
+      ["system", "normal", "مراجعة المقررات الفصلية", "6 مقررات بانتظار مراجعة الاعتماد.", "/app/curriculum-twin", false],
+      ["system", "normal", "اكتمل تصدير الأدلة", "ملف الأدلة جاهز للتنزيل.", "/app/jobs", false],
+    ],
+    [NAT.userId]: [
+      ["system", "important", "ملخص وطني جديد", "تحديث شهري لمؤشرات الجامعات المشاركة.", "/app/platform", true],
+      ["security", "normal", "حوادث مفتوحة", "3 حوادث بانتظار المراجعة.", "/app/control", false],
+      ["system", "normal", "اكتمل تصدير المؤشرات", "ملف المؤشرات جاهز.", "/app/jobs", false],
+    ],
+    [FIN.userId]: [
+      ["subscription", "important", "استخدام المقاعد 84٪", "1,008 من 1,200 مقعد مستخدم هذا الفصل.", "/app/platform", true],
+      ["subscription", "normal", "ملخص التكلفة الشهري", "تكلفة الذكاء الاصطناعي ضمن الحد المتوقع.", "/app/platform", false],
+      ["system", "normal", "اكتمل تصدير الفواتير", "ملف الفواتير جاهز.", "/app/jobs", false],
+    ],
+    [EMP.userId]: [
+      ["system", "important", "تحدٍّ جديد من المسار", "عُرض تحدٍّ على مشاريع الخريجين المشاركين.", "/app/search", true],
+      ["system", "normal", "موافقات الطلبة", "لا تظهر بيانات الطلبة إلا بموافقتهم الصريحة.", "/app/support", false],
+      ["system", "normal", "اكتمل تصدير القائمة", "قائمة التحديات جاهزة.", "/app/jobs", false],
+    ],
   };
   Object.entries(notices).forEach(([userId, items]) =>
     items.forEach(([type, priority, title, body, targetPath, requiresAction], k) =>
@@ -598,7 +626,7 @@ export function seedDemoDepth(store: DemoFirestore, ctx: DemoDepthContext): void
     ["roster_sync", "مزامنة القوائم", "failed", 40],
     ["viva_report", "تقرير جلسة الشفهي", "queued", 0],
   ];
-  [student1, PROFESSOR, TA, ADMIN, SUPPORT].forEach((who, w) =>
+  [student1, PROFESSOR, TA, ADMIN, SUPPORT, ACC, NAT, FIN, EMP].forEach((who, w) =>
     jobKinds.slice(w % 2, (w % 2) + 3).forEach(([type, label, state, progress], k) =>
       push("jobs", `demo_job_${who.userId}_${k + 1}`, {
         tenantId, userId: who.userId, type, state, progress,
@@ -623,6 +651,10 @@ export function seedDemoDepth(store: DemoFirestore, ctx: DemoDepthContext): void
     [TA, "account", "normal", "صلاحية التصحيح في DS240", "لا أرى تسليمات الشعبة الثانية ضمن قائمتي.", "open"],
     [ADMIN, "billing", "important", "فاتورة وحدة الشفهي", "نحتاج نسخة ضريبية من فاتورة سبتمبر باسم الجامعة.", "open"],
     [SUPPORT, "account", "normal", "تفعيل التحقق الثنائي لحساب الدعم", "أحتاج تفعيل التحقق الثنائي قبل مراجعة التذاكر الحساسة.", "open"],
+    [ACC, "academic", "normal", "استفسار عن تقرير الاعتماد", "أحتاج ربط مخرجات مقرر إضافي بتقرير الاعتماد.", "open"],
+    [NAT, "technical", "normal", "تصدير المؤشرات الوطنية", "أرغب بتصدير المؤشرات بصيغة CSV.", "open"],
+    [FIN, "billing", "normal", "مطابقة الفواتير الشهرية", "أحتاج ملخصاً شهرياً مطابقاً لكشف المزود.", "open"],
+    [EMP, "other", "normal", "عرض تحدٍّ جديد", "كيف أضيف تحدياً جديداً للخريجين؟", "open"],
     [ADMIN, "security", "critical", "مراجعة صلاحيات الأدمن", "طلب مراجعة دورية لصلاحيات 6 حسابات إدارية.", "in_progress"],
   ].forEach(([who, category, priority, subject, message, status], k) => {
     const person = who as typeof student1;

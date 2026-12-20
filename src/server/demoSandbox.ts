@@ -57,7 +57,7 @@ export const DEMO_INSTRUCTOR_ID = "demo_user_instructor";
  */
 export interface DemoActorProfile {
   userId: string;
-  role: "professor" | "teaching_assistant" | "university_admin" | "support_agent" | "student";
+  role: "professor" | "teaching_assistant" | "university_admin" | "support_agent" | "student" | "accreditation_officer" | "national_admin" | "finance_admin" | "employer";
   displayName: string;
   email: string;
 }
@@ -88,6 +88,10 @@ export const DEMO_ACTORS: Record<string, DemoActorProfile> = {
     displayName: "أ. هند المطيري (بيئة تجريبية)",
     email: "demo_user_support@demo.academicos.test",
   },
+  accreditation_officer: { userId: "demo_user_accreditation", role: "accreditation_officer", displayName: "د. ليلى العنزي (بيئة تجريبية)", email: "demo_user_accreditation@demo.academicos.test" },
+  national_admin: { userId: "demo_user_national", role: "national_admin", displayName: "أ. فهد الرشيدي (بيئة تجريبية)", email: "demo_user_national@demo.academicos.test" },
+  finance_admin: { userId: "demo_user_finance", role: "finance_admin", displayName: "أ. منى الصباح (بيئة تجريبية)", email: "demo_user_finance@demo.academicos.test" },
+  employer: { userId: "demo_user_employer", role: "employer", displayName: "شركة المسار للتقنية (بيئة تجريبية)", email: "demo_user_employer@demo.academicos.test" },
   student: {
     // أول طالبٍ في البذرة: مسجَّل في المقررات ولديه تسليمات وأدلّة تعلّم،
     // فشاشته تفتح على عملٍ قائم لا على قائمةٍ فارغة.
@@ -142,6 +146,10 @@ const STAFF = [
   ["demo_user_ta", "م. عبدالعزيز الشايع", "teaching_assistant"],
   ["demo_user_admin", "د. محمد البدر", "university_admin"],
   ["demo_user_support", "أ. هند المطيري", "support_agent"],
+  ["demo_user_accreditation", "د. ليلى العنزي", "accreditation_officer"],
+  ["demo_user_national", "أ. فهد الرشيدي", "national_admin"],
+  ["demo_user_finance", "أ. منى الصباح", "finance_admin"],
+  ["demo_user_employer", "شركة المسار للتقنية", "employer"],
 ] as const;
 
 const COURSES: ReadonlyArray<readonly [string, string, string, string[]]> = [

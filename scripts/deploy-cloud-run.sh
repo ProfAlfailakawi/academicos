@@ -45,6 +45,14 @@ if [[ -n "${APPCHECK_SITE_KEY:-}" ]]; then
 else
   echo "App Check: left as-is (no APPCHECK_SITE_KEY provided; enforcement would reject every request)."
 fi
+# 'unsafe-eval' في CSP لا يلزم إلا لـ reCAPTCHA (App Check / MFA الهاتفي). بدون مفتاح App Check يُحذف
+# افتراضياً؛ مرّر ALLOW_UNSAFE_EVAL=true لإعادته إن احتاج مسؤولٌ إلى MFA بالهاتف.
+if [[ -n "${APPCHECK_SITE_KEY:-}" || "${ALLOW_UNSAFE_EVAL:-}" == "true" ]]; then
+  SECURITY_ENV_VARS="${SECURITY_ENV_VARS},CSP_ALLOW_UNSAFE_EVAL=true"
+else
+  SECURITY_ENV_VARS="${SECURITY_ENV_VARS},CSP_ALLOW_UNSAFE_EVAL=false"
+  echo "CSP: unsafe-eval removed."
+fi
 if [[ "${REQUIRE_ADMIN_MFA:-}" == "true" ]]; then
   SECURITY_ENV_VARS="${SECURITY_ENV_VARS},REQUIRE_ADMIN_MFA=true"
   echo "Admin MFA: required."

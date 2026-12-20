@@ -66,16 +66,6 @@ export function PublicHome() {
                 <div className="hero-doc__title">{t("landing.flowBuild")} · {t("landing.flowCheck")}</div>
                 {[92, 100, 80, 88, 100, 60, 94, 70, 100, 85, 75, 90, 100, 55].map((w, i) => <div key={i} className={`hero-doc__line${i === 2 || i === 7 ? " is-flagged" : ""}${i === 6 || i === 11 ? " is-gap" : ""}`} style={{ width: `${w}%` }} />)}
               </div>
-              <div className="hero-xray" aria-hidden="true">
-                <div className="hero-xray__head"><span>{t("ui.projectXray")} <span className="example-chip">{t("ui.exampleChip")}</span></span><span className="hero-xray__ready">{t("landing.readyLabel")} 86%</span></div>
-                <div className="hero-xray__rings">
-                  <HeroRing value={91} label={t("landing.structure")} color="#3d4f9c" />
-                  <HeroRing value={78} label={t("landing.sources")} color="#d2553f" />
-                  <HeroRing value={88} label={t("landing.coherence")} color="#2f8a5f" />
-                </div>
-                <div className="hero-xray__finding is-ok"><Check size={14} /> {t("landing.findingGood")}</div>
-                <div className="hero-xray__finding is-fix"><FileSearch size={14} /> {t("landing.findingWarn")}</div>
-              </div>
               <div className="hero-viva" aria-hidden="true">
                 <HeroRing value={7} max={12} display="12" color="#1e2a5a" size={78} />
                 <div><strong>{t("landing.flowDefend")} <span className="example-chip">{t("ui.exampleChip")}</span></strong><span>{t("landing.flowDefendText")}</span></div>

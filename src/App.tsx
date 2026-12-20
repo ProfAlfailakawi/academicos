@@ -85,6 +85,9 @@ const SecurityReport = lazy(() =>
 const MissionControl = lazy(() =>
   import("./pages/MissionControl").then((m) => ({ default: m.MissionControl })),
 );
+const TaHome = lazy(() =>
+  import("./pages/TaHome").then((m) => ({ default: m.TaHome })),
+);
 const RoleHome = lazy(() =>
   import("./pages/RoleHome").then((m) => ({ default: m.RoleHome })),
 );
@@ -236,6 +239,7 @@ function HomeRoute() {
     return <MissionControl />;
   if (user && ["professor", "course_coordinator"].includes(user.role))
     return <ProfessorOS />;
+  if (user && user.role === "teaching_assistant") return <TaHome />;
   return <RoleHome />;
 }
 

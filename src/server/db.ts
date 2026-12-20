@@ -1093,6 +1093,21 @@ export const firestoreStore = {
       .map((d) => d.data() as CourseEnrollmentRecord)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   },
+  /** مقررات يشارك فيها المستخدم (مساعد تدريس): فلترا مساواة فقط فلا حاجة لفهرس مركّب. */
+  async listEnrollmentsForUser(
+    tenantId: string,
+    userId: string,
+  ): Promise<CourseEnrollmentRecord[]> {
+    const snap = await db()
+      .collection(COLLECTIONS.enrollments)
+      .where("tenantId", "==", tenantId)
+      .where("userId", "==", userId)
+      .limit(200)
+      .get();
+    return snap.docs
+      .map((d) => d.data() as CourseEnrollmentRecord)
+      .filter((e) => e.status === "active");
+  },
   async getCourseEnrollment(
     courseId: string,
     userId: string,

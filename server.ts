@@ -624,8 +624,23 @@ const DEMO_BLOCKED_WRITE_PREFIXES = [
   "/api/notification-preferences", "/api/notifications/", "/api/push/", "/api/lti/",
 ];
 const DEMO_AI_PATTERN = /\/(assist|copilot|writer|viva|red-team|xray|improve-style|style-integrity|explain|solve|intake|semantic|translate)(\/|$|\?)/;
-const DEMO_AI_CALLS_PER_SESSION = 25;
+const DEMO_AI_CALLS_PER_SESSION = 10;
+// سقف عام لكل ساعة عبر كل الجلسات التجريبية، فلا يغني فتحُ جلساتٍ كثيرة عن السقف.
+const DEMO_AI_CALLS_PER_HOUR = Number(process.env.DEMO_AI_CALLS_PER_HOUR || 200);
+let demoAiHour = { start: Date.now(), used: 0 };
 const demoAiCalls = new Map<string, number>();
+// إنشاء الجلسات: حدّ لكل عنوان في الساعة.
+const DEMO_SESSIONS_PER_IP_HOUR = Number(process.env.DEMO_SESSIONS_PER_IP_HOUR || 8);
+const demoSessionStarts = new Map<string, { start: number; n: number }>();
+function demoSessionAllowed(ip: string): boolean {
+  const now = Date.now();
+  if (demoSessionStarts.size > 5000)
+    for (const [k, v] of demoSessionStarts) if (now - v.start > 3600_000) demoSessionStarts.delete(k);
+  const cur = demoSessionStarts.get(ip);
+  if (!cur || now - cur.start > 3600_000) { demoSessionStarts.set(ip, { start: now, n: 1 }); return true; }
+  cur.n += 1;
+  return cur.n <= DEMO_SESSIONS_PER_IP_HOUR;
+}
 function demoRouteBlock(method: string, url: string, token: string): string | "silent" | null {
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
   const path = url.split("?")[0];
@@ -633,7 +648,14 @@ function demoRouteBlock(method: string, url: string, token: string): string | "s
   if (DEMO_BLOCKED_WRITE_PREFIXES.some((p) => path.startsWith(p)))
     return "This action is not available in the demo — sign up to use it.";
   if (DEMO_AI_PATTERN.test(path)) {
-    if (demoAiCalls.size > 5000) demoAiCalls.clear();
+    if (Date.now() - demoAiHour.start > 3600_000) demoAiHour = { start: Date.now(), used: 0 };
+    if (++demoAiHour.used > DEMO_AI_CALLS_PER_HOUR)
+      return "Demo AI is busy right now — sign up to continue.";
+    if (demoAiCalls.size > 5000) {
+      // اطرح الأقدم فقط؛ المسح الكامل كان يصفّر عدّاد الجميع.
+      const oldest = [...demoAiCalls.keys()].slice(0, 1000);
+      for (const k of oldest) demoAiCalls.delete(k);
+    }
     const used = (demoAiCalls.get(token) || 0) + 1;
     demoAiCalls.set(token, used);
     if (used > DEMO_AI_CALLS_PER_SESSION)
@@ -2318,11 +2340,13 @@ async function startServer() {
     res.json({ enabled: demoEnabled(), ttlMs: DEMO_SESSION_TTL_MS });
   });
 
-  app.post("/api/demo/session", (_req, res) => {
+  app.post("/api/demo/session", (req, res) => {
     if (!demoEnabled())
       return res
         .status(404)
         .json({ error: "Demo is not enabled on this deployment", code: "DEMO_DISABLED" });
+    if (!demoSessionAllowed(String(req.ip || "unknown")))
+      return res.status(429).json({ error: "Too many demo sessions from this network. Try again later.", code: "DEMO_RATE_LIMITED" });
     let token: string;
     try {
       token = DemoSandbox.create(DEMO_SESSION_TTL_MS);
@@ -4794,6 +4818,43 @@ async function startServer() {
           ? await firestoreStore.listCourses(a.tenantId)
           : await firestoreStore.listCoursesByOwner(a.tenantId, a.userId);
         res.json({ success: true, courses });
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
+  // شاشة مساعد التدريس: قراءة فقط للمقررات التي أُسند إليه فيها. التصحيح والنشر يبقيان للأستاذ.
+  app.get(
+    "/api/ta/overview",
+    authenticate,
+    requireRoles("teaching_assistant"),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const a = req.actor!;
+        const enrollments = (await firestoreStore.listEnrollmentsForUser(a.tenantId, a.userId)).filter(
+          (e) => e.role === "teaching_assistant",
+        );
+        const courses = (
+          await Promise.all(enrollments.map((e) => firestoreStore.getCourse(e.courseId, a.tenantId)))
+        ).filter((c): c is CourseRecord => Boolean(c) && c!.status !== "archived");
+        const assignments = courses.length
+          ? await firestoreStore.listAssignmentsForCourses(a.tenantId, courses.map((c) => c.id))
+          : [];
+        res.setHeader("Cache-Control", "private, no-store");
+        res.json({
+          success: true,
+          courses: courses.map((c) => ({
+            id: c.id,
+            code: c.code,
+            title: c.title,
+            term: c.term || null,
+            aiPolicyLevel: c.aiPolicy?.level ?? null,
+            assignments: assignments
+              .filter((x) => x.courseId === c.id && x.status === "published")
+              .map((x) => ({ id: x.id, title: x.title, deadline: x.deadline || null, aiPolicyLevel: x.aiPolicy?.level ?? null }))
+              .sort((x, y) => String(x.deadline || "9").localeCompare(String(y.deadline || "9"))),
+          })),
+        });
       } catch (e) {
         next(e);
       }
@@ -9697,7 +9758,11 @@ async function startServer() {
         const a = req.actor!;
         const control = await firestoreStore.getControlPlane(a.tenantId, isPlatformScopeActor(a));
         const storage = await storageReadiness();
-        control.system = {
+        control.system = a.tenantId === DEMO_TENANT_ID ? {
+          mode: "demo",
+          dataRegion: "demo",
+          maintenance: false,
+        } : {
           mode: "production",
           firebase: firebaseInitialized,
           aiConfigured: aiConfigured(),
@@ -9760,7 +9825,12 @@ async function startServer() {
             (process.env.PUSH_PROVIDER && process.env.PUSH_API_KEY) ||
             (process.env.SMS_PROVIDER && process.env.SMS_API_KEY),
           );
-        const serviceState = {
+        // العرض التجريبي لا يكشف حالة مزوّدي الإنتاج الحقيقية؛ يعرض لوحة مكتملة المحاكاة.
+        const demoActor = a.tenantId === DEMO_TENANT_ID;
+        const serviceState = demoActor ? {
+          authentication: true, database: true, storage: true, ai: true, ocr: true,
+          malware: true, notifications: true, backup: true, billing: true,
+        } : {
           authentication: firebaseInitialized,
           database: firebaseInitialized,
           storage: Boolean(firebaseStorageBucketName()),

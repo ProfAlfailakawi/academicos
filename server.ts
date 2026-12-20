@@ -4823,6 +4823,54 @@ async function startServer() {
       }
     },
   );
+  // ملخص للقراءة فقط للأدوار التي لا شاشة خاصة بها (اعتماد، وطني، مالي، جهة توظيف).
+  app.get(
+    "/api/role-brief",
+    authenticate,
+    requireRoles("accreditation_officer", "national_admin", "finance_admin", "employer"),
+    async (req: AuthenticatedRequest, res, next) => {
+      try {
+        const a = req.actor!;
+        const [control, courses, assignments, submissions] = await Promise.all([
+          firestoreStore.getControlPlane(a.tenantId, isPlatformScopeActor(a)),
+          firestoreStore.listCourses(a.tenantId),
+          firestoreStore.listTenantAssignments(a.tenantId),
+          a.role === "accreditation_officer" ? firestoreStore.listTenantSubmissions(a.tenantId, 1000) : Promise.resolve([] as CourseSubmissionRecord[]),
+        ]);
+        const m = control.metrics;
+        const tiles: Record<string, Array<{ key: string; value: number }>> = {
+          accreditation_officer: [
+            { key: "courses", value: courses.length },
+            { key: "assignments", value: assignments.length },
+            { key: "outcomes", value: assignments.filter((x) => (x.outcomes || []).length > 0).length },
+            { key: "submissions", value: submissions.length },
+          ],
+          national_admin: [
+            { key: "users", value: m.users },
+            { key: "courses", value: courses.length },
+            { key: "projects", value: m.projects },
+            { key: "incidents", value: m.openIncidents },
+          ],
+          finance_admin: [
+            { key: "aiCost", value: m.aiCostUsd },
+            { key: "projects", value: m.projects },
+            { key: "activeProjects", value: m.activeProjects },
+            { key: "support", value: m.supportBacklog },
+          ],
+          employer: [
+            { key: "courses", value: courses.length },
+            { key: "assignments", value: assignments.length },
+            { key: "activeProjects", value: m.activeProjects },
+            { key: "dueSoon", value: m.dueSoon },
+          ],
+        };
+        res.setHeader("Cache-Control", "private, no-store");
+        res.json({ success: true, role: a.role, tiles: tiles[a.role] || [] });
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
   // شاشة مساعد التدريس: قراءة فقط للمقررات التي أُسند إليه فيها. التصحيح والنشر يبقيان للأستاذ.
   app.get(
     "/api/ta/overview",
@@ -9956,7 +10004,10 @@ async function startServer() {
           pageToken = cleanField(req.query.pageToken, 1000) || undefined;
         // الزائر التجريبي لا يبلغ Firebase Auth الحقيقي أبدًا: يرى أعضاء صندوقه فقط.
         if (DemoSandbox.isDemoRequest()) {
-          const actorUsers = Object.values(DEMO_ACTORS).map((actor) => ({
+          // آخر دخول تجريبي متدرّج حتى لا يبقى العمود فارغاً (بيانات عرض فقط).
+          const demoSeen = (n: number) => new Date(Date.now() - (n * 7 + 2) * 3600_000).toISOString();
+          const actorUsers = Object.values(DEMO_ACTORS).map((actor, i) => ({
+            lastSignInAt: demoSeen(i),
             id: actor.userId,
             email: actor.email,
             displayName: actor.displayName,
@@ -9975,7 +10026,8 @@ async function startServer() {
           const students = snap.docs
             .map((d: any) => d.data())
             .filter((u: any) => !seen.has(String(u.id)))
-            .map((u: any) => ({
+            .map((u: any, i: number) => ({
+              lastSignInAt: demoSeen(i + 3),
               id: String(u.id),
               email: String(u.email || ""),
               displayName: String(u.displayName || u.id),

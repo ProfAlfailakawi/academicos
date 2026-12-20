@@ -118,6 +118,10 @@ const DEMO_ROLE_USERS: Record<string, Pick<User, "id" | "email" | "displayName" 
   teaching_assistant: { id: "demo_user_ta", email: "demo_user_ta@demo.academicos.test", displayName: "م. عبدالعزيز الشايع (بيئة تجريبية)", role: "teaching_assistant" },
   university_admin: { id: "demo_user_admin", email: "demo_user_admin@demo.academicos.test", displayName: "د. محمد البدر (بيئة تجريبية)", role: "university_admin" },
   support_agent: { id: "demo_user_support", email: "demo_user_support@demo.academicos.test", displayName: "أ. هند المطيري (بيئة تجريبية)", role: "support_agent" },
+  accreditation_officer: { id: "demo_user_accreditation", email: "demo_user_accreditation@demo.academicos.test", displayName: "د. ليلى العنزي (بيئة تجريبية)", role: "accreditation_officer" },
+  national_admin: { id: "demo_user_national", email: "demo_user_national@demo.academicos.test", displayName: "أ. فهد الرشيدي (بيئة تجريبية)", role: "national_admin" },
+  finance_admin: { id: "demo_user_finance", email: "demo_user_finance@demo.academicos.test", displayName: "أ. منى الصباح (بيئة تجريبية)", role: "finance_admin" },
+  employer: { id: "demo_user_employer", email: "demo_user_employer@demo.academicos.test", displayName: "شركة المسار للتقنية (بيئة تجريبية)", role: "employer" },
   student: { id: "demo_user_student_1", email: "demo_user_student_1@demo.academicos.test", displayName: "عبدالله الفيلكاوي (بيئة تجريبية)", role: "student" },
 };
 

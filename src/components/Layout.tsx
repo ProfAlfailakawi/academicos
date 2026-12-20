@@ -598,6 +598,10 @@ export function Layout() {
                         <option value="teaching_assistant">{t("demo.role.teaching_assistant")}</option>
                         <option value="university_admin">{t("demo.role.university_admin")}</option>
                         <option value="support_agent">{t("demo.role.support_agent")}</option>
+                  <option value="accreditation_officer">{t("demo.role.accreditation_officer")}</option>
+                  <option value="national_admin">{t("demo.role.national_admin")}</option>
+                  <option value="finance_admin">{t("demo.role.finance_admin")}</option>
+                  <option value="employer">{t("demo.role.employer")}</option>
                       </select>
                     </label>
                   )}
@@ -748,6 +752,10 @@ export function Layout() {
                   <option value="teaching_assistant">{t("demo.role.teaching_assistant")}</option>
                   <option value="university_admin">{t("demo.role.university_admin")}</option>
                   <option value="support_agent">{t("demo.role.support_agent")}</option>
+                  <option value="accreditation_officer">{t("demo.role.accreditation_officer")}</option>
+                  <option value="national_admin">{t("demo.role.national_admin")}</option>
+                  <option value="finance_admin">{t("demo.role.finance_admin")}</option>
+                  <option value="employer">{t("demo.role.employer")}</option>
                 </select>
                 <button
                   type="button"

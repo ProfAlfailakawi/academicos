@@ -88,6 +88,9 @@ const MissionControl = lazy(() =>
 const TaHome = lazy(() =>
   import("./pages/TaHome").then((m) => ({ default: m.TaHome })),
 );
+const RoleBrief = lazy(() =>
+  import("./pages/RoleBrief").then((m) => ({ default: m.RoleBrief })),
+);
 const RoleHome = lazy(() =>
   import("./pages/RoleHome").then((m) => ({ default: m.RoleHome })),
 );
@@ -240,6 +243,7 @@ function HomeRoute() {
   if (user && ["professor", "course_coordinator"].includes(user.role))
     return <ProfessorOS />;
   if (user && user.role === "teaching_assistant") return <TaHome />;
+  if (user && ["accreditation_officer", "national_admin", "finance_admin", "employer"].includes(user.role)) return <RoleBrief />;
   return <RoleHome />;
 }
 

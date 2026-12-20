@@ -659,6 +659,8 @@ export const api = {
       "/api/faculty/copilot",
       { method: "POST", body: JSON.stringify({ query }) },
     ),
+  taOverview: () =>
+    request<{ success: true; courses: Array<{ id: string; code: string; title: string; term: string | null; aiPolicyLevel: number | null; assignments: Array<{ id: string; title: string; deadline: string | null; aiPolicyLevel: number | null }> }> }>("/api/ta/overview"),
   facultyAutomation: () =>
     request<{ success: true; brief: FacultyAutomationBrief }>(
       "/api/faculty/automation",

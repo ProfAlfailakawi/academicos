@@ -32,6 +32,26 @@ if [[ -n "${GEMINI_API_KEY:-}" ]]; then
   echo "AI provider: Gemini will be configured on this deploy."
 fi
 
+# تشديد الأمان بلا كسر الإنتاج:
+# - TRUST_PROXY=1 دائماً: Cloud Run قفزة بروكسي واحدة، وبدونه يقع كل الزوار في دلو معدّل واحد.
+# - REQUIRE_APP_CHECK لا يُفعَّل إلا إذا مُرّر APPCHECK_SITE_KEY (مفتاح reCAPTCHA Enterprise)؛
+#   تفعيله بلا مفتاح في الواجهة يرفض كل الطلبات.
+# - REQUIRE_ADMIN_MFA لا يُفعَّل إلا بطلب صريح (REQUIRE_ADMIN_MFA=true) بعد أن يسجّل المسؤولون MFA،
+#   وإلا أُغلق الباب على المسؤولين أنفسهم.
+SECURITY_ENV_VARS=",TRUST_PROXY=${TRUST_PROXY:-1}"
+if [[ -n "${APPCHECK_SITE_KEY:-}" ]]; then
+  SECURITY_ENV_VARS="${SECURITY_ENV_VARS},VITE_FIREBASE_APPCHECK_SITE_KEY=${APPCHECK_SITE_KEY},REQUIRE_APP_CHECK=true"
+  echo "App Check: required (site key provided)."
+else
+  echo "App Check: left as-is (no APPCHECK_SITE_KEY provided; enforcement would reject every request)."
+fi
+if [[ "${REQUIRE_ADMIN_MFA:-}" == "true" ]]; then
+  SECURITY_ENV_VARS="${SECURITY_ENV_VARS},REQUIRE_ADMIN_MFA=true"
+  echo "Admin MFA: required."
+else
+  echo "Admin MFA: left as-is (set REQUIRE_ADMIN_MFA=true once admins have enrolled)."
+fi
+
 # `gcloud run deploy --source` يبني عبر Cloud Build منتحلاً حساب الحوسبة
 # الافتراضي. في المشاريع المنشأة بعد تغيير Google لحساب البناء الافتراضي، هذا
 # الحساب يأتي بلا أدوار، فيفشل الرفع بـ "could not resolve source:
@@ -55,7 +75,7 @@ echo "Deploying to EXISTING Cloud Run service: $SERVICE_NAME ($REGION)"
 # الخدمة أُنشئت أول مرة بصورة أساس (buildpacks)، والبناء الآن من Dockerfile؛ فيرفض gcloud
 # النشر ما لم تُمسح صورة الأساس صراحةً. المسح لا يؤثر إن لم تكن مضبوطة.
 gcloud run deploy "$SERVICE_NAME" --source "$ROOT_DIR" --project "$PROJECT_ID" --region "$REGION" --allow-unauthenticated --clear-base-image \
-  --update-env-vars "FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID,FIREBASE_FIRESTORE_DATABASE_ID=$FIRESTORE_DATABASE_ID,FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET,VITE_FIREBASE_API_KEY=$FIREBASE_API_KEY,VITE_FIREBASE_AUTH_DOMAIN=$FIREBASE_AUTH_DOMAIN,VITE_FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID,VITE_FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET,VITE_FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID,VITE_FIREBASE_APP_ID=$FIREBASE_APP_ID,CHECK_REVOKED_ID_TOKENS=true${AI_ENV_VARS}" --quiet
+  --update-env-vars "FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID,FIREBASE_FIRESTORE_DATABASE_ID=$FIRESTORE_DATABASE_ID,FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET,VITE_FIREBASE_API_KEY=$FIREBASE_API_KEY,VITE_FIREBASE_AUTH_DOMAIN=$FIREBASE_AUTH_DOMAIN,VITE_FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID,VITE_FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET,VITE_FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID,VITE_FIREBASE_APP_ID=$FIREBASE_APP_ID,CHECK_REVOKED_ID_TOKENS=true${SECURITY_ENV_VARS}${AI_ENV_VARS}" --quiet
 
 # لا يُسقط بقيةَ النشر: مرّتين حتى الآن فشلت خطوة صلاحيات وسط السكربت، فتوقّف
 # قبل ضبط APP_URL و ALLOWED_ORIGINS وترك الخدمة قائمة لكن مُعدّة خطأً — وطبع

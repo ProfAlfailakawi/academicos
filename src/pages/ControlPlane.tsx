@@ -55,8 +55,18 @@ const FLAG_DESC_AR: Record<string, string> = {
   ExternalCodeExecution: "تنفيذ الشيفرة في بيئة معزولة؛ لا يعمل أبدًا على خادم التطبيق",
   SemanticRAG: "فهرسة دلالية ومزوّد استرجاع معزّز (RAG) ضمن النطاق المؤسسي والمشروع",
 };
-const codeLabel = (code: string, locale: string) => (locale === "ar" ? CODE_AR[code] || code : code);
+const codeLabel = (code: string, locale: string) => (locale === "ar" ? CODE_AR[code] || SYSTEM_VALUE_AR[code] || code : code);
 
+/* أسماء عربية لمفاتيح الميزات والحالة بدل عرض أسماء المتغيرات الإنجليزية للإداري. */
+const FLAG_NAME_AR: Record<string, string> = {
+  VivaStudio: "استوديو المناقشة", ProjectExport: "تصدير المشروع", EvidenceStudio: "استوديو الأدلة",
+  ProfessorOS: "نظام الأستاذ", AcademicPassportV2: "الجواز الأكاديمي", NationalAnalytics: "التحليلات الوطنية",
+  Marketplace: "سوق القوالب", VoiceViva: "المناقشة الصوتية", EmployerNetwork: "شبكة أصحاب العمل",
+  ProjectCopilot: "مساعد المشروع", ProjectCopilotFileSearch: "بحث ملفات المشروع", ResearchStudioGrounding: "تأريض البحث",
+  MultimodalAssignmentCompiler: "محلّل التكليفات", AdaptiveCopilotTutor: "المعلّم التكيّفي", WorkspaceFunctionCalling: "استدعاء الوظائف",
+  GeminiLiveViva: "المناقشة الحيّة", ExternalCodeExecution: "تنفيذ الشيفرة المعزول", SemanticRAG: "الاسترجاع الدلالي",
+};
+const SYSTEM_VALUE_AR: Record<string, string> = { demo: "بيئة تجريبية", production: "الإنتاج" };
 const SYSTEM_KEY_LABELS: Record<string, string> = {
   aiConfigured: "ui.aiGateway",
   storageConfigured: "ui.storage",
@@ -310,7 +320,7 @@ export function ControlPlane() {
                     key={k}
                     className="flex items-center justify-between rounded-xl bg-[var(--bg)] border hairline p-3"
                   >
-                    <span className="text-xs font-semibold">{SYSTEM_KEY_LABELS[k] ? t(SYSTEM_KEY_LABELS[k]) : k === "firebase" ? "Firestore" : k}</span>
+                    <span className="text-xs font-semibold">{SYSTEM_KEY_LABELS[k] ? t(SYSTEM_KEY_LABELS[k]) : k === "firebase" ? "Firestore" : k === "mode" && locale === "ar" ? "وضع التشغيل" : k}</span>
                     <span className="text-[11px] muted max-w-40 truncate inline-flex items-center gap-1.5" title={typeof v === "boolean" ? (k === "maintenance" ? t(v ? "settings.on" : "settings.off") : t(v ? "ui.configured" : "ui.notConfigured")) : codeLabel(String(v), locale)}>
                       {typeof v === "boolean" && <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${(k === "maintenance" ? !v : v) ? "bg-success" : "bg-warning"}`} />}
                       {typeof v === "boolean"
@@ -344,7 +354,7 @@ export function ControlPlane() {
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <div className="text-xs font-semibold">{f.key}</div>
+                        <div className="text-xs font-semibold">{locale === "ar" ? FLAG_NAME_AR[f.key] || f.key : f.key}</div>
                         <div className="text-[11px] muted mt-1 leading-4">
                           {locale === "ar" ? FLAG_DESC_AR[f.key] || f.description : f.description}
                         </div>

@@ -177,6 +177,6 @@ export function Plans() {
       </ul>
     </section>
 
-    <div className="rounded-2xl border hairline p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs"><span><strong>{t("plans.connection")}</strong> {configured ? `${t("plans.connectedVia")} ${provider}` : t("plans.waitingKeys")}</span><span className="muted">{t("plans.serverPriceNote")}</span></div>
+    <div className="rounded-2xl border hairline p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">{configured ? <span><strong>{t("plans.connection")}</strong> {`${t("plans.connectedVia")} ${provider}`}</span> : <span aria-hidden="true" />}<span className="muted">{t("plans.serverPriceNote")}</span></div>
   </div>;
 }

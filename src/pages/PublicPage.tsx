@@ -3,7 +3,7 @@ import React, { useEffect } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { useI18n } from "../lib/i18n";
+import { formatMoney, useI18n } from "../lib/i18n";
 import { isAppleNativeShell } from "../lib/platform";
 
 type PageContent = {
@@ -200,6 +200,37 @@ const pages: Record<string, PageContent> = {
   },
 };
 
+const PRICING_CARDS = [
+  { id: "preview", amount: 0, pages: 3, popular: false },
+  { id: "project", amount: 6.99, pages: 20, popular: true },
+  { id: "project_viva", amount: 8.99, pages: 25, popular: false },
+  { id: "group", amount: 12.99, pages: 35, popular: false },
+];
+
+function PricingCards() {
+  const { t, locale } = useI18n();
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-10" role="list">
+      {PRICING_CARDS.map((p) => (
+        <div key={p.id} role="listitem" className={`panel-flat rounded-3xl p-6 flex flex-col gap-4 ${p.popular ? "ring-2 ring-[var(--brand)]" : ""}`}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">{t(`plans.plan.${p.id}.name`)}</h2>
+            {p.popular && <span className="text-[11px] brand-text font-semibold">{t("plans.popular")}</span>}
+          </div>
+          <div>
+            <div className="text-4xl font-semibold tracking-tight" dir="ltr">{formatMoney(p.amount, "USD", locale)}</div>
+            <div className="text-xs muted mt-1">{t("pub.pricing.pagesUpTo").replace("{n}", String(p.pages))}</div>
+          </div>
+          <p className="text-sm leading-6 muted flex-1">{t(`plans.plan.${p.id}.description`)}</p>
+          <Button asChild variant={p.popular ? "default" : "outline"}>
+            <Link to="/app/plans">{p.amount === 0 ? t("plans.startPreview") : t("plans.choose")}</Link>
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function PublicPage() {
   const { t } = useI18n();
   const { slug = "about" } = useParams();
@@ -236,13 +267,13 @@ export function PublicPage() {
       <main className="border-y hairline paper-grid">
         <div className="max-w-5xl mx-auto px-4 md:px-8 py-20 md:py-28">
           <div className="eyebrow brand-text">{t(c.eyebrow)}</div>
-          <h1 className="text-4xl md:text-6xl font-semibold tracking-[-.05em] leading-[1.08] mt-4 max-w-4xl">
+          <h1 className="text-3xl md:text-5xl font-semibold tracking-[-.04em] leading-[1.15] mt-4 max-w-4xl text-balance">
             {t(c.title)}
           </h1>
           <p className="text-base md:text-lg leading-8 muted mt-6 max-w-3xl">
             {t(c.intro)}
           </p>
-          <div className="grid md:grid-cols-2 gap-3 mt-10">
+          {slug === "pricing" ? <PricingCards /> : <div className="grid md:grid-cols-2 gap-3 mt-10">
             {c.points.filter((x) => !(x === "pub.terms.point3" && isAppleNativeShell())).map((x) => (
               <div key={x} className="panel-flat rounded-2xl p-5 flex gap-3">
                 <CheckCircle2
@@ -252,7 +283,7 @@ export function PublicPage() {
                 <span className="text-sm leading-6">{t(x)}</span>
               </div>
             ))}
-          </div>
+          </div>}
           {slug === "security" && (
             <div className="mt-6 flex flex-wrap gap-2">
               <Button asChild variant="outline">

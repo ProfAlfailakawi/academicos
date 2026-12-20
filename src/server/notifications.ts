@@ -53,11 +53,18 @@ const defaultPreferences:NotificationPreferences={inApp:true,email:true,push:fal
 export async function getNotificationPreferences(tenantId:string,userId:string){const doc=await db().collection(PREFERENCES).doc(`${tenantId}__${userId}`).get();return{...defaultPreferences,...(doc.exists?doc.data():{}),quietHours:{...defaultPreferences.quietHours,...(doc.data()?.quietHours||{})}} as NotificationPreferences;}
 export async function saveNotificationPreferences(tenantId:string,userId:string,input:Partial<NotificationPreferences>){const current=await getNotificationPreferences(tenantId,userId),digest=['realtime','daily','weekly'].includes(String(input.digest))?input.digest:current.digest,time=/^([01]\d|2[0-3]):[0-5]\d$/;const quiet={...current.quietHours,...(input.quietHours||{})};if(!time.test(quiet.start)||!time.test(quiet.end))throw Object.assign(new Error('Quiet hours are invalid'),{status:400,code:'INVALID_QUIET_HOURS'});const next:NotificationPreferences={inApp:input.inApp??current.inApp,email:input.email??current.email,push:input.push??current.push,smsCriticalOnly:input.smsCriticalOnly??current.smsCriticalOnly,digest:digest!,quietHours:quiet,timezone:String(input.timezone||current.timezone).slice(0,80)};await db().collection(PREFERENCES).doc(`${tenantId}__${userId}`).set({...next,tenantId,userId,updatedAt:now()});return next;}
 
-export async function sendConfiguredEmail(input:{to:string;subject:string;text:string;tenantId:string;notificationId?:string}){
+export async function sendConfiguredEmail(input:{to:string;subject:string;text:string;tenantId:string;notificationId?:string},http:typeof fetch=fetch){
   const endpoint=process.env.EMAIL_DELIVERY_ENDPOINT;const apiKey=process.env.EMAIL_API_KEY;const provider=process.env.EMAIL_PROVIDER;
   if(!endpoint||!apiKey||!provider)return {configured:false,sent:false,reason:'Transactional email is not configured'};
   if(!endpoint.startsWith('https://'))throw Object.assign(new Error('EMAIL_DELIVERY_ENDPOINT must use HTTPS'),{code:'EMAIL_ENDPOINT_INVALID'});
-  const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json','authorization':`Bearer ${apiKey}`},body:JSON.stringify({provider,to:input.to,subject:input.subject,text:input.text,metadata:{tenantId:input.tenantId,notificationId:input.notificationId}}),signal:AbortSignal.timeout(10000)});
+  // Resend (sender domain verified by the owner): its REST API wants from/to[]/subject/text, not the generic gateway shape.
+  const resend=provider.toLowerCase()==='resend';
+  const from=process.env.EMAIL_FROM;
+  if(resend&&!from)return {configured:false,sent:false,reason:'EMAIL_FROM is required for Resend'};
+  const headers:Record<string,string>={'content-type':'application/json','authorization':`Bearer ${apiKey}`};
+  if(resend&&input.notificationId)headers['idempotency-key']=`academicos-${input.notificationId}`.slice(0,256);
+  const body=resend?{from,to:[input.to],subject:input.subject,text:input.text}:{provider,to:input.to,subject:input.subject,text:input.text,metadata:{tenantId:input.tenantId,notificationId:input.notificationId}};
+  const response=await http(endpoint,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw Object.assign(new Error(`Email provider failed with HTTP ${response.status}`),{code:'EMAIL_PROVIDER_ERROR'});
   return {configured:true,sent:true};
 }

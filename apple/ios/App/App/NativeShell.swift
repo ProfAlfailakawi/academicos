@@ -30,6 +30,8 @@ final class ShellModel: ObservableObject {
     /// The system set the tab bar down the trailing side (iPhone Duo closed). Read by the web tabs,
     /// which then show the side bar's top capsule (ShellRailButtons) as the native screens did.
     @Published var tabsOnSide = false
+    /// iPhone Duo open: the app draws its own rail (`DuoRailShell`), so no system tab bar is expected.
+    @Published var customRail = false
 
     /// Every destination of the teacher's dock, in the web's order, «الرئيسية» first.
     @Published private(set) var destinations: [ShellNavItem] = []
@@ -314,7 +316,7 @@ final class WebSlotController: UIViewController {
     private func pinBottom() {
         // Tabs down the side (iPhone Duo closed): the web tabs show the rail's top capsule then. Positive
         // evidence only (ShellTabRail.tabsOnSide): a missing, hidden or unplaced bar never counts as «side».
-        if stopsAtBottomBar, view.window != nil {
+        if stopsAtBottomBar, view.window != nil, !ShellModel.shared.customRail {
             let bar = tabBarController?.tabBar
             let frame = bar.map { $0.convert($0.bounds, to: view) } ?? .zero
             let side = ShellTabRail.tabsOnSide(barVisible: bar.map { !$0.isHidden && $0.alpha > 0.01 } ?? false,
@@ -433,10 +435,10 @@ struct ShellRoot: View {
             Group {
                 if !model.signedIn {
                     WebSlot(placement: .bare).ignoresSafeArea()
-                } else if sizeClass == .regular {
+                } else if sizeClass == .regular && UIDevice.current.userInterfaceIdiom != .phone {
                     SplitShell(model: model)
                 } else {
-                    TabsShell(model: model)
+                    TabsShell(model: model, railMode: sizeClass == .regular)
                 }
             }
             if curtain {
@@ -500,26 +502,25 @@ private func selectionHaptic() {
     UISelectionFeedbackGenerator().selectionChanged()
 }
 
-/// iPhone (and Duo closed): the system tab bar.
+/// iPhone (and Duo closed): the system tab bar. Duo open (`railMode`): the same rail, drawn by the app (rules v1.1).
 struct TabsShell: View {
     @ObservedObject var model: ShellModel
+    var railMode = false
     @State private var selection = ""
     @State private var morePath: [String] = []
 
     var body: some View {
-        TabView(selection: Binding(get: { selection }, set: choose)) {
-            ForEach(model.tabs) { item in
-                AcademicContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: true)
-                    .tabItem { Label(item.label, systemImage: ShellSymbols.symbol(for: item.id)) }
-                    .tag(item.id)
-                    .badge(item.badge)
-            }
-            MoreView(model: model, path: $morePath)
-                .tabItem { Label(ShellText.more, systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
-                .tag(ShellScript.moreID)
-                .badge(model.moreItems.reduce(0) { $0 + $1.badge })
+        Group { if railMode { railBody } else { tabView } }
+        .onDisappear { if railMode { model.customRail = false } }
+        .onChange(of: railMode) { on in
+            model.customRail = on
+            if on { model.tabsOnSide = false }
         }
-        .onAppear { if selection.isEmpty { selection = model.tabs.first?.id ?? "" }; follow(model.active) }
+        .onAppear {
+            model.customRail = railMode
+            if railMode { model.tabsOnSide = false }
+            if selection.isEmpty { selection = model.tabs.first?.id ?? "" }; follow(model.active)
+        }
         .onReceive(model.$active) { follow($0) }
         .onReceive(model.$request) { r in
             guard let r else { return }
@@ -532,6 +533,41 @@ struct TabsShell: View {
                 selection = ShellScript.moreID
                 morePath = [r.id]
             }
+        }
+    }
+
+    private var moreBadge: Int { model.moreItems.reduce(0) { $0 + $1.badge } }
+
+    private var railTabs: [DuoRailTab] {
+        model.tabs.map { DuoRailTab(id: $0.id, symbol: ShellSymbols.symbol(for: $0.id), label: $0.label, badge: $0.badge) }
+            + [DuoRailTab(id: ShellScript.moreID, symbol: ShellSymbols.symbol(for: ShellScript.moreID), label: ShellText.more, badge: moreBadge)]
+    }
+
+    private var railBody: some View {
+        DuoRailShell(tabs: railTabs, selection: selection, select: { choose($0) }) {
+            // One page on screen: the app has a single web view that moves into the slot being shown.
+            if selection == ShellScript.moreID {
+                MoreView(model: model, path: $morePath)
+            } else {
+                AcademicContent(model: model, id: selection, placement: .tabs, stopsAtBottomBar: true).id(selection)
+            }
+        } commands: {
+            ShellRailButtons(inRail: true)
+        }
+    }
+
+    private var tabView: some View {
+        TabView(selection: Binding(get: { selection }, set: choose)) {
+            ForEach(model.tabs) { item in
+                AcademicContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: true)
+                    .tabItem { Label(item.label, systemImage: ShellSymbols.symbol(for: item.id)) }
+                    .tag(item.id)
+                    .badge(item.badge)
+            }
+            MoreView(model: model, path: $morePath)
+                .tabItem { Label(ShellText.more, systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
+                .tag(ShellScript.moreID)
+                .badge(moreBadge)
         }
     }
 
@@ -578,15 +614,18 @@ struct MoreView: View {
                         }
                     }
                 }
-                Section {
-                    // A sheet, not a page: a plain row without the disclosure arrow.
-                    Button { AcademicAssistant.shared.present() } label: {
-                        ShellRow(item: ShellNavItem(id: ShellScript.assistantID, label: ShellText.assistant, badge: 0))
-                            .foregroundStyle(Color.primary)
-                    }
-                    if model.canSearch {
-                        NavigationLink(value: ShellScript.searchID) {
-                            ShellRow(item: ShellNavItem(id: ShellScript.searchID, label: ShellText.search, badge: 0))
+                // Duo open: the rail's command capsule already offers search (and the assistant when it has room): one place each.
+                if !model.customRail || !ShellRailButtons.railOffersAssistant(model) {
+                    Section {
+                        // A sheet, not a page: a plain row without the disclosure arrow.
+                        Button { AcademicAssistant.shared.present() } label: {
+                            ShellRow(item: ShellNavItem(id: ShellScript.assistantID, label: ShellText.assistant, badge: 0))
+                                .foregroundStyle(Color.primary)
+                        }
+                        if model.canSearch, !model.customRail {
+                            NavigationLink(value: ShellScript.searchID) {
+                                ShellRow(item: ShellNavItem(id: ShellScript.searchID, label: ShellText.search, badge: 0))
+                            }
                         }
                     }
                 }
@@ -945,6 +984,9 @@ struct AppQuickAccessTipRow: View {
 struct ShellRailButtons: View {
     /// Off where the screen already has its own bell (مجال).
     var bell = true
+    /// Drawn by the Duo-open rail (`DuoRailShell`). Anywhere else, while that rail is up, it draws nothing:
+    /// the rail owns search and alerts, so the screen's own bar does not repeat them.
+    var inRail = false
     @ObservedObject private var shell = ShellModel.shared
 
     private var alerts: ShellNavItem? { Self.alertsItem(in: shell) }
@@ -957,17 +999,33 @@ struct ShellRailButtons: View {
         }
     }
 
+    /// Duo open: the rail's capsule holds at most two commands and is never empty. Search and alerts come first;
+    /// the assistant fills the capsule only when there is room (otherwise «المزيد» keeps its row).
+    static func railOffersAssistant(_ shell: ShellModel) -> Bool {
+        (shell.canSearch ? 1 : 0) + (alertsItem(in: shell) != nil ? 1 : 0) < DuoLayoutRules.maxRailActions
+    }
+
     /// How many buttons this capsule draws right now (plus any the caller adds next to it).
     static func drawnCount(bell: Bool = true, extra: Int = 0, shell: ShellModel = .shared) -> Int {
         ShellTabRail.drawn(search: shell.canSearch, alerts: bell && alertsItem(in: shell) != nil, extra: extra)
     }
     /// The page's mark for what the capsule draws (see ShellTabRail.mark). `ownBell`: a bell the caller draws.
     static func railMark(bell: Bool = true, ownBell: Bool = false, shell: ShellModel = .shared) -> String {
-        ShellTabRail.mark(tabsOnSide: shell.tabsOnSide, search: shell.canSearch,
-                          bell: ownBell || (bell && alertsItem(in: shell) != nil))
+        let mark = ShellTabRail.mark(tabsOnSide: shell.tabsOnSide || shell.customRail, search: shell.canSearch,
+                                     bell: ownBell || (bell && alertsItem(in: shell) != nil))
+        // Duo open: the rail is always up, so the page keeps its rail hook (html[data-duo-rail]) even with no search or bell.
+        return mark.isEmpty && shell.customRail ? "rail" : mark
     }
 
     var body: some View {
+        if shell.customRail && !inRail {
+            EmptyView()
+        } else {
+            buttons
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
         if shell.canSearch {
             Button {
                 UISelectionFeedbackGenerator().selectionChanged()
@@ -981,6 +1039,13 @@ struct ShellRailButtons: View {
                 shell.open(alerts.id)
             } label: { Image(systemName: alerts.badge > 0 ? "bell.badge" : "bell") }
             .accessibilityLabel(alerts.badge > 0 ? "\(alerts.label)، \(alerts.badge) جديدة" : alerts.label)
+        }
+        if inRail, Self.railOffersAssistant(shell) {
+            Button {
+                UISelectionFeedbackGenerator().selectionChanged()
+                AcademicAssistant.shared.present()
+            } label: { Image(systemName: ShellSymbols.symbol(for: ShellScript.assistantID)) }
+            .accessibilityLabel(ShellText.assistant)
         }
     }
 }

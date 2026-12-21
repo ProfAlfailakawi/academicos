@@ -59,7 +59,7 @@ body:has([role="dialog"][aria-modal="true"]) .mobile-add-button { visibility: hi
 }
 
 /* 4 — Date fields and menus follow the app's theme and type. */
-:root { color-scheme: light; accent-color: var(--brand); }
+:root { color-scheme: only light; accent-color: var(--brand); }
 :root.dark { color-scheme: dark; }
 .app-main select,
 [role="dialog"] select {

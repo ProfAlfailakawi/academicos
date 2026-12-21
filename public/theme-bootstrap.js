@@ -18,7 +18,8 @@
         !!window.matchMedia &&
         window.matchMedia("(prefers-color-scheme: dark)").matches);
     root.classList.toggle("dark", dark);
-    root.style.colorScheme = dark ? "dark" : "light";
+    // "only" stops Safari's Adaptive Dark Mode from recolouring «نهاري» on a dark device.
+    root.style.colorScheme = dark ? "dark" : "only light";
     root.setAttribute("data-theme-pref", pref);
     // An explicit choice overrides the media-queried theme-color pair in index.html.
     if (pref !== "system") {

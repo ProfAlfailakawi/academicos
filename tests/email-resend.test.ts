@@ -14,13 +14,13 @@ test('email: not configured reports honestly and sends nothing', async () => {
 
 test('email: resend provider posts the Resend shape with sender and idempotency key', async () => {
   reset();
-  Object.assign(process.env, { EMAIL_PROVIDER: 'resend', EMAIL_DELIVERY_ENDPOINT: 'https://api.resend.com/emails', EMAIL_API_KEY: 'k', EMAIL_FROM: 'AcademicOS <newsletter@dr-alfailakawi.com>' });
+  Object.assign(process.env, { EMAIL_PROVIDER: 'resend', EMAIL_DELIVERY_ENDPOINT: 'https://api.resend.com/emails', EMAIL_API_KEY: 'k', EMAIL_FROM: 'AcademicOS <academicos@skygateeducation.com>' });
   let seen: { url: string; init: RequestInit } | undefined;
   const r = await sendConfiguredEmail(input, (async (url: string, init: RequestInit) => { seen = { url, init }; return new Response('{"id":"x"}'); }) as unknown as typeof fetch);
   assert.equal(r.sent, true);
   assert.equal(seen!.url, 'https://api.resend.com/emails');
   const body = JSON.parse(String(seen!.init.body));
-  assert.deepEqual(body, { from: 'AcademicOS <newsletter@dr-alfailakawi.com>', to: ['a@example.com'], subject: 'S', text: 'T' });
+  assert.deepEqual(body, { from: 'AcademicOS <academicos@skygateeducation.com>', to: ['a@example.com'], reply_to: 'info@skygateeducation.com', subject: 'S', text: 'T' });
   assert.equal((seen!.init.headers as Record<string, string>)['idempotency-key'], 'academicos-n1');
   reset();
 });

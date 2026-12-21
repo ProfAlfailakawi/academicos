@@ -31,7 +31,7 @@ function boot(opts: { saved?: string | null; deviceDark: boolean; storageThrows?
 
 test('a fresh visitor follows the device: dark device → dark site, light device → light site', () => {
   assert.deepEqual(boot({ deviceDark: true }), { dark: true, scheme: 'dark', pref: 'system', metas: ['#edf0f6', '#0f1220'] });
-  assert.deepEqual(boot({ deviceDark: false }), { dark: false, scheme: 'light', pref: 'system', metas: ['#edf0f6', '#0f1220'] });
+  assert.deepEqual(boot({ deviceDark: false }), { dark: false, scheme: 'only light', pref: 'system', metas: ['#edf0f6', '#0f1220'] });
 });
 
 test('"system" and the "auto" alias follow the device; unknown values fall back to auto', () => {
@@ -42,7 +42,7 @@ test('"system" and the "auto" alias follow the device; unknown values fall back 
 });
 
 test('an explicit نهاري / ليلي choice wins over the device and pins theme-color', () => {
-  assert.deepEqual(boot({ saved: 'light', deviceDark: true }), { dark: false, scheme: 'light', pref: 'light', metas: ['#edf0f6', '#edf0f6'] });
+  assert.deepEqual(boot({ saved: 'light', deviceDark: true }), { dark: false, scheme: 'only light', pref: 'light', metas: ['#edf0f6', '#edf0f6'] });
   assert.deepEqual(boot({ saved: 'dark', deviceDark: false }), { dark: true, scheme: 'dark', pref: 'dark', metas: ['#0f1220', '#0f1220'] });
 });
 

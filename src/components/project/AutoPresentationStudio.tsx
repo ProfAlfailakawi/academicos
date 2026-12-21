@@ -59,7 +59,7 @@ export function AutoPresentationStudio({ project }: { project: ProjectDNA }) {
           `<div class="notes"><strong>${escapeHtml(t("pres.presenterNotes"))} · ${s.allocatedTimeSeconds}s</strong><p>${escapeHtml(s.speakerScript)}</p></div></section>`,
       )
       .join("");
-    const html = `<!doctype html><html lang="${locale}" dir="${meta.dir}"><meta charset="utf-8"><title>${escapeHtml(project.title)} · ${escapeHtml(t("pres.title"))}</title><style>
+    const html = `<!doctype html><html lang="${locale}" dir="${meta.dir}"><meta charset="utf-8"><meta name="color-scheme" content="only light"><title>${escapeHtml(project.title)} · ${escapeHtml(t("pres.title"))}</title><style>
 @page{size:1600px 900px;margin:0}
 *{box-sizing:border-box}
 body{margin:0;background:#0e1530;color:#f3f5fb;text-align:start;

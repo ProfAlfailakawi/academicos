@@ -27,7 +27,7 @@ function applyThemeToDocument(theme: Theme, systemDark: boolean) {
   const root = document.documentElement;
   const dark = theme === "dark" || (theme === "system" && systemDark);
   root.classList.toggle("dark", dark);
-  root.style.colorScheme = dark ? "dark" : "light";
+  root.style.colorScheme = dark ? "dark" : "only light";
   root.setAttribute("data-theme-pref", theme);
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
     if (theme !== "system") {

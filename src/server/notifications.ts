@@ -63,7 +63,7 @@ export async function sendConfiguredEmail(input:{to:string;subject:string;text:s
   if(resend&&!from)return {configured:false,sent:false,reason:'EMAIL_FROM is required for Resend'};
   const headers:Record<string,string>={'content-type':'application/json','authorization':`Bearer ${apiKey}`};
   if(resend&&input.notificationId)headers['idempotency-key']=`academicos-${input.notificationId}`.slice(0,256);
-  const body=resend?{from,to:[input.to],subject:input.subject,text:input.text}:{provider,to:input.to,subject:input.subject,text:input.text,metadata:{tenantId:input.tenantId,notificationId:input.notificationId}};
+  const body=resend?{from,to:[input.to],reply_to:process.env.EMAIL_REPLY_TO||'info@skygateeducation.com',subject:input.subject,text:input.text}:{provider,to:input.to,subject:input.subject,text:input.text,metadata:{tenantId:input.tenantId,notificationId:input.notificationId}};
   const response=await http(endpoint,{method:'POST',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw Object.assign(new Error(`Email provider failed with HTTP ${response.status}`),{code:'EMAIL_PROVIDER_ERROR'});
   return {configured:true,sent:true};

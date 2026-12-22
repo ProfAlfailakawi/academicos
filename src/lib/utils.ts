@@ -10,3 +10,8 @@ export function cn(...inputs: ClassInput[]): string {
   inputs.forEach(visit);
   return out.join(' ');
 }
+
+/** تاريخ اليوم في الكويت (YYYY-MM-DD)؛ توقيت غرينتش يتأخر يوماً بين منتصف الليل والثالثة فجراً. */
+export function kuwaitToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuwait", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}

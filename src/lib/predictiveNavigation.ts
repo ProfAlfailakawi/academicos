@@ -1,3 +1,5 @@
+import { CONTROL_ROLES } from './control-roles';
+
 export type PredictiveCandidate = {
   to: string;
   label: string;
@@ -89,7 +91,7 @@ export function recordNavigation(storageKey: string, fromPath: string | null, to
 function roleDefaults(role: string, current: string): Array<{to:string; label:string; reason:string; score:number}> {
   const student = role === 'student' || role === 'student_group_leader';
   const faculty = ['professor','course_coordinator','department_admin','college_admin','university_admin','admin','superadmin','root_owner'].includes(role);
-  const control = ['department_admin','college_admin','university_admin','ai_governance_officer','accreditation_officer','national_admin','admin','superadmin','root_owner'].includes(role);
+  const control = CONTROL_ROLES.has(role);
   const support = ['support_agent','trust_safety_admin'].includes(role);
 
   const common: Record<string, Array<{to:string; label:string; reason:string; score:number}>> = {

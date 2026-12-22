@@ -145,6 +145,59 @@ export function platformStatusLabel(status:string, locale:LocaleCode):string {
 
 export const runtimeEnumLabel = platformStatusLabel;
 
+// أسماء حقول السجلات كما تُعرض في الواجهة العربية؛ المفتاح نفسه يبقى في البيانات وحدها.
+const FIELD_AR: Record<string,string> = {
+  academic:"أكاديمي", accentColor:"اللون الثانوي", action:"الإجراء", aggregation:"التجميع", aiBudgetId:"ميزانية الذكاء الاصطناعي",
+  aiGeneratedTerms:"مصطلحات مولّدة بالذكاء الاصطناعي", alias:"الاسم المختصر", allowedActions:"الإجراءات المسموحة", allowedCountries:"الدول المسموحة",
+  allowedTasks:"المهام المسموحة", amount:"المبلغ", analyticsMode:"نوع التحليلات", announcementId:"الإعلان", approvalRequired:"يلزم اعتماد",
+  assignedAt:"تاريخ التخصيص", assignmentId:"التكليف", attemptNumber:"رقم المحاولة", audience:"الجمهور", audienceCount:"عدد المستلمين",
+  authors:"المؤلفون", availabilityTarget:"مستوى التوفر المطلوب", bands:"الشرائح", baseUrl:"العنوان الأساسي", billingModel:"نموذج الفوترة", body:"النص",
+  brief:"الملخص", budgetClass:"فئة الميزانية", capabilities:"القدرات", category:"الفئة", challengeTerms:"شروط التحدي", channel:"القناة",
+  channels:"القنوات", citationDefaults:"إعدادات التوثيق", cloneCourses:"نسخ المقررات", cloneTemplates:"نسخ القوالب", code:"الرمز",
+  cohortThreshold:"الحد الأدنى للمجموعة", college:"الكلية", collegeId:"الكلية", components:"المكوّنات", contact:"جهة التواصل",
+  contactRef:"مرجع التواصل", content:"المحتوى", contractId:"العقد", country:"الدولة", courseId:"المقرر", courseIds:"المقررات", creatorId:"المنشئ",
+  credentialEnvKey:"موضع بيانات الاتصال", credentialRef:"مرجع بيانات الاتصال", credits:"الوحدات", critical:"حرج", currency:"العملة",
+  currentPeriodEnd:"نهاية الفترة الحالية", dataBoundary:"حدود البيانات", dataUse:"استخدام البيانات", days:"الأيام", deadline:"الموعد النهائي",
+  defaultVisibility:"الظهور الافتراضي", deliveredCount:"عدد ما وصل", departmentId:"القسم", description:"الوصف", documentCount:"عدد المستندات",
+  doi:"معرّف DOI", domain:"النطاق", edges:"الروابط", eligibility:"شروط الأهلية", endDate:"تاريخ النهاية", endpoint:"عنوان الخدمة", endsAt:"ينتهي في",
+  enforcement:"طريقة التطبيق", entitlementSetId:"مجموعة الاستحقاق", event:"الحدث", eventType:"نوع الحدث", events:"الأحداث", evidenceIds:"الأدلة",
+  evidenceRef:"مرجع الدليل", evidenceRefs:"مراجع الأدلة", evidenceRequirements:"الأدلة المطلوبة", examEnd:"نهاية الاختبارات",
+  examStart:"بداية الاختبارات", expiresAt:"تنتهي الصلاحية في", expiresInDays:"أيام الصلاحية", exportRequested:"طُلب التصدير",
+  externalCourseId:"المقرر في النظام الخارجي", externalCrmRef:"المرجع في نظام العملاء", externalId:"المعرّف الخارجي", fallbackPriority:"ترتيب البديل",
+  feature:"الميزة", features:"المزايا", finding:"النتيجة", footer:"التذييل", format:"الصيغة", frequency:"التكرار", fromTermId:"من الفصل",
+  fromVersion:"من الإصدار", graceEndsAt:"نهاية المهلة", graduationMode:"نوع التخرج", hardAction:"إجراء الحد الأقصى", hardLimit:"الحد الأقصى",
+  holidays:"العطل", hostingMode:"نوع الاستضافة", hours:"الساعات", humanApproval:"اعتماد بشري", indexingAllowed:"يُسمح بالفهرسة",
+  institutionConsent:"موافقة المؤسسة", institutionId:"المؤسسة", institutionName:"اسم المؤسسة", institutionOverride:"استثناء المؤسسة",
+  ipTerms:"شروط الملكية الفكرية", issuer:"جهة الإصدار", key:"المفتاح", kind:"النوع", license:"الترخيص", licenseId:"الترخيص", licenses:"التراخيص",
+  limits:"الحدود", locale:"اللغة", lockedAt:"أُقفل في", logoUrl:"رابط الشعار", maintenanceMode:"وضع الصيانة", marketing:"التسويق",
+  maxAiCost:"أعلى كلفة للذكاء الاصطناعي", message:"الرسالة", method:"الطريقة", metric:"المؤشر", metrics:"المؤشرات", migrationId:"عملية الترحيل",
+  milestones:"المراحل", minimumAge:"أقل عمر", minimumCohortSize:"أقل حجم للمجموعة", mode:"الوضع", modelAlias:"النموذج", moderation:"الإشراف",
+  monthlyBudget:"الميزانية الشهرية", monthlyBudgetUsd:"الميزانية الشهرية بالدولار", name:"الاسم", nodes:"العناصر", notifyRoles:"من يُبلَّغ",
+  occurredAt:"وقع في", organization:"الجهة", outcomes:"المخرجات", owner:"المالك", ownerId:"المالك", parentalConsent:"موافقة ولي الأمر",
+  period:"الفترة", plan:"الباقة", premiumCapacity:"السعة الإضافية", price:"السعر", primaryColor:"اللون الأساسي", priority:"الأولوية",
+  privacyClass:"درجة الخصوصية", privateAiGateway:"بوابة ذكاء خاصة", programId:"البرنامج", programOutcomeId:"مخرج البرنامج", projectId:"المشروع",
+  promptId:"التعليمات", promptVersion:"إصدار التعليمات", provider:"المزوّد", providerAllowlist:"المزوّدون المسموحون", providerRef:"مرجع المزوّد",
+  provisioningMode:"طريقة إنشاء الحسابات", publishAt:"موعد النشر", purgeAt:"موعد الحذف النهائي", quality:"الجودة", qualityFloor:"أقل جودة مقبولة",
+  quietHours:"ساعات الهدوء", readOnlyMode:"القراءة فقط", reason:"السبب", recordId:"السجل", refunds:"المبالغ المستردة", region:"المنطقة",
+  requestedBy:"مقدّم الطلب", resolvedAt:"حُلّ في", resource:"المورد", responseTargets:"أزمنة الاستجابة", restoreTestFrequency:"تكرار اختبار الاستعادة",
+  retention:"مدة الاحتفاظ", retentionDays:"أيام الاحتفاظ", retentionReason:"سبب الاحتفاظ", reviewer:"المراجع", reviewerId:"المراجع",
+  risk:"درجة الخطورة", role:"الدور", roles:"الأدوار", runId:"التشغيل", sampleRefs:"مراجع العينات", scope:"النطاق", scopes:"النطاقات",
+  seatLimit:"حد المقاعد", sectionId:"الشعبة", sender:"المرسل", severity:"الشدة", sharingDefaults:"إعدادات المشاركة", signal:"المؤشر",
+  signingSecretEnvKey:"موضع مفتاح التوقيع", skills:"المهارات", snapshot:"اللقطة", snapshotRef:"مرجع اللقطة", softAction:"إجراء حد التنبيه",
+  softLimit:"حد التنبيه", softLimitPct:"نسبة حد التنبيه", source:"المصدر", sourceRef:"مرجع المصدر", sovereignRequired:"استضافة محلية مطلوبة",
+  stage:"المرحلة", startDate:"تاريخ البداية", startedAt:"بدأ في", startsAt:"يبدأ في", studentConsent:"موافقة الطالب", studentOwnership:"ملكية الطالب",
+  subject:"الموضوع", subjectUserId:"المستخدم المعني", submittedAt:"سُلّم في", suite:"مجموعة الاختبار", summary:"الملخص", supportEmail:"بريد الدعم",
+  syncMode:"طريقة المزامنة", tags:"الوسوم", targetId:"الهدف", targetPath:"الصفحة المقصودة", targetRef:"مرجع الهدف", task:"المهمة",
+  taxMode:"طريقة الضريبة", templateId:"القالب", terminology:"المصطلحات", testSuiteId:"مجموعة الاختبار", threshold:"حد التنبيه", tier:"المستوى",
+  timezone:"المنطقة الزمنية", title:"العنوان", toTermId:"إلى الفصل", toVersion:"إلى الإصدار", toolId:"الأداة", type:"النوع", uploadLimits:"حدود الرفع",
+  url:"الرابط", userId:"المستخدم", value:"القيمة", verification:"التحقق", verificationCode:"رمز التحقق", verificationMethod:"طريقة التحقق",
+  verificationRef:"مرجع التحقق", verifiedAt:"تاريخ التحقق", version:"الإصدار", visibility:"الظهور", watermark:"العلامة المائية",
+  workerProfile:"إعداد التشغيل", year:"السنة",
+};
+export function platformFieldLabel(key:string, locale:LocaleCode):string {
+  return (locale === "ar" && FIELD_AR[key]) || humanizeKey(key);
+}
+
 function title(value:string):string {
   return value.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\b\w/g,(c)=>c.toUpperCase());
 }

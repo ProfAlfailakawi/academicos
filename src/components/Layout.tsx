@@ -46,6 +46,7 @@ import { formatDateTime, useI18n } from "../lib/i18n";
 import { LogoMark, Wordmark } from "./brand/Logo";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { roleTranslationKey } from "../lib/role-labels";
+import { CONTROL_ROLES, CURRICULUM_ROLES } from "../lib/control-roles";
 import { useDialogA11y } from "./AppDialog";
 import { OfflineBanner } from "./OfflineBanner";
 import { isAppleNativeShell } from "../lib/platform";
@@ -289,34 +290,8 @@ export function Layout() {
       "root_owner",
     ].includes(user.role),
   );
-  const canControl = Boolean(
-    user &&
-    [
-      "department_admin",
-      "college_admin",
-      "university_admin",
-      "ai_governance_officer",
-      "accreditation_officer",
-      "national_admin",
-      "admin",
-      "superadmin",
-      "root_owner",
-    ].includes(user.role),
-  );
-  const canCurriculum = Boolean(
-    user &&
-    [
-      "department_admin",
-      "college_admin",
-      "university_admin",
-      "ai_governance_officer",
-      "accreditation_officer",
-      "national_admin",
-      "admin",
-      "superadmin",
-      "root_owner",
-    ].includes(user.role),
-  );
+  const canControl = Boolean(user && CONTROL_ROLES.has(user.role));
+  const canCurriculum = Boolean(user && CURRICULUM_ROLES.has(user.role));
   const canPlatform = Boolean(
     user &&
     [
@@ -516,11 +491,13 @@ export function Layout() {
       ? "/app/professor"
       : canControl
         ? "/app/control"
-        : canSupport
-          ? "/app/support-console"
-          : canPlatform
-            ? "/app/platform"
-            : "/app/search";
+        : canCurriculum
+          ? "/app/curriculum-twin"
+          : canSupport
+            ? "/app/support-console"
+            : canPlatform
+              ? "/app/platform"
+              : "/app/search";
 
   return (
     <div className="app-shell app-surface min-h-screen">

@@ -8,6 +8,7 @@ import { Card, CardContent } from '../components/ui/card';
 import { EmptyState } from '../components/EmptyState';
 import { Skeleton } from '../components/ui/Skeleton';
 import { formatDate, formatDateTime, useI18n } from '../lib/i18n';
+import { kuwaitToday } from '../lib/utils';
 
 export function Calendar() {
   const { t, locale } = useI18n();
@@ -27,13 +28,13 @@ export function Calendar() {
     return [...m.entries()].map(([key, items]) => ({ key, items }));
   }, [events]);
   const openKey = useMemo(() => {
-    const now = new Date().toISOString().slice(0, 7);
+    const now = kuwaitToday().slice(0, 7);
     return (monthGroups.find((g) => g.key >= now) || monthGroups[monthGroups.length - 1])?.key;
   }, [monthGroups]);
   type Ev = (typeof events)[number];
   const [monthKey, setMonthKey] = React.useState<string>('');
   const [dayKey, setDayKey] = React.useState<string>('');
-  const activeMonth = monthKey || openKey || new Date().toISOString().slice(0, 7);
+  const activeMonth = monthKey || openKey || kuwaitToday().slice(0, 7);
   const byDay = useMemo(() => { const m = new Map<string, Ev[]>(); for (const e of events) { const k = e.date.slice(0, 10); m.set(k, [...(m.get(k) || []), e]); } return m; }, [events]);
   // الأوقات الصحيحة فقط: إن اتفقت كل المواعيد على الدقيقة نفسها فهي طابع إنشاء لا وقتٌ حقيقي، فلا تُعرض.
   const showTimes = useMemo(() => new Set(events.map((e) => (e.date.length > 10 ? new Date(e.date).toTimeString().slice(0, 5) : ''))).size > 1, [events]);
@@ -41,7 +42,7 @@ export function Calendar() {
   const daysInMonth = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
   const lead = new Date(Date.UTC(yy, mm - 1, 1)).getUTCDay(); // الأحد أول الأسبوع
   const shift = (d: number) => { const dt = new Date(Date.UTC(yy, mm - 1 + d, 1)); setMonthKey(dt.toISOString().slice(0, 7)); setDayKey(''); };
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = kuwaitToday();
   const weekdays = Array.from({ length: 7 }, (_, i) => formatDate(new Date(Date.UTC(2023, 0, 1 + i, 12)).toISOString(), locale, { weekday: 'short' } as Intl.DateTimeFormatOptions));
   const monthLabel = formatDate(`${activeMonth}-01T12:00:00Z`, locale, { month: 'long', year: 'numeric', calendar: 'gregory' } as Intl.DateTimeFormatOptions);
   const listed = (dayKey ? byDay.get(dayKey) || [] : events.filter((e) => e.date.startsWith(activeMonth)));

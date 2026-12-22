@@ -623,7 +623,7 @@ const DEMO_BLOCKED_WRITE_PREFIXES = [
   "/api/support/", "/api/tools/code/execute", "/api/jobs/",
   "/api/notification-preferences", "/api/notifications/", "/api/push/", "/api/lti/",
 ];
-const DEMO_AI_PATTERN = /\/(assist|copilot|writer|viva|red-team|xray|improve-style|style-integrity|explain|solve|intake|semantic|translate)(\/|$|\?)/;
+const DEMO_AI_PATTERN = /\/(assist|copilot|writer|viva|red-team|xray|improve-style|style-integrity|explain|solve|intake|semantic|translate|compile)(\/|$|\?)/;
 const DEMO_AI_CALLS_PER_SESSION = 10;
 // سقف عام لكل ساعة عبر كل الجلسات التجريبية، فلا يغني فتحُ جلساتٍ كثيرة عن السقف.
 const DEMO_AI_CALLS_PER_HOUR = Number(process.env.DEMO_AI_CALLS_PER_HOUR || 200);

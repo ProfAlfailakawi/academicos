@@ -7,8 +7,7 @@
     "errorPath": "offline.html",
     "allowNavigation": [
       "academicos-edu.web.app",
-      "*.firebaseapp.com",
-      "*.googleapis.com"
+      "academicos-3991f.firebaseapp.com"
     ]
   },
   "plugins": {

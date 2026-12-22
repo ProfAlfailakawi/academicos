@@ -1,8 +1,9 @@
 import { PublicHeader } from "../components/PublicHeader";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { api } from "../lib/api";
 import { formatMoney, useI18n } from "../lib/i18n";
 import { isAppleNativeShell } from "../lib/platform";
 
@@ -209,8 +210,17 @@ const PRICING_CARDS = [
 
 function PricingCards() {
   const { t, locale } = useI18n();
+  // زرّ باقةٍ مدفوعة لا يُعرض حين يقول الخادم إن الدفع غير مفعّل؛ وإن تعذّرت القراءة بقي كما هو.
+  const [payOff, setPayOff] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.health().then((h) => live && setPayOff(h.billing?.configured === false)).catch(() => {});
+    return () => { live = false; };
+  }, []);
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-10" role="list">
+    <>
+    {payOff && <p role="status" className="rounded-2xl brand-soft-bg p-4 text-sm text-center mt-10">{t("plans.notConfigured")}</p>}
+    <div className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${payOff ? "mt-4" : "mt-10"}`} role="list">
       {PRICING_CARDS.map((p) => (
         <div key={p.id} role="listitem" className={`panel-flat rounded-3xl p-6 flex flex-col gap-4 ${p.popular ? "ring-2 ring-[var(--brand)]" : ""}`}>
           <div className="flex items-center justify-between gap-2">
@@ -222,12 +232,17 @@ function PricingCards() {
             <div className="text-xs muted mt-1">{t("pub.pricing.pagesUpTo").replace("{n}", String(p.pages))}</div>
           </div>
           <p className="text-sm leading-6 muted flex-1">{t(`plans.plan.${p.id}.description`)}</p>
-          <Button asChild variant={p.popular ? "default" : "outline"}>
-            <Link to="/app/plans">{p.amount === 0 ? t("plans.startPreview") : t("plans.choose")}</Link>
-          </Button>
+          {payOff && p.amount > 0 ? (
+            <Button disabled variant="outline">{t("plans.unavailable")}</Button>
+          ) : (
+            <Button asChild variant={p.popular ? "default" : "outline"}>
+              <Link to="/app/plans">{p.amount === 0 ? t("plans.startPreview") : t("plans.choose")}</Link>
+            </Button>
+          )}
         </div>
       ))}
     </div>
+    </>
   );
 }
 

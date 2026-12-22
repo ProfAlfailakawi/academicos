@@ -11,6 +11,7 @@ import { AppSplash } from "./components/brand/AppSplash";
 import { useI18n } from "./lib/i18n";
 import { useAuth } from "./contexts/AuthContext";
 import { adminMfaRequiredByDeployment } from "./lib/firebase";
+import { CONTROL_ROLES, CURRICULUM_ROLES } from "./lib/control-roles";
 const PublicHome = lazy(() =>
   import("./pages/PublicHome").then((m) => ({ default: m.PublicHome })),
 );
@@ -148,17 +149,6 @@ const FACULTY_ROLES = new Set([
   "root_owner",
 ]);
 
-const CONTROL_ROLES = new Set([
-  "department_admin",
-  "college_admin",
-  "university_admin",
-  "ai_governance_officer",
-  "accreditation_officer",
-  "national_admin",
-  "admin",
-  "superadmin",
-  "root_owner",
-]);
 const PLATFORM_ADMIN_ROLES = new Set([
   "university_admin",
   "national_admin",
@@ -303,7 +293,7 @@ export default function App() {
             <Route path="semester" element={<Navigate to="/app" replace />} />
             <Route
               path="curriculum-twin"
-              element={<RoleGuard roles={CONTROL_ROLES}><CurriculumTwin /></RoleGuard>}
+              element={<RoleGuard roles={CURRICULUM_ROLES}><CurriculumTwin /></RoleGuard>}
             />
             <Route path="invitations" element={<Invitations />} />
             <Route

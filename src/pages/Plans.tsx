@@ -23,7 +23,8 @@ export function Plans() {
   const [projects, setProjects] = useState<ProjectDNA[]>([]);
   const [selectedId, setSelectedId] = useState(params.get("project") || "");
   const [access, setAccess] = useState<ProjectAccess | null>(null);
-  const [configured, setConfigured] = useState(false);
+  // null = لم تُقرأ حالة الدفع بعد؛ false = الدفع غير مفعّل فعلاً على الخادم.
+  const [configured, setConfigured] = useState<boolean | null>(null);
   const [provider, setProvider] = useState("disabled");
   const [plans, setPlans] = useState(FALLBACK);
   const [currency, setCurrency] = useState("USD");
@@ -79,7 +80,7 @@ export function Plans() {
   async function checkout(planId: "project" | "project_viva" | "group") {
     if (!selected) { setMessage(t("plans.selectProjectFirst")); return; }
     if (selected.collaborationMode === "group" && planId !== "group") { setMessage(t("plans.groupRequired")); return; }
-    if (!configured) { setMessage(t("plans.notConfigured")); return; }
+    if (!configured) { setMessage(t(configured === false ? "plans.notConfigured" : "plans.loadError")); return; }
     setBusy(planId); setMessage("");
     try { const result = await api.createCheckout(planId, selected.id); window.location.assign(result.url); }
     catch (error: any) {
@@ -124,7 +125,7 @@ export function Plans() {
       {selected && <div className="mt-3 flex flex-wrap gap-2 text-meta"><span className="rounded-full soft-bg px-3 py-1.5">{selected.collaborationMode === "group" ? t("plans.groupProject") : t("plans.individualProject")}</span><span className={`rounded-full px-3 py-1.5 ${access?.unlocked ? "brand-soft-bg" : "bg-warning/10 text-warning"}`}>{access?.unlocked ? t("plans.unlocked") : t("plans.freePreview")}</span></div>}
     </section>
 
-    {message && <div role="status" className="rounded-2xl brand-soft-bg p-4 text-sm text-center">{message}</div>}
+    {(message || configured === false) && <div role="status" className="rounded-2xl brand-soft-bg p-4 text-sm text-center">{message || t("plans.notConfigured")}</div>}
 
     <div className="plan-grid">
       {plans.map((plan) => {
@@ -132,6 +133,7 @@ export function Plans() {
         const paid = plan.id !== "preview";
         const popular = plan.id === "project";
         const groupMismatch = Boolean(selected?.collaborationMode === "group" && paid && plan.id !== "group");
+        const payOff = paid && configured === false && !(access?.unlocked && access.planId === plan.id);
         const key = `plans.plan.${plan.id}`;
         return <article key={plan.id} className={`plan-card ${popular ? "is-popular" : ""} ${groupMismatch ? "opacity-80" : ""}`}>
           {popular && <span className="plan-card__popular">{t("plans.popular")}</span>}
@@ -139,7 +141,7 @@ export function Plans() {
           <h2>{t(`${key}.name`)}</h2>
           <div className="plan-price"><strong><bdi dir={locale === "ar" ? "rtl" : "ltr"}>{formatMoney(plan.amountUsd, currency, locale)}</bdi></strong></div>
           <p>{t(`${key}.description`)}</p>
-          <Button className="w-full mt-auto" variant={paid ? "default" : "outline"} disabled={busy === plan.id || groupMismatch || (paid && access?.unlocked && access.planId === plan.id)} onClick={() => paid ? checkout(plan.id as "project" | "project_viva" | "group") : selected ? window.location.assign(`/app/project/${selected.id}`) : window.location.assign("/app/upload")}>{busy === plan.id ? <InlineLoader size={15}/> : access?.unlocked && access.planId === plan.id ? <Check size={15} /> : paid ? <LockKeyhole size={15} /> : <Sparkles size={15} />}{access?.unlocked && access.planId === plan.id ? t("plans.active") : groupMismatch ? t("plans.individualOnly") : paid ? t("plans.choose") : t("plans.startPreview")}</Button>
+          <Button className="w-full mt-auto" variant={paid ? "default" : "outline"} disabled={busy === plan.id || groupMismatch || payOff || (paid && access?.unlocked && access.planId === plan.id)} onClick={() => paid ? checkout(plan.id as "project" | "project_viva" | "group") : selected ? window.location.assign(`/app/project/${selected.id}`) : window.location.assign("/app/upload")}>{busy === plan.id ? <InlineLoader size={15}/> : access?.unlocked && access.planId === plan.id ? <Check size={15} /> : paid ? <LockKeyhole size={15} /> : <Sparkles size={15} />}{access?.unlocked && access.planId === plan.id ? t("plans.active") : groupMismatch ? t("plans.individualOnly") : payOff ? t("plans.unavailable") : paid ? t("plans.choose") : t("plans.startPreview")}</Button>
         </article>;
       })}
     </div>

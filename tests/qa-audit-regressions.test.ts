@@ -87,7 +87,7 @@ test('the institution summary is offered only to roles every one of its reads ac
   const reads = ['/api/control-plane', '/api/analytics/product', '/api/institution/command-center'].map(rolesOf);
   for (const role of CONTROL_ROLES) for (const allowed of reads) assert.ok(allowed.has(role), role);
   assert.equal(CONTROL_ROLES.has('accreditation_officer'), false);
-  assert.equal(CURRICULUM_ROLES.has('accreditation_officer'), true);
+  assert.deepEqual([...CURRICULUM_ROLES].sort(), [...rolesOf('/api/intelligence/curriculum-twin')].sort());
   // القائمة واحدة: المسار والقائمة الجانبية والاقتراح تقرؤها من مكانها.
   for (const file of ['src/App.tsx', 'src/components/Layout.tsx', 'src/lib/predictiveNavigation.ts']) {
     const source = read(file);
@@ -96,7 +96,10 @@ test('the institution summary is offered only to roles every one of its reads ac
   }
   const missions = read('src/pages/RoleHome.tsx');
   for (const [, role, list] of missions.matchAll(/(\w+):\[((?:M\.\w+,?)+)\]/g))
+  {
     if (list.split(',').includes('M.control')) assert.ok(CONTROL_ROLES.has(role), role);
+    if (list.split(',').includes('M.curriculum')) assert.ok(CURRICULUM_ROLES.has(role), role);
+  }
 });
 
 test('finance and employer home screens read only what the server already lets them read', () => {

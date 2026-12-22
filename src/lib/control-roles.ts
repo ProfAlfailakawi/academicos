@@ -14,5 +14,13 @@ export const CONTROL_ROLES: ReadonlySet<string> = new Set([
   "root_owner",
 ]);
 
-/** التوأم المنهجي: أدوار الملخص ومعها مسؤول الاعتماد. */
-export const CURRICULUM_ROLES: ReadonlySet<string> = new Set([...CONTROL_ROLES, "accreditation_officer"]);
+/** التوأم المنهجي: من يقبله الخادم في /api/intelligence/curriculum-twin بالضبط. */
+export const CURRICULUM_ROLES: ReadonlySet<string> = new Set([
+  "department_admin",
+  "college_admin",
+  "university_admin",
+  "accreditation_officer",
+  "admin",
+  "superadmin",
+  "root_owner",
+]);

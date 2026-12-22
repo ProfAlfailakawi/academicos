@@ -3,6 +3,7 @@ import { localizedUiError } from "../lib/ui-error";
 import React,{useEffect,useMemo,useState}from'react';
 import{Boxes,ChevronRight,History,Network,Plus,RefreshCw,RotateCcw,Save,Trash2,X}from'lucide-react';
 import{Link}from'react-router';
+import{CURRICULUM_ROLES}from'../lib/control-roles';
 import{api,ApiError}from'../lib/api';
 import{useAuth}from'../contexts/AuthContext';
 import type{PlatformRecord,PlatformRecordVersion,PlatformResourceKey}from'../types';
@@ -21,7 +22,7 @@ function isFlatRecord(v:unknown):v is Record<string,Simple|Simple[]>{return Bool
 function pretty(v:unknown){try{return JSON.stringify(v,null,2)}catch{return'{}'}}
 export function PlatformHub(){
  const{t,locale}=useI18n();
- const{user}=useAuth();const canCurriculum=!!user&&['department_admin','college_admin','university_admin','accreditation_officer','admin','superadmin','root_owner'].includes(user.role);
+ const{user}=useAuth();const canCurriculum=!!user&&CURRICULUM_ROLES.has(user.role);
  const[resources,setResources]=useState<Meta[]>([]);const[selected,setSelected]=useState<PlatformResourceKey|null>(null);const[records,setRecords]=useState<PlatformRecord[]>([]);const[deleted,setDeleted]=useState(false);const[busy,setBusy]=useState(false);const[error,setError]=useState('');const[editor,setEditor]=useState<{record?:PlatformRecord;title:string;status:string;json:string}|null>(null);const[versions,setVersions]=useState<PlatformRecordVersion[]|null>(null);const[reasonDialog,setReasonDialog]=useState<{open:boolean;kind:'change'|'delete'|'restore';value:string}>({open:false,kind:'change',value:''});const[pendingAction,setPendingAction]=useState<{kind:'save'}|{kind:'delete'|'restore';record:PlatformRecord}|null>(null);
  useEffect(()=>{api.platformResources().then(r=>{setResources(r.resources as Meta[]);if(!selected&&r.resources.length)setSelected(r.resources[0].key)}).catch(e=>{console.error("Failed to load platform resources",e);setError(localizedUiError(e,t,"plat.err.loadResources"))})},[]);
  const metaRaw=resources.find(r=>r.key===selected);const meta=metaRaw?{...metaRaw,label:platformResourceLabel(metaRaw.key,locale,metaRaw.label),description:platformResourceDescription(metaRaw.category,locale)}:undefined;const groups=useMemo(()=>Array.from(new Set(resources.map(x=>x.category))),[resources]);

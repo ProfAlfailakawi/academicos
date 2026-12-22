@@ -6,6 +6,9 @@ import { buildProjectDNA } from '../src/server/project-engine';
 import { isUnsafeDocId } from '../src/server/doc-id';
 import { verifyLemonSqueezyWebhook } from '../src/server/billing';
 import { CONTROL_ROLES, CURRICULUM_ROLES } from '../src/lib/control-roles';
+import { PLATFORM_CAPABILITIES } from '../src/server/capability-registry';
+import { platformFieldLabel } from '../src/lib/platform-locale';
+import { kuwaitToday } from '../src/lib/utils';
 
 const base = {
   title: 'Linked', course: 'T', projectType: 'Report', academicDomain: 'General', complexity: 'low' as const,
@@ -125,4 +128,23 @@ test('a paid plan is not offered as payable while the server says billing is off
   // نصّ المستخدم لا يشرح إعدادات الإنتاج.
   const line = read('src/lib/i18n-messages.ts').split('\n').find((l) => l.includes('"plans.notConfigured"'))!;
   assert.doesNotMatch(line, /مفاتيح|credentials/);
+});
+
+test('the calendar\'s today is the day in Kuwait, also between midnight and three', () => {
+  assert.equal(kuwaitToday(new Date('2026-12-21T21:30:00Z')), '2026-12-22');
+  assert.equal(kuwaitToday(new Date('2026-12-21T20:59:00Z')), '2026-12-21');
+  assert.equal(kuwaitToday(new Date('2026-12-22T09:00:00Z')), '2026-12-22');
+  assert.doesNotMatch(read('src/pages/Calendar.tsx'), /new Date\(\)\.toISOString\(\)/);
+});
+
+test('the platform centre names every record field in Arabic, and shows no resource key as a heading', () => {
+  const fields = new Set([...PLATFORM_CAPABILITIES.flatMap((c) => c.suggestedFields), 'description', 'owner', 'credits', 'college']);
+  for (const field of fields) assert.match(platformFieldLabel(field, 'ar'), /[\u0600-\u06FF]/, field);
+  const page = read('src/pages/PlatformHub.tsx');
+  assert.doesNotMatch(page, />\{meta\.key\}</);
+  assert.doesNotMatch(page, />\{k\}</);
+});
+
+test('every destination in the bottom bar keeps its visible name, not only the open one', () => {
+  assert.doesNotMatch(read('src/styles/apple-calm.css'), /mobile-nav-link:not\(\[aria-current="page"\]\) :is\(\.mobile-nav-link__label/);
 });

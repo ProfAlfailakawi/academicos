@@ -164,9 +164,6 @@ body {
   }
   html:not([data-device="duo"]) .mobile-dock .mobile-nav-link { min-height: 48px; border-radius: 999px; }
   html:not([data-device="duo"]) .app-shell .mobile-dock[data-dm-ready] .mobile-nav-link[aria-current="page"] { color: var(--brand-2); }
-  html:not([data-device="duo"]) .mobile-dock .mobile-nav-link:not([aria-current="page"]) :is(.mobile-nav-link__label, .mobile-primary-link > .text-meta) {
-    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-  }
   html:not([data-device="duo"]) .mobile-dock .mobile-primary-link { margin-top: 0; }
   html:not([data-device="duo"]) .mobile-dock .mobile-add-button { width: 36px; height: 36px; }
   html:not([data-device="duo"]) .app-main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }

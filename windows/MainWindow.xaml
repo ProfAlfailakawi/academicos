@@ -4,6 +4,39 @@
     xmlns:controls="using:Microsoft.UI.Xaml.Controls"
     Title="ميزان">
     <Grid x:Name="LayoutRoot" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <!-- The launch and outage screens of this app: the same drawing, words and colours as its iPhone and Android ones. -->
+        <Grid.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.ThemeDictionaries>
+                    <ResourceDictionary x:Key="Light">
+                        <LinearGradientBrush x:Key="OutageGround" StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#E1E7F6" Offset="0" />
+                            <GradientStop Color="#EDF0F6" Offset="1" />
+                        </LinearGradientBrush>
+                        <SolidColorBrush x:Key="OutageInk" Color="#131A33" />
+                        <SolidColorBrush x:Key="OutageMuted" Color="#565D78" />
+                        <SolidColorBrush x:Key="OutageKicker" Color="#565D78" />
+                        <SolidColorBrush x:Key="LaunchGround" Color="#EDF0F6" />
+                        <SolidColorBrush x:Key="LaunchInk" Color="#131A33" />
+                        <BitmapImage x:Key="OutageArt" UriSource="ms-appx:///Assets/OutageLight.png" />
+                        <BitmapImage x:Key="LaunchMark" UriSource="ms-appx:///Assets/LaunchLight.png" />
+                    </ResourceDictionary>
+                    <ResourceDictionary x:Key="Default">
+                        <LinearGradientBrush x:Key="OutageGround" StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#1D254C" Offset="0" />
+                            <GradientStop Color="#0F1220" Offset="1" />
+                        </LinearGradientBrush>
+                        <SolidColorBrush x:Key="OutageInk" Color="#ECEEFA" />
+                        <SolidColorBrush x:Key="OutageMuted" Color="#A0A5C2" />
+                        <SolidColorBrush x:Key="OutageKicker" Color="#A0A5C2" />
+                        <SolidColorBrush x:Key="LaunchGround" Color="#0F1220" />
+                        <SolidColorBrush x:Key="LaunchInk" Color="#F7F5EF" />
+                        <BitmapImage x:Key="OutageArt" UriSource="ms-appx:///Assets/OutageDark.png" />
+                        <BitmapImage x:Key="LaunchMark" UriSource="ms-appx:///Assets/LaunchDark.png" />
+                    </ResourceDictionary>
+                </ResourceDictionary.ThemeDictionaries>
+            </ResourceDictionary>
+        </Grid.Resources>
         <controls:NavigationView x:Name="AppNav" PaneDisplayMode="Left"
             IsSettingsVisible="False" IsBackEnabled="False" IsPaneToggleButtonVisible="True"
             CompactModeThresholdWidth="720" ExpandedModeThresholdWidth="1280"
@@ -33,20 +66,51 @@
                     </CommandBar>
                     <Grid Grid.Row="1">
                         <controls:WebView2 x:Name="Web" />
-                        <Border x:Name="LoadingOverlay" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14" MaxWidth="320" Margin="16">
-                                <ProgressRing IsActive="True" Width="34" Height="34"
-                                    Foreground="{StaticResource BrandAccentBrush}" />
-                                <TextBlock x:Name="LoadingTitle" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                <TextBlock Text="جارٍ فتح التطبيق بأمان" Opacity="0.68" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+                        <Border x:Name="LoadingOverlay" Background="{ThemeResource LaunchGround}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18" MaxWidth="320" Margin="16">
+                                <Image Source="{ThemeResource LaunchMark}" FlowDirection="LeftToRight" Width="148" Height="148" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock x:Name="LoadingTitle" FontSize="22" FontWeight="SemiBold" Foreground="{ThemeResource LaunchInk}" HorizontalAlignment="Center" />
+                                <ProgressRing IsActive="True" Width="24" Height="24" Foreground="{ThemeResource LaunchInk}" AutomationProperties.Name="جارٍ فتح التطبيق" />
                             </StackPanel>
                         </Border>
-                        <Border x:Name="ErrorOverlay" Visibility="Collapsed" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-                                <TextBlock Text="تعذّر الاتصال بالتطبيق" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                <TextBlock Text="تحقق من اتصال الإنترنت ثم حاول مرة أخرى." Opacity="0.7" HorizontalAlignment="Center" />
-                                <Button Content="إعادة المحاولة" Click="Refresh_Click"
-                                    Background="{StaticResource BrandAccentBrush}" Foreground="White" />
+                        <Border x:Name="ErrorOverlay" Visibility="Collapsed" Background="{ThemeResource OutageGround}">
+                            <StackPanel Spacing="24" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="28">
+                                <Image Source="{ThemeResource OutageArt}" FlowDirection="LeftToRight" MaxWidth="400" Stretch="Uniform" MaxHeight="294" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                <StackPanel Spacing="12" MaxWidth="460" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock Text="الجهاز غير متصل بالشبكة" FontSize="32" FontWeight="Bold" Foreground="{ThemeResource OutageInk}" TextWrapping="Wrap" TextAlignment="Start" HorizontalAlignment="Left" AutomationProperties.HeadingLevel="Level1" />
+                                    <TextBlock Text="Device offline · resumes on reconnect" FontSize="16" LineHeight="26" Foreground="{ThemeResource OutageMuted}" TextWrapping="Wrap" TextAlignment="Start" HorizontalAlignment="Left" FlowDirection="LeftToRight" />
+                                    <Button Content="إعادة الاتصال الآن" Click="Refresh_Click" FontSize="15" FontWeight="SemiBold" Padding="22,11" Margin="0,8,0,0" CornerRadius="10" HorizontalAlignment="Left">
+                                        <Button.Resources>
+                                            <ResourceDictionary>
+                                                <ResourceDictionary.ThemeDictionaries>
+                                                    <ResourceDictionary x:Key="Light">
+                                                        <SolidColorBrush x:Key="ButtonBackground" Color="#23346B" />
+                                                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#1F2E5E" />
+                                                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#1D2C5A" />
+                                                        <SolidColorBrush x:Key="ButtonForeground" Color="#FCFDFF" />
+                                                        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FCFDFF" />
+                                                        <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#FCFDFF" />
+                                                        <SolidColorBrush x:Key="ButtonBorderBrush" Color="#23346B" />
+                                                        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#23346B" />
+                                                        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#23346B" />
+                                                    </ResourceDictionary>
+                                                    <ResourceDictionary x:Key="Default">
+                                                        <SolidColorBrush x:Key="ButtonBackground" Color="#A6B6F7" />
+                                                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#B1BFF8" />
+                                                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#B4C2F8" />
+                                                        <SolidColorBrush x:Key="ButtonForeground" Color="#0C1022" />
+                                                        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#0C1022" />
+                                                        <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#0C1022" />
+                                                        <SolidColorBrush x:Key="ButtonBorderBrush" Color="#A6B6F7" />
+                                                        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#A6B6F7" />
+                                                        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#A6B6F7" />
+                                                    </ResourceDictionary>
+                                                </ResourceDictionary.ThemeDictionaries>
+                                            </ResourceDictionary>
+                                        </Button.Resources>
+                                    </Button>
+                                    <TextBlock Text="يُستأنف الفحص تلقائياً عند عودة الاتصال." FontSize="14" Foreground="{ThemeResource OutageMuted}" TextWrapping="Wrap" TextAlignment="Start" HorizontalAlignment="Left" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </Grid>

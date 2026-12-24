@@ -43,7 +43,16 @@
     note.textContent = state[4];
   }
 
+  /* ما تمّ من السجلّ يتبع الحالة أيضاً: دون شبكةٍ لا إصدارَ استُلم. */
+  function past(offline) {
+    var lines = offline
+      ? ["فتح AcademicOS", "client started", "تعذّر بلوغ الخادم", "server unreachable"]
+      : ["استلام الإصدار الجديد", "build received", "إيقاف الإصدار السابق", "previous instance stopped"];
+    ["done1", "done1En", "done2", "done2En"].forEach(function (id, i) { var line = document.getElementById(id); if (line) line.textContent = lines[i]; });
+  }
+
   function describe() {
+    past(navigator.onLine === false);
     if (navigator.onLine === false) {
       show(["الجهاز غير متصل بالشبكة", "Device offline · resumes on reconnect",
         "انتظار عودة الشبكة", "waiting for network",
